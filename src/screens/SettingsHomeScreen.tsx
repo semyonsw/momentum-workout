@@ -34,7 +34,9 @@
  * The automatic backup sits above them, because it is not an export — it is the
  * thing that makes remembering to export optional. The two irreversible actions,
  * deleting the whole history and resetting the settings, are the last rows of
- * the section, muted, and each asks in the danger sheet first.
+ * the section, muted, and each asks in the danger sheet first. What each of the
+ * three does is said ONCE, in the sheet it opens — the page used to explain all
+ * three again in fine print between the rows and the buttons.
  *
  * The ghost `Back up now` in the floating slot went with the merge: it was the
  * same write as `Export everything`, and a long settings page with a floating
@@ -128,10 +130,6 @@ function onThisPhone(): BackupCounts {
 /** What a backup holds, said under the backup rows. */
 const BACKUP_HOLDS =
   'A backup is plain JSON, so you can read it, keep it anywhere, and move it to another phone. It holds your training and every setting.';
-
-/** The sentence after `Replace everything`. */
-const REPLACE_NOTE =
-  'makes this phone look like the file, so export first if there is anything here you would miss. A backup from Momentum 2.x also holds daily tasks and finance; this app reads only the training from it. A workout in progress is not part of a backup: it carries a running clock.';
 
 interface SettingsHomeScreenProps {
   /** `AI coach` — the key, the model, the test. */
@@ -395,8 +393,9 @@ export function SettingsHomeScreen({ onOpenAiSettings, onOpenBody }: SettingsHom
               is a granted directory, and the app's own sandbox dies with the app —
               which is one of the exact events a backup exists to survive. So the
               row states which of the two facts is missing. */}
-          <Kicker className="mx-lg mb-kicker-gap">{t('Everything, in one file')}</Kicker>
-
+          {/* No `Everything, in one file` kicker over the hero any more: it sat
+              between the section heading and the card's own `Last backup`,
+              three labels stacked over one number. */}
           {/* THE HERO. The one fact on this screen anybody opens it to check —
               how old the last copy is — at a size nothing else here comes near.
               A phrase rather than a bare numeral, because "Never" and "Today"
@@ -435,21 +434,14 @@ export function SettingsHomeScreen({ onOpenAiSettings, onOpenBody }: SettingsHom
             <View className="min-h-[64px] flex-row items-center px-lg py-[10px]">
               <View className="flex-1 pr-md">
                 <Text className="text-body font-medium text-ink">{t('Back up automatically')}</Text>
-                <Text
-                  numberOfLines={2}
-                  className={[
-                    'mt-[2px] text-label',
-                    settings.autoBackupEnabled && settings.autoBackupFolderUri == null
-                      ? 'text-ink-muted'
-                      : 'text-ink-faint',
-                  ].join(' ')}
-                >
-                  {!settings.autoBackupEnabled
-                    ? t('Off')
-                    : settings.autoBackupFolderUri == null
-                      ? t('Needs a folder')
-                      : `${t('After every change')} · ${folderLabel(settings.autoBackupFolderUri, language)}`}
-                </Text>
+                {/* Only WHERE it goes. Off / on / needs a folder is the hero's
+                    line right above, and the switch itself says on or off; the
+                    folder is the one fact nothing else on the page states. */}
+                {settings.autoBackupEnabled && settings.autoBackupFolderUri != null ? (
+                  <Text numberOfLines={2} className="mt-[2px] text-label text-ink-faint">
+                    {folderLabel(settings.autoBackupFolderUri, language)}
+                  </Text>
+                ) : null}
               </View>
               <Toggle
                 value={settings.autoBackupEnabled}
@@ -483,17 +475,15 @@ export function SettingsHomeScreen({ onOpenAiSettings, onOpenBody }: SettingsHom
             </Text>
           ) : null}
 
+          {/* ONE paragraph of fine print, not three. What `Replace everything`
+              and `Reset every setting` do is said where it matters — in the
+              danger sheet each opens, which states the counts and that it
+              cannot be undone, and in the reset row's own hint — so the page
+              no longer prints it a second time between the rows and the
+              buttons. */}
           <Text className="mx-lg mt-md text-label text-ink-faint">
             {t(BACKUP_HOLDS)}{' '}
-            {t('Your AI chats and past chats travel with it too; the AI key never does.')}{' '}
-            <Text className="text-ink-muted">{t('Replace everything')}</Text> {t(REPLACE_NOTE)}
-          </Text>
-
-          <Text className="mx-lg mt-md text-label text-ink-faint">
-            <Text className="text-ink-muted">{t('Reset every setting')}</Text>{' '}
-            {t(
-              'puts this app’s settings back to their defaults at once. It does not touch a single thing you have logged — not an exercise, not a routine, not a workout.',
-            )}
+            {t('Your AI chats and past chats travel with it too; the AI key never does.')}
           </Text>
 
           {/* ----------------------------------------------------------
@@ -504,20 +494,25 @@ export function SettingsHomeScreen({ onOpenAiSettings, onOpenBody }: SettingsHom
               that failed leaves the copy empty while the file is untouched — and
               when they do, every screen shows an empty history and it looks
               precisely like a year of training being deleted. One line here is the
-              difference between that and knowing better. */}
-          <View className="mx-lg mt-lg overflow-hidden rounded-surface border border-hairline bg-surface">
-            <SettingRow
-              label={t('Workouts on disk')}
-              value={
-                onDisk == null
-                  ? t('Cannot read the log')
-                  : onDisk === workoutCount
-                    ? `${onDisk}`
+              difference between that and knowing better.
+
+              ONLY WHEN THEY DISAGREE. On every healthy launch it said a number
+              that matched the history everywhere else in the app — a diagnostic
+              row for a fault nobody had, on the page people open to change a
+              setting. It appears exactly when it has something to say. */}
+          {onDisk == null || onDisk !== workoutCount ? (
+            <View className="mx-lg mt-lg overflow-hidden rounded-surface border border-hairline bg-surface">
+              <SettingRow
+                label={t('Workouts on disk')}
+                value={
+                  onDisk == null
+                    ? t('Cannot read the log')
                     : t('{onDisk} on disk · {loaded} loaded', { onDisk, loaded: workoutCount })
-              }
-              valueTone={onDisk == null || onDisk !== workoutCount ? 'muted' : 'faint'}
-            />
-          </View>
+                }
+                valueTone="muted"
+              />
+            </View>
+          ) : null}
 
           {/* THE FOOT OF THE SECTION (U19): the two actions here that cannot be
               undone are its last rows, muted, and each asks in the danger sheet.

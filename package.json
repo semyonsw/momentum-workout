@@ -1,6 +1,6 @@
 {
   "name": "momentum-workout",
-  "version": "4.0.1",
+  "version": "4.0.2",
   "main": "expo/AppEntry.js",
   "private": true,
   "scripts": {

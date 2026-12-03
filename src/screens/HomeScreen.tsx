@@ -7,7 +7,6 @@
  *   │ ╭──────────────────────────────────────────╮ │
  *   │ │ UP NEXT · PULL                           │ │  ← the hero, `lit` glass
  *   │ │ Pull + swimming                          │ │
- *   │ │ 8 exercises · 25 sets                    │ │
  *   │ │ EXERCISES   SETS   WORKOUT   LAST        │ │
  *   │ │ ╭──────────────────────────────────────╮ │ │
  *   │ │ │               ▶ Start                │ │ │  ← THE button
@@ -15,7 +14,7 @@
  *   │ ╰──────────────────────────────────────────╯ │
  *   │ OTHER ROUTINES                               │
  *   │ ╭ Push    Push · chest · 2 ex   ( ▶ Start ) ╮│
- *   │ RECENT · PROGRESS · AI                       │
+ *   │ PROGRESS · RECENT · AI                       │
  *   └──────────────────────────────────────────────┘
  *
  * THE USER PICKS THE WORKOUT. Every routine is on this screen and every one of
@@ -378,6 +377,15 @@ export function HomeScreen({
             />
           ) : null}
 
+          {/* Progress BEFORE Recent: graphs, the muscle map and the body log are
+              three places to go, and under four Recent rows they were the last
+              thing on the screen. Recent is context; the History tab has it all. */}
+          <ProgressCard
+            onOpenGraphs={onOpenGraphs}
+            onOpenMuscles={onOpenMuscles}
+            onOpenBody={onOpenBody}
+          />
+
           {recent.length > 0 ? (
             <>
               <Kicker className="mx-lg mb-kicker-gap mt-kicker">{t('Recent')}</Kicker>
@@ -405,12 +413,6 @@ export function HomeScreen({
               </GlassSurface>
             </>
           ) : null}
-
-          <ProgressCard
-            onOpenGraphs={onOpenGraphs}
-            onOpenMuscles={onOpenMuscles}
-            onOpenBody={onOpenBody}
-          />
 
           <AiEntryCard section="Workout" ready={aiReady} onOpen={onOpenAi} />
         </>
@@ -1000,6 +1002,10 @@ function SolidPlay({ size, color }: { size: number; color: string }) {
  * with the light already behind it. The name is the only thing on this screen at
  * `hero-name` — one hero per screen is the rule the focal steps exist to keep.
  *
+ * No `8 exercises · 25 sets` line under the name any more: the EXERCISES and
+ * SETS stats a few rows down said exactly that again, and a hero that states one
+ * fact twice reads as padding.
+ *
  * The three stats are a fact each, in a row, and none of them is new data: the
  * exercise and set counts came with the plan, and the ordinal is one `max` off
  * the numbers the RECENT rows below are already drawn from. The third is green
@@ -1075,13 +1081,6 @@ function Hero({
               className="mt-sm font-semibold text-ink"
             >
               {plan.name}
-            </Text>
-
-            <Text className="mt-xs text-label text-ink-muted">
-              {t('{exercises} exercises · {sets} sets', {
-                exercises: plan.exerciseCount,
-                sets: plan.setCount,
-              })}
             </Text>
 
             {/* The divider fades out rather than crossing the card: a full-width

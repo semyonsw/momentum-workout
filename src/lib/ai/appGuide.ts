@@ -62,7 +62,7 @@ const WORKOUT_MAP = `## 2. Workout
 
 ### Starting a workout
 - "Start" (the hero's button, a routine row's pill on Workout, or a row's "Start" on the Routines tab) opens the routine and starts the clock.
-- Opening a routine without starting (tap the hero card or a row's name) shows it NOT started; its bottom dock has "Stop and exit" and ▶ Start workout. Logging the first set also starts the clock.
+- Opening a routine without starting (tap the hero card or a row's name) shows it NOT started; its bottom dock is one full-width ▶ "Start workout" (back or ⋮ "Stop and exit…" leaves). Logging the first set also starts the clock.
 
 ### Live session screen
 Header:
@@ -73,7 +73,7 @@ Timer pill under the header (only while running): rest "−15 s" / "+15 s" / pau
 Exercise cards (one open at a time):
 - Tap a collapsed card to open it; tap the open card's name to close it.
 - Hold a card header (it has a grip mark) to lift it, slide, then "Drop" to reorder exercises.
-- Open card header: name; sub-line like "4 sets · target 80 kg × 8"; a "Focus" chip (viewfinder icon, on the card holding the next set); an "Edit" pill.
+- Open card header: name; sub-line like "4 sets · target 80 kg × 8"; an "Edit" pill. (No Focus chip on the card — Focus is in the dock.)
 Set row (one per set), left to right:
 - Set well: the set number (a warm-up shows W and has no number).
 - Weight well and reps well: tap either → the inline editor under the row (on every row, including the highlighted next one).
@@ -90,7 +90,7 @@ Below the cards: "+ Add an exercise" (adds to this workout only).
 Bottom dock (after start): "Focus" (viewfinder icon) and "Finish"; when every set is logged it becomes "Finish workout".
 
 ### Focus mode (full-screen, one set at a time)
-- Open: the dock's "Focus" or the card's "Focus" chip.
+- Open: the dock's "Focus" (after the workout starts).
 - Close: "⌄" top-left, swipe the top band down, or Back.
 - Big weight and reps with "−"/"+"; "done" logs the set and starts rest; rest view with ring countdown, "−15", "+15", pause, "Skip".
 
@@ -113,10 +113,10 @@ Bottom dock (after start): "Focus" (viewfinder icon) and "Finish"; when every se
 ### Training sequence ("Training sequence" row, or a step on the Workout section strip)
 - "Use this sequence" switch.
 - Each step: grip, number, routine name, and either a "Next" tag (the routine trained next) or a "Make next" button. Tap a step row to open its routine. Hold the grip to reorder.
-- "+ Add a step" → pick a routine. "Start the sequence over".
+- "Add a step" (header button; in the list itself only while it is empty) → pick a routine. "Start the sequence over".
 
 ### Exercise library ("Routines" tab → "Exercises")
-- Search "Search exercises, muscles, days"; muscle tree; "New exercise"; "Recently used".
+- Search "Search exercises, muscles, days"; "New exercise"; "Recently used"; muscle tree (each open muscle starts with "Add exercise to <muscle>"). While searching, "Create “<query>”" is above the matches.
 - Tap an exercise → its history. Header "Manage" → delete mode (trash on each row, asks first).
 
 ### Exercise history (tap an exercise in the library, or "Open its history")
@@ -150,7 +150,7 @@ const SETTINGS = `## 3. Settings (nav: "Settings") — one scrolling page, in se
 - "Workout": rest between sets / exercises, "Start rest automatically", "Timer ± step"; "Get ready"; "Make every exercise a rep ladder"; weekly sets per muscle group; units "Kilograms" | "Pounds".
 - "Timers & sound": "Beep the last", "Sound", "Vibration", "Keep the screen on", "Notify when a timer ends", "Test the beep".
 - "Bodyweight": the bodyweight number (− / +, "Clear my bodyweight"), a row into the Bodyweight screen, "Remind me to weigh in" (days and time).
-- "Data & backup": "Back up automatically", "Export everything", "Replace everything from a file" (asks); "Workouts on disk"; "Delete all workout history" (asks); "Reset every setting" (asks).
+- "Data & backup": "Back up automatically", "Export everything", "Replace everything from a file" (asks); "Workouts on disk" (only shown when something is off); "Delete all workout history" (asks); "Reset every setting" (asks).
 - "AI coach": row → AI settings.
 - "Language": Русский | English (also the "РУ" / "EN" letters in the top bar).`;
 
@@ -158,7 +158,7 @@ const ASSISTANT = `## 4. AI coach
 ### Opening
 - "AI coach" (sparkle) in the top bar or an AI card's prompt chip. Without a working key it opens AI settings first.
 ### AI settings (Settings → "AI coach")
-- Provider (Google Gemini), API key with paste/clear, model, what it reads; "Test & connect"; disconnect (asks).
+- Google Gemini (the only provider), API key with paste/clear, model, what it reads; "Test & connect"; disconnect (asks).
 ### AI chat
 - Header: "<" Back, clock icon = past chats, "+" = new chat.
 - Starter chips, including "App guide". Type a question or tell it what to do; to talk instead of type, tap the mic on your phone's keyboard.

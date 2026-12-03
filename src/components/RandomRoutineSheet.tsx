@@ -129,13 +129,22 @@ export function RandomRoutineSheet({
       </Text>
 
       <View className="mt-xl">
-        <PrimaryButton
-          label={t('Roll')}
-          onPress={() => {
-            if (pool === 0) return;
-            onRoll({ clusters, exerciseCount, sets });
-          }}
-        />
+        {/* Dimmed and inert with nothing to draw from. It used to look ready and
+            then do nothing when pressed, which reads as the app being broken;
+            the line above already says why, so the button only has to agree. */}
+        <View
+          pointerEvents={pool === 0 ? 'none' : 'auto'}
+          style={pool === 0 ? { opacity: 0.4 } : undefined}
+          accessibilityState={{ disabled: pool === 0 }}
+        >
+          <PrimaryButton
+            label={t('Roll')}
+            onPress={() => {
+              if (pool === 0) return;
+              onRoll({ clusters, exerciseCount, sets });
+            }}
+          />
+        </View>
         <SheetCancel label={t('Cancel')} onDismiss={onDismiss} />
       </View>
     </Sheet>

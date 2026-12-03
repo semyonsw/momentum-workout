@@ -5,7 +5,6 @@
  *   AI assistant
  *   [✦ Connect a Google AI key to use AI in your workouts.]   ← came from the chat
  *   [✓ Connected · gemini-3.8-flash · tested 18:44 · 0.8 s   Disconnect]
- *   PROVIDER   [ Google Gemini | OpenAI soon | Claude soon ]
  *   API KEY    [ AIza…                          ✕  Paste ]
  *   MODEL      [ gemini-3.8-flash   Fast · recommended  ⌄ ]
  *   WHAT IT READS
@@ -27,9 +26,11 @@
  * key is a detour on the way to a question, not a destination. Reached from
  * Settings instead, the button opens the same chat.
  *
- * Only Google is live. OpenAI and Claude are drawn, disabled, with `soon`: the
- * control is where it will be, and a screen that grew a provider row later would
- * be a screen that moved under the user.
+ * Only Google is live, so there is no provider row. It used to draw OpenAI and
+ * Claude beside Gemini, disabled, marked `soon`: a control with one live option is
+ * a label, and two greyed-out promises are clutter on the one screen a first-time
+ * user must get through. The key's help line already names Google AI Studio. If a
+ * second provider ships, the row comes back with two real choices in it.
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -55,7 +56,7 @@ import { formatClockTime } from '../lib/days';
 import { tap } from '../lib/feedback';
 import { disconnect, listModels, testKey } from '../state/aiActions';
 import { useAi } from '../state/aiStore';
-import { danger, glass, glassTier, palette, radius, tint } from '../theme/tokens';
+import { danger, glass, glassTier, palette, radius } from '../theme/tokens';
 
 /** How long the testing overlay stays up at the least, so its steps can be read. */
 const MIN_TEST_MS = 2500;
@@ -268,9 +269,6 @@ export function AiSettingsScreen({ from, onBack, onOpenChat }: AiSettingsScreenP
           </GlassSurface>
         ) : null}
 
-        <Kicker className="mx-lg mb-sm mt-xl">{t('Provider')}</Kicker>
-        <ProviderControl />
-
         <Kicker className="mx-lg mb-sm mt-xl">{t('API key')}</Kicker>
         <View
           style={{
@@ -480,67 +478,6 @@ export function AiSettingsScreen({ from, onBack, onOpenChat }: AiSettingsScreenP
           onDismiss={() => setPhase('form')}
         />
       ) : null}
-    </View>
-  );
-}
-
-/**
- * The provider row: Google lit, the other two drawn where they will be.
- *
- * Not `Segmented`: that control's segments are all choosable, and two of these
- * three are not. The lit thumb is the tab bar's recipe.
- */
-function ProviderControl() {
-  const t = useT();
-  const options = [
-    { key: 'google', label: t('Google Gemini'), live: true },
-    { key: 'openai', label: 'OpenAI', live: false },
-    { key: 'claude', label: 'Claude', live: false },
-  ];
-  return (
-    <View
-      accessibilityRole="radiogroup"
-      accessibilityLabel={t('Provider')}
-      style={{ backgroundColor: glass.sunken, borderRadius: radius.pill }}
-      className="mx-lg h-hit flex-row items-center border border-hairline p-xs"
-    >
-      {options.map((option) => (
-        <View
-          key={option.key}
-          accessibilityRole="radio"
-          accessibilityState={{ selected: option.live, disabled: !option.live }}
-          accessibilityLabel={option.live ? option.label : `${option.label}, ${t('soon')}`}
-          style={[
-            { flex: option.live ? 1.4 : 1, height: 36, borderRadius: radius.pill },
-            option.live
-              ? {
-                  borderWidth: 1,
-                  borderColor: tint(0.28),
-                  backgroundColor: tint(0.16),
-                }
-              : null,
-          ]}
-          className="flex-row items-center justify-center"
-        >
-          <Text
-            numberOfLines={1}
-            className={[
-              'text-label',
-              option.live ? 'font-semibold text-green-bright' : 'font-medium text-ink-faint',
-            ].join(' ')}
-          >
-            {option.label}
-          </Text>
-          {option.live ? null : (
-            <Text
-              style={{ fontSize: 12.5, letterSpacing: 0.9, marginLeft: 4 }}
-              className="font-semibold uppercase text-ink-faint"
-            >
-              {t('soon')}
-            </Text>
-          )}
-        </View>
-      ))}
     </View>
   );
 }

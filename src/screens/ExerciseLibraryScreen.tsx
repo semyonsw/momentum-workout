@@ -5,13 +5,17 @@
  *   ┌──────────────────────────────────────────────┐
  *   │ ‹  LIBRARY                          [ Edit ] │
  *   │ ╭ Search exercises                         ╮ │
+ *   │ ╭ + New exercise                           ╮ │
+ *   │ RECENTLY USED                                │  ← the fastest pick, first
+ *   │ ┌ Dips · Plank · Pull-ups …                ┐ │
+ *   │ ALL EXERCISES                                │
  *   │ ┌──────────────────────────────────────────┐ │
  *   │ │ PUSH                            12    ⌄  │ │  ← cluster
  *   │ │   CHEST                          3    ⌄  │ │  ← muscle group
+ *   │ │     + Add exercise to chest              │ │  ← first, always in reach
  *   │ │     Inclined dumbbell press              │ │  ← exercise (a bin in Edit)
  *   │ │     Dips                                 │ │
  *   │ │     Pec flies                            │ │
- *   │ │     + Add exercise to chest              │ │
  *   │ │   SHOULDERS                      4    ›  │ │
  *   │ │   TRICEPS                        5    ›  │ │
  *   │ │ PULL                            18    ›  │ │
@@ -195,9 +199,78 @@ export function ExerciseLibraryScreen({
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
+        {/* Browsing must not be a dead end for someone who doesn't yet know which
+            muscle their new movement belongs to. The in-group rows are the fast
+            path; this is the one that asks. Top of the list, not
+            under it: below five clusters it was off-screen the moment one opened. */}
+        {trimmed ? null : (
+          <Pressable
+            onPress={() => onCreate('')}
+            accessibilityRole="button"
+            accessibilityLabel={t('New exercise')}
+            style={pressedStyle}
+            className="mx-lg mb-md h-row flex-row items-center justify-center rounded-surface border border-hairline bg-surface-alt"
+          >
+            <Icon name="plus" size={14} color={palette.greenBright} />
+            <Text className="ml-sm text-label font-medium text-green-bright">
+              {t('New exercise')}
+            </Text>
+          </Pressable>
+        )}
+
+        {/* RECENTLY USED, ABOVE THE TREE. It is the fastest pick on the screen —
+            most sessions re-add something from last time — and under five
+            clusters it was the one list nobody scrolled down to. Not while
+            searching (the ranked matches are the answer then) and not while
+            editing: it is a list of shortcuts to PICK, and edit mode picks
+            nothing. */}
+        {recentlyUsed.length > 0 && !editing && !trimmed ? (
+          <>
+            <Kicker className="mx-lg mb-sm mt-md">{t('Recently used')}</Kicker>
+            <ListCard className="mx-lg mb-xl">
+              {recentlyUsed.map((exercise, index) => (
+                <View key={exercise.id}>
+                  {index > 0 ? <Separator /> : null}
+                  <Pressable
+                    onPress={() => onPick(exercise.id)}
+                    accessibilityRole="button"
+                    accessibilityLabel={exercise.name}
+                    style={pressedStyle}
+                    className="h-row flex-row items-center px-lg"
+                  >
+                    <Text numberOfLines={1} className="flex-1 text-body font-medium text-ink">
+                      {exercise.name}
+                    </Text>
+                  </Pressable>
+                </View>
+              ))}
+            </ListCard>
+            <Kicker className="mx-lg mb-sm">{t('All exercises')}</Kicker>
+          </>
+        ) : null}
+
         {trimmed ? (
           /* Searching: one flat, ranked list. */
           <>
+            {/* Creating from the query names the exercise from what you typed. The
+                moment you learn the thing you want doesn't exist is the moment
+                you're looking at the empty result, so the door is right here — and above
+                the matches, not under them, where a long partial-match list pushed it
+                off-screen. */}
+            <Pressable
+              onPress={() => onCreate(trimmed)}
+              accessibilityRole="button"
+              accessibilityLabel={t('Create “{name}”', { name: trimmed })}
+              style={pressedStyle}
+              className="mx-lg mb-md h-row flex-row items-center rounded-surface border border-hairline bg-surface-alt px-lg"
+            >
+              <Icon name="plus" size={14} color={palette.greenBright} />
+              {/* One line, shrinking: the row is a fixed `h-row`, and a long query
+                  ran straight out of the pill's right edge. */}
+              <Text numberOfLines={1} className="ml-md flex-1 text-body font-medium text-ink">
+                {t('Create “{name}”', { name: trimmed })}
+              </Text>
+            </Pressable>
             <Kicker className="mx-lg mb-sm mt-sm">
               {t('{count} {matches}', {
                 count: matches.length,
@@ -224,24 +297,6 @@ export function ExerciseLibraryScreen({
                 ))}
               </ListCard>
             ) : null}
-
-            {/* Creating from the query names the exercise from what you typed. The
-                moment you learn the thing you want doesn't exist is the moment
-                you're looking at the empty result, so the door is right here. */}
-            <Pressable
-              onPress={() => onCreate(trimmed)}
-              accessibilityRole="button"
-              accessibilityLabel={t('Create “{name}”', { name: trimmed })}
-              style={pressedStyle}
-              className="mx-lg mt-xl h-row flex-row items-center rounded-surface border border-hairline bg-surface-alt px-lg"
-            >
-              <Icon name="plus" size={14} color={palette.greenBright} />
-              {/* One line, shrinking: the row is a fixed `h-row`, and a long query
-                  ran straight out of the pill's right edge. */}
-              <Text numberOfLines={1} className="ml-md flex-1 text-body font-medium text-ink">
-                {t('Create “{name}”', { name: trimmed })}
-              </Text>
-            </Pressable>
           </>
         ) : (
           /* Browsing: the tree. */
@@ -277,6 +332,15 @@ export function ExerciseLibraryScreen({
 
                             {groupOpen ? (
                               <Reveal>
+                                {/* First, not last: in a long group the footer
+                                    sat below the fold, so the one action the
+                                    tree exists for was the hardest to reach. */}
+                                <Separator inset={40} />
+                                <AddToGroupRow
+                                  muscle={group.muscle}
+                                  onPress={() => onCreate('', group.muscle)}
+                                />
+
                                 {group.exercises.map((exercise) => (
                                   <View key={exercise.id}>
                                     <Separator inset={40} />
@@ -288,12 +352,6 @@ export function ExerciseLibraryScreen({
                                     />
                                   </View>
                                 ))}
-
-                                <Separator inset={40} />
-                                <AddToGroupRow
-                                  muscle={group.muscle}
-                                  onPress={() => onCreate('', group.muscle)}
-                                />
                               </Reveal>
                             ) : null}
                           </View>
@@ -337,50 +395,6 @@ export function ExerciseLibraryScreen({
             ) : null}
           </ListCard>
         )}
-
-        {/* Browsing must not be a dead end for someone who doesn't yet know which
-            muscle their new movement belongs to. The in-group rows are the fast
-            path; this is the one that asks. */}
-        {trimmed ? null : (
-          <Pressable
-            onPress={() => onCreate('')}
-            accessibilityRole="button"
-            accessibilityLabel={t('New exercise')}
-            style={pressedStyle}
-            className="mx-lg mt-lg h-row flex-row items-center justify-center rounded-surface border border-hairline bg-surface-alt"
-          >
-            <Icon name="plus" size={14} color={palette.greenBright} />
-            <Text className="ml-sm text-label font-medium text-green-bright">
-              {t('New exercise')}
-            </Text>
-          </Pressable>
-        )}
-
-        {/* Not while editing: it is a list of shortcuts to PICK, and edit mode
-            picks nothing. */}
-        {recentlyUsed.length > 0 && !editing ? (
-          <>
-            <Kicker className="mx-lg mb-sm mt-xxl">{t('Recently used')}</Kicker>
-            <ListCard className="mx-lg">
-              {recentlyUsed.map((exercise, index) => (
-                <View key={exercise.id}>
-                  {index > 0 ? <Separator /> : null}
-                  <Pressable
-                    onPress={() => onPick(exercise.id)}
-                    accessibilityRole="button"
-                    accessibilityLabel={exercise.name}
-                    style={pressedStyle}
-                    className="h-row flex-row items-center px-lg"
-                  >
-                    <Text numberOfLines={1} className="flex-1 text-body font-medium text-ink">
-                      {exercise.name}
-                    </Text>
-                  </Pressable>
-                </View>
-              ))}
-            </ListCard>
-          </>
-        ) : null}
       </ScrollView>
     </View>
   );
@@ -533,7 +547,7 @@ const ExerciseRow = memo(function ExerciseRow({
 });
 
 /**
- * `+ Add exercise to chest` — the footer of an open muscle group.
+ * `+ Add exercise to chest` — the first row of an open muscle group.
  *
  * Naming the group in the label is not redundancy: this row is what makes the
  * tree worth navigating instead of filtering, and the label is the promise that

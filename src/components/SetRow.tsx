@@ -18,8 +18,8 @@
  *     lit up-next one included. The up-next row used to open focus mode instead,
  *     and long-pressing it did too; the row you were about to lift was the one row
  *     whose numbers you could not nudge in place, and nothing on it said so.
- *     Focus mode keeps its two labelled doors (the dock's `Focus` and the card's
- *     `Focus` chip) and no hidden ones. `lib/inlineEditor.ts` holds the rule.
+ *     Focus mode keeps its one labelled door (the dock's `Focus`) and no hidden
+ *     ones. `lib/inlineEditor.ts` holds the rule.
  *   • THE 30 dp LEAD SLOT IS A SPACER rather than nothing, so the weight well's
  *     left edge is the same on every row. Edit mode puts the ⋮⋮ grip in it.
  *   • ONE SOLID GREEN THING PER ROW, AT MOST: the up-next row's ✓. Its row is lit

@@ -2,7 +2,7 @@
  * SequenceScreen — the order you train in, if you train in one.
  *
  *   ┌──────────────────────────────────────────────┐
- *   │ ‹  TRAINING SEQUENCE                         │
+ *   │ ‹  TRAINING SEQUENCE        [ + Add a step ] │
  *   │ ┌──────────────────────────────────────────┐ │
  *   │ │ Use this sequence                  [ o ] │ │
  *   │ └──────────────────────────────────────────┘ │
@@ -13,7 +13,6 @@
  *   │ │ ⋮⋮ (2) Pull + swimming      NEXT      ✕  │ │
  *   │ │ ⋮⋮ (3) Push              [Make next]  ✕  │ │
  *   │ │        make it different                 │ │
- *   │ │              +  Add a step               │ │
  *   │ └──────────────────────────────────────────┘ │
  *   │            Start the sequence over           │
  *   └──────────────────────────────────────────────┘
@@ -56,7 +55,8 @@
  *    place at a time — a drag is a run of those (`lib/sequenceSteps.ts`).
  *  • `+ Add a step` IS ONE BUTTON, opening a sheet of routines. It used to be the
  *    whole routine list, printed under the order, forever — a second list as long
- *    as the first for an action taken once per step.
+ *    as the first for an action taken once per step. It sits in the header, not
+ *    under the last step, so a long loop never pushes it off the screen.
  */
 
 import { useCallback, useMemo, useRef, useState } from 'react';
@@ -156,6 +156,14 @@ export function SequenceScreen({
   const liftedIndex = lifted ? stepIndexOf(lifted) : -1;
   const liftedName =
     liftedIndex >= 0 ? (byId.get(steps[liftedIndex])?.name ?? t('Deleted routine')) : '';
+  /*
+   * `+ Add a step` lives in the header once the order has steps. It was the
+   * card's last row, which in a twelve-step loop is below the fold — the add
+   * button at the foot of a long list, the one place the owner keeps finding
+   * it and the last place anybody looks. The header's one pill is always on
+   * screen; while a row is lifted that pill is `Drop`, so the two never meet.
+   */
+  const canAddFromHeader = routines.length > 0 && steps.length > 0;
   /* Back while a row is in the air puts it down, as `Drop` does. */
   useLeaveGuard(lifted != null, drop);
 
@@ -177,7 +185,13 @@ export function SequenceScreen({
                 : `${t('Off')} · ${stepCount}`
         }
         onBack={lifted ? undefined : onBack}
-        action={lifted ? { label: t('Drop'), onPress: drop } : undefined}
+        action={
+          lifted
+            ? { label: t('Drop'), onPress: drop }
+            : canAddFromHeader
+              ? { label: t('Add a step'), icon: 'plus', onPress: () => setAdding(true) }
+              : undefined
+        }
       />
 
       <View ref={dragScroll.viewportRef} collapsable={false} style={{ flex: 1 }}>
@@ -290,11 +304,11 @@ export function SequenceScreen({
                     );
                   })}
 
-                  {lifted || routines.length === 0 ? null : (
-                    <>
-                      {steps.length > 0 ? <Separator inset={0} /> : null}
-                      <AddRow label={t('Add a step')} onPress={() => setAdding(true)} />
-                    </>
+                  {/* Only in an EMPTY card, where it is the card's whole content.
+                      Once there are steps the add is the header's pill, so it
+                      stays in reach however long the loop gets. */}
+                  {lifted || routines.length === 0 || steps.length > 0 ? null : (
+                    <AddRow label={t('Add a step')} onPress={() => setAdding(true)} />
                   )}
                 </ListCard>
               </View>

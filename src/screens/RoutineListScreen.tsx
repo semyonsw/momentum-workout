@@ -8,7 +8,8 @@
  * Not one of the fourteen designed frames: it is the landing surface the tab bar
  * needs in order to lead somewhere. Deliberately built from nothing but the
  * primitives the designed screens already establish — 64-high two-line rows, an
- * `Add routine` footer — so it inherits the system rather than inventing a
+ * `Add routine` row at the TOP of the card, where it is in reach however long
+ * the list grows — so it inherits the system rather than inventing a
  * fifteenth layout to maintain.
  *
  * TWO TARGETS PER ROW, and they answer different questions. The row opens the
@@ -135,13 +136,20 @@ export function RoutineListScreen({
         </Kicker>
 
         <ListCard className="mx-lg">
+          {/* First, not last: under eight routines the footer sat below the fold,
+              so the one way to make a new routine was the hardest row to reach —
+              the same fix the exercise library got. */}
+          <AddRow label={t('Add routine')} onPress={() => setAdding('choose')} />
+
           {routines.map((routine, index) => {
             // A routine whose every exercise was deleted has nothing to open.
             const startable = routine.items.some((item) => exercisesById[item.exerciseId]);
 
             return (
               <View key={routine.id}>
-                {index > 0 ? <Separator /> : null}
+                {/* Full width under the add row — a different kind of row — and
+                    inset between routines, as before. */}
+                <Separator inset={index === 0 ? 0 : 16} />
                 <View className="flex-row items-center">
                   <Pressable
                     onPress={() => onOpen(routine.id)}
@@ -192,9 +200,6 @@ export function RoutineListScreen({
               </View>
             );
           })}
-
-          <Separator inset={0} />
-          <AddRow label={t('Add routine')} onPress={() => setAdding('choose')} />
         </ListCard>
       </ScrollView>
 

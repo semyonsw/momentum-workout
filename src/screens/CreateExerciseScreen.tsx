@@ -20,7 +20,7 @@
  *   │ ( Push )( Pull )( Legs )( Core )( Cardio )   │
  *   │ ( Back )( Traps )( Biceps )( Forearms )      │
  *   │ ╭ Requires weight                    [ ●━] ╮ │
- *   │ │ A weight cell renders on every set       │ │
+ *   │ │ Every set has a weight field             │ │
  *   │ SET INPUTS · WEIGHT + REPS                   │
  *   │ ╭ DEFAULT KG ±╮ ╭ TARGET REPS ±╮             │
  *   │ │     30 KG   │ │    12 REPS   │             │
@@ -405,7 +405,9 @@ export function CreateExerciseScreen({
           {CLUSTER_MUSCLES[pickerCluster].map((muscle) => (
             <SelectChip
               key={muscle}
-              label={muscle}
+              /* Through `muscleLabel`, as the kicker above is: the bare key printed
+                 `chest` in lower case, and in English even with the app in Russian. */
+              label={muscleLabel(muscle, lang)}
               selected={draft.muscleGroups.includes(muscle)}
               onPress={() => toggleMuscle(muscle)}
             />
@@ -424,9 +426,10 @@ export function CreateExerciseScreen({
           <View className="flex-1">
             <Text className="text-body font-medium text-ink">{t('Requires weight')}</Text>
             <Text className="mt-[2px] text-label text-ink-faint">
+              {/* What the user will SEE on a set, not how the screen draws it. */}
               {draft.requiresWeight
-                ? t('A weight cell renders on every set')
-                : t('No weight cell renders at all')}
+                ? t('Every set has a weight field')
+                : t('Sets have no weight field')}
             </Text>
           </View>
           <View className="ml-lg">
@@ -653,16 +656,6 @@ export function CreateExerciseScreen({
             </>
           )}
         </ListCard>
-
-        {draft.requiresWeight ? null : (
-          <Text className="mx-lg mt-xl text-label text-ink-faint">
-            {t('Reps, time and metres swap the same two wells:')}{' '}
-            <Text className="text-label text-ink-muted">
-              {t('reps only · duration · distance + duration')}
-            </Text>
-            .
-          </Text>
-        )}
 
         {/* ADVANCED — one row, folded, naming what is inside (#17). Unweighted
             time and distance have nothing to fold, so no row at all. */}

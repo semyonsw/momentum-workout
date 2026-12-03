@@ -2,7 +2,7 @@
   "expo": {
     "name": "Workout",
     "slug": "momentum-app",
-    "version": "4.0.1",
+    "version": "4.0.2",
     "orientation": "portrait",
     "scheme": "workouttracker",
     "platforms": [
@@ -22,7 +22,7 @@
     ],
     "android": {
       "package": "com.semyonsw.workouttracker",
-      "versionCode": 81,
+      "versionCode": 82,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#060807"

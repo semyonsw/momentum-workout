@@ -143,7 +143,14 @@ export function ExerciseHistoryScreen({
   );
   const trend = describeE1rmTrend(e1rmPoints, unitSystem, lang);
   // Timed, distance and round work has no e1RM to estimate; the section is not drawn.
-  const estimates = exercise.countUnit === 'reps';
+  /*
+   * NOTHING LOGGED YET: one sentence, not three. A new exercise used to open on an
+   * e1RM section explaining when its chart appears, a Records section explaining
+   * when a record appears, and then `No completed sets yet` — three empty states
+   * stacked, for one fact. The sections arrive with the first session.
+   */
+  const hasSessions = rows.length > 0;
+  const estimates = exercise.countUnit === 'reps' && hasSessions;
   const bestsLine = describeBests(
     bests,
     exercise.countUnit,
@@ -254,9 +261,10 @@ export function ExerciseHistoryScreen({
                     }
                   />
                 </View>
+                {/* The word "estimate" stays; the formula went — it answered a
+                    question nobody standing at a rack asks. */}
                 <Text className="mx-lg mt-xs text-label text-ink-faint">
-                  {t('An estimate, from your best set each session.')}{' '}
-                  {t('e1RM = weight × (1 + reps / 30); a single counts as its own weight.')}
+                  {t('An estimate, from your best set each session.')}
                 </Text>
               </>
             ) : (
@@ -269,8 +277,8 @@ export function ExerciseHistoryScreen({
           </>
         ) : null}
 
-        <Kicker className="mx-lg mb-sm mt-xl">{t('Records')}</Kicker>
-        {timeline.length > 0 ? (
+        {hasSessions ? <Kicker className="mx-lg mb-sm mt-xl">{t('Records')}</Kicker> : null}
+        {!hasSessions ? null : timeline.length > 0 ? (
           <View className="mx-lg">
             {/* The rail the dots sit on — structure, so `hairline`. */}
             <View
@@ -349,7 +357,7 @@ export function ExerciseHistoryScreen({
                   <Pressable
                     onPress={onOpenSession ? () => onOpenSession(row.sessionId) : undefined}
                     disabled={!onOpenSession}
-                    accessibilityRole="button"
+                    accessibilityRole={onOpenSession ? 'button' : 'text'}
                     accessibilityLabel={`${formatShortDate(row.performedAt, lang)}: ${row.lead}${row.drops ?? ''}`}
                     className="h-row flex-row items-center px-lg"
                   >
@@ -384,7 +392,9 @@ export function ExerciseHistoryScreen({
           </>
         ) : (
           <Text className="mx-lg mt-xl text-body text-ink-muted">
-            {t('No completed sets yet.')}
+            {t(
+              'Nothing logged yet. Your sessions, records and progress show up here after your first workout with this exercise.',
+            )}
           </Text>
         )}
       </ScrollView>

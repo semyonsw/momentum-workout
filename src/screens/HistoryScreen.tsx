@@ -1978,7 +1978,7 @@ function MoveDaySheet({
   const ready = canMoveToDay(workout.startedAt, day, today);
   return (
     <Sheet title={t('Move to another day')} onDismiss={onDismiss}>
-      <DayPicker value={day} onChange={setDay} />
+      <DayPicker value={day} onChange={setDay} latest={today} />
       <Text maxFontSizeMultiplier={1.3} className="mt-md text-label text-ink-faint">
         {t('Every set in this workout moves with it')}
       </Text>
@@ -2016,7 +2016,7 @@ function Empty({ loadFailed = false }: { loadFailed?: boolean }) {
         <Text className="text-title font-medium text-ink">{t("Couldn't open your log")}</Text>
         <Text className="mt-sm text-center text-body text-ink-muted">
           {t(
-            'Your workouts are still on disk — this is a failure to READ them, not a loss. Close the app and open it again. Settings states how many are down there, and “Export data” still works.',
+            'Your workouts are still on disk — this is a failure to read them, not a loss. Close the app and open it again. Settings shows how many are stored, and “Export everything” still works.',
           )}
         </Text>
       </View>

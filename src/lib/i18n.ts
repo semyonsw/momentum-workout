@@ -247,6 +247,7 @@ const RU: Record<string, string> = {
   Library: 'База',
   'New exercise': 'Новое упражнение',
   'Recently used': 'Недавние',
+  'All exercises': 'Все упражнения',
   'Search exercises, muscles, days': 'Поиск: упражнения, мышцы, дни',
   'Search exercises': 'Поиск упражнений',
   'Create “{name}”': 'Создать «{name}»',
@@ -546,7 +547,7 @@ const RU: Record<string, string> = {
   'A line needs two sessions to have a direction. Log this exercise once more and it appears here.':
     'Линии нужны две тренировки, чтобы появилось направление. Запишите это упражнение ещё раз — и график появится здесь.',
   'A single day, or a whole month': 'Один день или целый месяц',
-  'A weight cell renders on every set': 'В каждом подходе будет поле веса',
+  'Every set has a weight field': 'В каждом подходе будет поле веса',
   'A whole month counts towards the month, the year and the balance, and towards no single day.':
     'Сумма за месяц идёт в месяц, в год и в баланс, но ни в один конкретный день.',
   'Abandon the hold without logging': 'Бросить удержание, не записывая',
@@ -698,10 +699,11 @@ const RU: Record<string, string> = {
     'Данные ещё загружаются. Попробуйте через минуту.',
   'New {noun}': 'Новый {noun}',
   'No amounts yet': 'Пока нет сумм',
-  'No completed sets yet.': 'Пока нет выполненных подходов.',
+  'Nothing logged yet. Your sessions, records and progress show up here after your first workout with this exercise.':
+    'Пока ничего не записано. Подходы, рекорды и прогресс появятся здесь после первой тренировки с этим упражнением.',
   'No file picked.': 'Файл не выбран.',
   'No folder picked, so nothing was saved.': 'Папка не выбрана, ничего не сохранено.',
-  'No weight cell renders at all': 'Поля веса не будет вовсе',
+  'Sets have no weight field': 'Поля веса в подходах не будет',
   None: 'Нет',
   'Not enough yet': 'Пока мало данных',
   'Nothing finished yet': 'Пока ничего не завершено',
@@ -835,8 +837,8 @@ const RU: Record<string, string> = {
   'Workout {number}': 'Тренировка {number}',
   'You type the number after the set. No clock runs.':
     'Число вводится после подхода. Таймер не идёт.',
-  'Your workouts are still on disk — this is a failure to READ them, not a loss. Close the app and open it again. Settings states how many are down there, and “Export data” still works.':
-    'Тренировки по-прежнему на диске: не удалось их ПРОЧИТАТЬ, они не потеряны. Закройте приложение и откройте снова. В настройках указано, сколько их там, и «Выгрузить всё» по-прежнему работает.',
+  'Your workouts are still on disk — this is a failure to read them, not a loss. Close the app and open it again. Settings shows how many are stored, and “Export everything” still works.':
+    'Тренировки по-прежнему на диске: не удалось их прочитать, они не потеряны. Закройте приложение и откройте снова. В настройках видно, сколько их сохранено, и «Выгрузить всё» по-прежнему работает.',
   'added bodyweight': 'с весом тела',
   amount: 'сумма',
   amounts: 'сумм',

@@ -9,21 +9,20 @@
  *
  * ── WHY A GRID AND NOT ‹ TODAY › ──────────────────────────────────────────
  *
- * The two things this is used for are "a task for tomorrow" and "this habit
- * starts on the first of the month", and only the first of those is near today.
- * A pair of chevrons stepping one day at a time answers the first well and makes
- * the second twelve taps; a month answers both in one, and it is the same shape
- * the task detail screen and the training calendar already draw — so it is not a
- * new thing to learn, it is a familiar thing that is now tappable.
+ * Its one job here is `Move to another day` on a logged workout, and the day
+ * you want is often a week or more back: a pair of chevrons stepping one day at
+ * a time makes that a dozen taps, a month answers it in one. It is the same shape
+ * the training calendar already draws, so it is not a new thing to learn.
  *
- * ── IT GOES FORWARD, UNLIKE EVERY OTHER CALENDAR IN THIS APP ──────────────
+ * ── DAYS PAST `latest` ARE DRAWN, BUT NOT OFFERED ─────────────────────────
  *
- * The day pager on the tasks screen refuses to walk into tomorrow, and that
- * refusal is right there: there is nothing to tick in the future and a screen
- * offering to let you tick it would be offering to lie. This is the opposite
- * kind of control. It picks a day for something that has not happened yet — a
- * one-day task for tomorrow is the whole reason that shape exists — so the
- * future is exactly what it is for, and every day in it is tappable.
+ * A workout cannot be moved into the future (`lib/pastWorkout.canMoveToDay`), and
+ * a square that takes the tap and then has `Move here` refuse it is a control
+ * that lies. With `latest` set, the days after it are faint and inert. Absent,
+ * every day is tappable — the picker itself has no opinion about time.
+ *
+ * Each square speaks its date (`14 Sep`), not its key: `2026-09-14` read aloud
+ * is eleven syllables of punctuation.
  *
  * Padded at the start only, like every other calendar here: a trailing pad draws
  * squares for days that are not in the month.
@@ -38,6 +37,8 @@ import { BubblePressable } from './bubbles';
 import { pressedStyle } from './motion';
 import { dayKey, formatMonth, parseDay, weekdayIndex, weekdayInitials } from '../lib/days';
 import { tap } from '../lib/feedback';
+import type { Language } from '../lib/i18n';
+import { formatShortDate } from '../lib/units';
 import { useLanguage, useT } from '../hooks/useT';
 import { palette } from '../theme/tokens';
 
@@ -45,9 +46,11 @@ interface DayPickerProps {
   /** The day currently chosen, `YYYY-MM-DD`. */
   value: string;
   onChange: (day: string) => void;
+  /** The last day that may be picked, `YYYY-MM-DD`; later ones are inert. */
+  latest?: string;
 }
 
-export function DayPicker({ value, onChange }: DayPickerProps) {
+export function DayPicker({ value, onChange, latest }: DayPickerProps) {
   const lang = useLanguage();
   const t = useT();
   const today = dayKey(new Date());
@@ -123,6 +126,8 @@ export function DayPicker({ value, onChange }: DayPickerProps) {
                 day={day}
                 selected={day === value}
                 isToday={day === today}
+                disabled={day != null && latest != null && day > latest}
+                lang={lang}
                 onPress={() => {
                   if (!day) return;
                   tap();
@@ -146,15 +151,38 @@ function Cell({
   day,
   selected,
   isToday,
+  disabled,
+  lang,
   onPress,
 }: {
   day: string | null;
   selected: boolean;
   isToday: boolean;
+  /** After `latest`: drawn so the month keeps its shape, but not offered. */
+  disabled: boolean;
+  lang: Language;
   onPress: () => void;
 }) {
   if (day === null) return <View className="flex-1 p-[3px]" />;
   const number = Number(day.slice(8));
+  const date = parseDay(day);
+  const spoken = date ? formatShortDate(date.toISOString(), lang) : day;
+
+  if (disabled) {
+    return (
+      <View
+        className="flex-1 p-[3px]"
+        accessibilityLabel={spoken}
+        accessibilityState={{ disabled: true }}
+      >
+        <View className="aspect-square items-center justify-center rounded-[8px]">
+          <Text className="text-label tabular-nums text-ink-faint" style={{ opacity: 0.45 }}>
+            {number}
+          </Text>
+        </View>
+      </View>
+    );
+  }
 
   return (
     <BubblePressable
@@ -162,7 +190,7 @@ function Cell({
       radius={8}
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      accessibilityLabel={day}
+      accessibilityLabel={spoken}
       style={pressedStyle}
       className="flex-1 p-[3px]"
     >

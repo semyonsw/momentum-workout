@@ -37,6 +37,8 @@ export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
 
 say() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
 die() { printf '\n\033[31mFAILED: %s\033[0m\n' "$*" >&2; exit 1; }
+# The whole release as one bar (tools/progress.js); gradle fills 15-92%.
+bar() { node "$ROOT/tools/progress.js" bar "$@"; }
 
 say "Workout $VERSION"
 
@@ -44,10 +46,14 @@ if [ -n "$MSG" ]; then
   # Run through node directly: the .bin shims in this shared tree fall through
   # to the Windows node.exe (CLAUDE.md, "Before committing").
   say "checks: tsc, vitest, eslint, prettier"
+  bar 1 "checking types"
   node node_modules/typescript/bin/tsc --noEmit || die "tsc"
+  bar 3 "running tests"
   node node_modules/vitest/vitest.mjs run >/dev/null || die "vitest (run it to see the failure)"
+  bar 6 "linting"
   node node_modules/eslint/bin/eslint.js src || die "eslint"
   node node_modules/prettier/bin/prettier.cjs --write src >/dev/null
+  bar 8 "checks passed"
   say "commit: $MSG"
   git add -A
   git diff --cached --quiet || git commit -q -m "$MSG"
@@ -58,6 +64,7 @@ node -e "require('./metro.config.js'); process.exit(0)" \
   || die "metro.config.js does not load — see 'THE OTHER TRAP' in CLAUDE.md"
 
 say "expo prebuild"
+bar 10 "expo prebuild"
 npx expo prebuild -p android --no-install >>"$LOG" 2>&1 || die "prebuild (see $LOG)"
 grep -q 'android.minSdkVersion=26' android/gradle.properties \
   || die "minSdkVersion is not 26 after prebuild"
@@ -69,20 +76,26 @@ for f in $(grep -l 'C:\\Users' node_modules/*/android/build/intermediates/increm
 done
 
 say "gradle assembleRelease (about 10 minutes; log: $LOG)"
+# --console=rich keeps gradle's own `45% EXECUTING` in the piped output, which
+# is the number the bar shows; every byte still lands in the log. `pipefail`
+# makes the pipeline fail when gradle does.
 build() {
-  (cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a \
+  (cd android && ./gradlew assembleRelease --console=rich -PreactNativeArchitectures=arm64-v8a \
     -PWT_STORE_FILE="$PWD/app/debug.keystore" -PWT_STORE_PASSWORD=android \
-    -PWT_KEY_ALIAS=androiddebugkey -PWT_KEY_PASSWORD=android) >>"$LOG" 2>&1
+    -PWT_KEY_ALIAS=androiddebugkey -PWT_KEY_PASSWORD=android) 2>&1 \
+    | node "$ROOT/tools/progress.js" pipe 15 92 "building APK" "$LOG"
 }
 if ! build; then
   # compressReleaseAssets races itself on this mount; the second pass is cached.
   echo "first pass failed — retrying once"
-  build || die "gradle (see the end of $LOG)"
+  # The bar hid gradle's own output, so put its last words back on screen.
+  build || { tail -n 25 "$LOG" | sed 's/\x1b\[[0-9;?]*[A-Za-z]//g'; die "gradle (full log: $LOG)"; }
 fi
 
 cp android/app/build/outputs/apk/release/app-release.apk "$APK"
 
 say "verifying $APK"
+bar 95 "verifying APK"
 # Each tool's output is captured whole, then searched. Piped straight into
 # `head` or `grep -q`, the tool is killed by SIGPIPE when the reader stops early,
 # and under `pipefail` that fails the check on a perfectly good APK.
@@ -107,9 +120,11 @@ echo "signature, version, permissions and bundle: OK"
 
 if [ "$PUSH" = 1 ]; then
   say "commit and push"
+  bar 98 "pushing"
   git add -f "$APK"
   git commit -q -m "$VERSION: release APK"
   git push -q origin main
 fi
 
+bar 100 "done"
 say "done: $ROOT/$APK"

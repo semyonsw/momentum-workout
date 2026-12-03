@@ -44,9 +44,9 @@
  * were two of the least-found controls in the app.
  *
  *   • THE HEADER is the name, a sub-line `4 sets · target 80 kg × 8`
- *     (`lib/exerciseCardLine.ts`), a `◎ Focus` chip on the card holding the
- *     session's next set — one of focus mode's only two doors, with the dock's —
- *     and the `Edit` pill.
+ *     (`lib/exerciseCardLine.ts`) and the `Edit` pill. Focus mode's door is the
+ *     dock's `Focus` alone: a second `Focus` chip here pointed at the same sheet
+ *     and squeezed the name.
  *   • OUTSIDE EDIT MODE the first row wears the `+ Warm-up` toggle (one set on
  *     top, `lib/warmup.ts`), and the footer is `⏱ Rest 1:30 ✎` — the chip runs a rest, the ✎ opens the editor
  *     that holds this exercise's rest. Taking an exercise out is in edit mode now;
@@ -134,15 +134,6 @@ interface ExerciseCardProps {
   /** Another card is being dragged, so this one is not the subject right now. */
   dimmed?: boolean;
   /**
-   * Open focus mode on the session's next set — the header's `Focus` chip.
-   *
-   * Only handed to the card that HOLDS that set (see `upNextSetId`), because focus
-   * mode always shows the work: a `Focus` chip on a card you opened to read would
-   * take you somewhere else in the session, which is the same confusion the glow
-   * was moved off the cursor to avoid.
-   */
-  onOpenFocus?: () => void;
-  /**
    * Focus mode is on screen over the list. Every inline editor closes — focus
    * mode writes the numbers past this card, and an editor left open under it came
    * back stale. See `lib/inlineEditor.ts`.
@@ -218,7 +209,6 @@ function ExerciseCardComponent({
   timingSetId = null,
   isLifted = false,
   dimmed = false,
-  onOpenFocus,
   focusModeOpen = false,
   onToggleExpanded,
   onLift,
@@ -547,19 +537,10 @@ function ExerciseCardComponent({
             </View>
           </Pressable>
 
-          {/* FOCUS, by name and by the one Focus icon (redesign #5) — only on the
-              card holding the session's next set, because focus mode always
-              shows the work. Not while editing: that is the plan, not the set. */}
-          {onOpenFocus && !isEditing ? (
-            <HeaderPill
-              icon="focus"
-              label={t('Focus')}
-              tone="acc"
-              accessibilityLabel={t('Open focus mode on your next set')}
-              onPress={onOpenFocus}
-            />
-          ) : null}
-
+          {/* NO `Focus` PILL HERE (4.0.2). It duplicated the dock's `Focus` — the
+              same sheet, on the same set — and spent the header's width, which
+              long machine names need, on a second door to one room. The dock is
+              always under the thumb; the header is a reach. */}
           {/* THE DOOR INTO EDIT MODE, and the way out of it — one labelled pill
               in place of the unlabelled ✎ and bin circles (redesign #3). */}
           {onToggleEditing ? (
@@ -764,10 +745,9 @@ const EXPANDED_RADIUS = 22;
 const COLLAPSED_RADIUS = 20;
 
 /**
- * A header pill (redesign #3, #5): icon + word, 36 dp drawn and 44 dp to the
- * finger. `acc` is Focus (the accent outline — it goes to the work), `muted` is
- * Edit, and `soft` is edit mode's Done — the acc-soft fill, saying the card is
- * in a mode without shouting it the way a solid pill would.
+ * A header pill (redesign #3): icon + word, 36 dp drawn and 44 dp to the
+ * finger. `muted` is Edit, and `soft` is edit mode's Done — the acc-soft fill,
+ * saying the card is in a mode without shouting it the way a solid pill would.
  */
 function HeaderPill({
   icon,
@@ -776,9 +756,9 @@ function HeaderPill({
   onPress,
   accessibilityLabel,
 }: {
-  icon: 'focus' | 'edit' | 'check';
+  icon: 'edit' | 'check';
   label: string;
-  tone: 'acc' | 'muted' | 'soft';
+  tone: 'muted' | 'soft';
   onPress: () => void;
   accessibilityLabel: string;
 }) {

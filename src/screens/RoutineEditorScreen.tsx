@@ -7,6 +7,7 @@
  *   │ ╭ Pull + swimming|                         ╮ │
  *   │ EXERCISES · 6                                │
  *   │ ┌──────────────────────────────────────────┐ │
+ *   │ │ +  Add exercise                          │ │  ← first, always in reach
  *   │ │ ≡  Weighted 90° pull-ups           ⌄  ✕  │ │
  *   │ │    4 × 4–6 · rest 3:00                   │ │
  *   │ │      Sets                  4    ( − )( + )│ │  ← open
@@ -17,7 +18,6 @@
  *   │ │      Follow the setting instead           │ │
  *   │ │      Open its history                     │ │
  *   │ │ ≡  Wide pull-ups machine           ›  ✕  │ │
- *   │ │ +  Add exercise                          │ │
  *   │ └──────────────────────────────────────────┘ │
  *   │            Delete routine                    │
  *   │                                  ( ✓ Save )  │  ← the floating slot
@@ -606,6 +606,20 @@ export function RoutineEditorScreen({
               style={rolling ? HIDDEN_WHILE_ROLLING : undefined}
             >
               <ListCard className="mx-lg" clip={!lifted}>
+                {/* FIRST, NOT LAST. At the foot of an eight-exercise routine it was
+                    off-screen, so adding one meant scrolling past every row first.
+                    And it keeps its ROOM while a row is up — dimmed and inert like
+                    the name field above — because unmounting it would slide every
+                    row a slot up under the finger that just lifted one. */}
+                <View
+                  pointerEvents={lifted ? 'none' : 'auto'}
+                  style={lifted ? { opacity: 0.5 } : undefined}
+                  accessibilityElementsHidden={lifted != null}
+                  importantForAccessibility={lifted ? 'no-hide-descendants' : 'auto'}
+                >
+                  <AddRow label={t('Add exercise')} onPress={() => onAddExercise(draft())} />
+                </View>
+
                 {items.map((item, index) => {
                   const exercise = exercisesById[item.exerciseId];
                   if (!exercise) return null;
@@ -627,8 +641,8 @@ export function RoutineEditorScreen({
                       }}
                     >
                       {/* Hairlines inset 40 — past the handle, so the rule starts
-                    where the text does. */}
-                      {index > 0 ? <Separator inset={40} /> : null}
+                    where the text does; full width under the add row. */}
+                      <Separator inset={index === 0 ? 0 : 40} />
                       <RoutineRow
                         exercise={exercise}
                         dimmed={lifted != null && !isLifted}
@@ -661,13 +675,6 @@ export function RoutineEditorScreen({
                     </ReorderRow>
                   );
                 })}
-
-                {lifted ? null : (
-                  <>
-                    <Separator inset={0} />
-                    <AddRow label={t('Add exercise')} onPress={() => onAddExercise(draft())} />
-                  </>
-                )}
               </ListCard>
             </View>
 

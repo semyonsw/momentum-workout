@@ -113,8 +113,8 @@
  *
  * ── FOCUS MODE IS THIS SCREEN WITH EVERYTHING ELSE TAKEN AWAY ───────────────
  *
- * `components/FocusMode.tsx` — a sheet over this screen, opened from the `Focus`
- * row in the open card or from the up-next row itself, holding the two facts this
+ * `components/FocusMode.tsx` — a sheet over this screen, opened from the dock's
+ * `Focus` (its one door since 4.0.2), holding the two facts this
  * screen has to fit around a header, a pill and eighteen rows: the set you are
  * about to do, and how long until you do it.
  *
@@ -674,8 +674,6 @@ export function ActiveWorkoutScreen({
     [insertSet, t],
   );
 
-  const openFocus = useCallback(() => setFocusOpen(true), []);
-
   /*
    * THE CARDS' HANDLERS, ONE STABLE SET PER ENTRY.
    *
@@ -980,10 +978,6 @@ export function ActiveWorkoutScreen({
                        after the one last logged, which is not the same question as
                        "is it open" or "is it the cursor". See the file header. */
                         upNextSetId={upNext?.entryId === entry.localId ? upNext.setId : null}
-                        /* And the door into focus mode, on that same card only —
-                       focus mode always shows the work, so the row that opens it
-                       belongs where the work is. */
-                        onOpenFocus={upNext?.entryId === entry.localId ? openFocus : undefined}
                         focusModeOpen={focusOpen}
                         unitSystem={unitSystem}
                         timingSetId={setTimer?.entryId === entry.localId ? setTimer.setId : null}
@@ -1046,7 +1040,7 @@ export function ActiveWorkoutScreen({
         pressed the accent `Focus` sixty times is not aiming at the glass half.
 
         Before the workout is started there is nothing to finish and nothing to
-        focus on, so the dock offers starting it, and the way out.
+        focus on, so the dock offers starting it, and only that.
       */}
       {dimmed || lifted || focusOpen ? null : isStarted && allLogged ? (
         /* Every set logged: nothing left to focus on, so the dock becomes the one
@@ -1069,12 +1063,14 @@ export function ActiveWorkoutScreen({
           ]}
         />
       ) : (
+        /* NOT STARTED: one button. `Stop and exit` used to share this bar, but
+           before the start there is nothing to lose and two other ways out (the
+           back chevron throws an unstarted session away, and the ⋮ has `Stop and
+           exit`) — so the half of the dock it took only made the one thing to do
+           here smaller and gave a sweaty thumb a 50 % chance of the wrong one. */
         <SessionDock
           bottom={PAIR_BOTTOM}
-          items={[
-            { label: t('Stop and exit'), onPress: handleStopAndExit },
-            { label: t('Start workout'), icon: 'play', primary: true, onPress: handleStart },
-          ]}
+          items={[{ label: t('Start workout'), icon: 'play', primary: true, onPress: handleStart }]}
         />
       )}
 
