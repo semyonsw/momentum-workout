@@ -5,7 +5,6 @@
  * input commit) so a unit-system toggle can never corrupt history.
  */
 
-import { MONTH_NAMES_RU_OF } from './days';
 import { t, term, type Language } from './i18n';
 import type { CountUnit, LoadMode, UnitSystem } from '../types/models';
 
@@ -280,7 +279,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
  * matters you are on the history screen looking at a chart. No weekday either —
  * a training log is read by date, so which weekday it was is not information.
  */
-export function formatShortDate(iso: string, lang: Language = 'en'): string {
+export function formatShortDate(iso: string, _lang: Language = 'en'): string {
   const date = new Date(iso);
   // An unreadable timestamp names no day; it used to print "NaN undefined".
   if (!Number.isFinite(date.getTime())) return '';
@@ -291,9 +290,7 @@ export function formatShortDate(iso: string, lang: Language = 'en'): string {
    * in Yerevan to the day before. `daysBetween` stays UTC on purpose: it measures
    * a span rather than naming a day.
    */
-  // Russian dates take the genitive month — `12 сентября`, never `12 Сентябрь`.
-  const months = lang === 'ru' ? MONTH_NAMES_RU_OF : MONTHS;
-  return `${date.getDate()} ${months[date.getMonth()]}`;
+  return `${date.getDate()} ${MONTHS[date.getMonth()]}`;
 }
 
 /** "8 AUG" — the chart's axis form. */

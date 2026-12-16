@@ -62,13 +62,7 @@ describe('a wall-clock time', () => {
   });
 });
 
-describe('the Russian dates', () => {
-  // Two tables on purpose: a heading names the month, a date declines it.
-  it('names a month for a heading and declines it for a date', () => {
-    expect(formatMonth(2026, 8, 'ru')).toBe('Сентябрь 2026');
-    expect(formatLongDay('2026-09-12', 'ru')).toBe('12 сентября 2026');
-  });
-
+describe('the dates', () => {
   it('leaves English exactly as it was', () => {
     expect(formatMonth(2026, 8)).toBe('September 2026');
     expect(formatLongDay('2026-09-12')).toBe('12 September 2026');

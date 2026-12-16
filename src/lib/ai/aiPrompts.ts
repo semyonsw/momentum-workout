@@ -1,13 +1,12 @@
 /**
  * What the assistant is told, and what the user is offered to ask.
  *
- * ── THE SYSTEM PROMPT IS IN ENGLISH; THE ANSWER IS NOT ─────────────────────
+ * ── THE PROMPT AND THE ANSWER ARE IN ENGLISH ───────────────────────────────
  *
- * The instructions are the handoff's, verbatim, in English — that is the
- * language they were written and tested in, and a translated instruction is a
- * second prompt to keep in step. What changes with the setting is one word:
- * `Write every string in Russian`. The app ships in Russian, and an assistant
- * that answers a Russian phone in English is a feature that does not work.
+ * The instructions are the handoff's, verbatim, in English. Until 4.0 one word
+ * followed the language setting (`Write every string in Russian`); since 4.1 the
+ * app is English only, so the model is always told English, and the `language`
+ * setting is no longer a field it can change.
  *
  * ── EVERY SUGGESTION BLOCK IS DOCUMENTED ONCE ──────────────────────────────
  *
@@ -95,7 +94,7 @@ target "setting", no id:
 - "rest_between_sets", "rest_between_exercises": number = seconds (0–900, in steps of 15).
 - "auto_rest", "sound", "vibration", "keep_awake", "timer_notifications", "ladder_all" (make every exercise a rep ladder): "on" true/false.
 - "timer_step": number = the ± seconds on the timers (5–60). "get_ready": number = get-ready seconds before a timed set (0–60). "beep_seconds": number = countdown beeps before a timer ends (0–30).
-- "units": text = metric | imperial. "language": text = en | ru.
+- "units": text = metric | imperial.
 - "weekly_target": text = cluster (push, pull, legs, core, cardio, skill), number = weekly sets (1–60); 0 = no target.
 - The weigh-in reminder (current: CONTEXT.settings.weighInReminder): "weigh_in_reminder": "on" true/false (turning it on asks the phone for notification permission). "weigh_in_days": text = the WHOLE set of days by English name, e.g. "Wed, Sun" (at least one; to stop it use weigh_in_reminder off). "weigh_in_time": text "HH:MM", 24-hour.
 target "bodyweight", no id, field "log": number = today's body weight in kg (20–300). Use it when the user tells you what they weigh.

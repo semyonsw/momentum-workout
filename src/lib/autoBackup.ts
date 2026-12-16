@@ -105,7 +105,7 @@ export function describeBackupAge(
   if (days === 1) return t('Yesterday', lang);
   return t('{days} {daysWord} ago', lang, {
     days,
-    daysWord: plural(days, lang, { one: t('day', lang), few: 'дня', many: t('days', lang) }),
+    daysWord: plural(days, lang, { one: t('day', lang), many: t('days', lang) }),
   });
 }
 

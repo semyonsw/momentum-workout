@@ -65,7 +65,7 @@ describe('the workout context', () => {
     routines: seedRoutines,
     workouts,
     unitSystem: 'metric',
-    lang: 'ru',
+    lang: 'en',
     now: NOW,
   });
   const json = JSON.parse(built.json);
@@ -121,7 +121,7 @@ describe('the workout context', () => {
 
   it('says what day it is, which language to answer in, and the units', () => {
     expect(json.today).toBe('2026-08-10');
-    expect(json.language).toBe('Russian');
+    expect(json.language).toBe('English');
     expect(json.units).toBe('kg');
   });
 

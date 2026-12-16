@@ -67,10 +67,4 @@ describe('planOffer', () => {
     );
     expect(offer?.rows).toHaveLength(2);
   });
-
-  it('reads in Russian with the plural the number needs', () => {
-    const offer = planOffer([bench], 'Жим', 'metric', 'ru');
-    expect(offer?.title).toContain('4 подхода');
-    expect(offer?.title).not.toContain('Save');
-  });
 });

@@ -66,7 +66,8 @@ export const ID_SESSIONS = 30;
  */
 export const CONTEXT_CAP = 400_000;
 
-export const LANGUAGE_NAME: Record<Language, string> = { ru: 'Russian', en: 'English' };
+/** The language the model is told to write in — English only since 4.1. */
+export const LANGUAGE_NAME: Record<Language, string> = { en: 'English' };
 
 /* ------------------------------------------------------------------ */
 /* Workout                                                             */

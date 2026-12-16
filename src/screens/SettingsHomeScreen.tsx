@@ -2,7 +2,7 @@
  * SettingsHomeScreen — every setting in the app, on one page.
  *
  *   ┌──────────────────────────────────────────────┐
- *   │ SETTINGS                            РУ  EN   │
+ *   │ SETTINGS                                     │
  *   │ Workout          rest · get ready · ladder · │
  *   │                  weekly sets · units         │
  *   │ Timers & sound   beeps · sound · vibration … │
@@ -10,7 +10,6 @@
  *   │ Data & backup    backup · export · import ·  │
  *   │                  delete history · reset      │
  *   │ AI coach         the key, the model          │
- *   │ Language         Русский | English           │
  *   └──────────────────────────────────────────────┘
  *
  * ── ONE PAGE (4.0) ────────────────────────────────────────────────────────
@@ -21,8 +20,7 @@
  * changed most, was the one behind the extra tap. Now it is one scroll with a
  * heading per section, in the order the owner chose: what shapes a workout
  * first, then what you touch once. The three training sections are
- * `components/TrainingSettings.tsx`; the data, the assistant and the language
- * are here. Rejected: collapsible sections (a setting you have to open a
+ * `components/TrainingSettings.tsx`; the data and the assistant are here. Rejected: collapsible sections (a setting you have to open a
  * section to see is the extra tap again) and a search box (thirty rows do not
  * need one).
  *
@@ -42,14 +40,11 @@
  * same write as `Export everything`, and a long settings page with a floating
  * button over its rows is a page whose last row is hard to reach.
  *
- * ── THE LANGUAGE IS IN TWO PLACES, ON PURPOSE ─────────────────────────────
+ * ── NO LANGUAGE SECTION (4.1) ─────────────────────────────────────────────
  *
- * The owner's section list ends with Language, and it is there, each option
- * named in its own script. The `РУ | EN` letters stay in the corner too: the
- * person who most needs a language switch is the one who cannot read the page
- * it is on, and they will not find a section at the foot of a long scroll by
- * its heading. Two letters at the top, each in its own script, are legible
- * either way.
+ * Until 4.0 the page ended with a Language section and the corner held `РУ | EN`
+ * letters. 4.1 is English only, so both are gone; a stale `language: 'ru'` on
+ * disk is mapped to English by `sanitizeSettings`, not by anything here.
  */
 
 import { useMemo, useState } from 'react';
@@ -58,7 +53,7 @@ import { StatusBar } from 'expo-status-bar';
 
 import { ConfirmSheet } from '../components/ConfirmSheet';
 import { Icon } from '../components/Icon';
-import { LanguageToggle, SectionTopBar } from '../components/SectionTopBar';
+import { SectionTopBar } from '../components/SectionTopBar';
 import {
   BodyweightSection,
   TimersSoundSection,
@@ -70,7 +65,6 @@ import { pressedStyle } from '../components/motion';
 import {
   DangerFootAction,
   Kicker,
-  Segmented,
   Separator,
   SettingRow,
   TextButton,
@@ -96,7 +90,6 @@ import {
 } from '../lib/backupFile';
 import { useLanguage, usePlural, useT } from '../hooks/useT';
 import { commit, tap } from '../lib/feedback';
-import { LANGUAGES, LANGUAGE_LABELS, LANGUAGE_NAMES, type Language } from '../lib/i18n';
 import { applyBackup, currentSnapshot, restorableCounts } from '../state/dataTransfer';
 import { SuccessPopup } from '../components/SuccessPopup';
 import { useSettings } from '../state/settingsStore';
@@ -342,23 +335,7 @@ export function SettingsHomeScreen({ onOpenAiSettings, onOpenBody }: SettingsHom
       <Lamps section="Settings" />
       <View className="flex-1" style={asking ? { opacity: 0.28 } : undefined}>
         <StatusBar style="light" />
-        <SectionTopBar
-          title={t('Settings')}
-          trailing={
-            <LanguageToggle
-              options={LANGUAGES.map((value) => ({
-                value,
-                label: LANGUAGE_LABELS[value],
-                name: LANGUAGE_NAMES[value],
-              }))}
-              active={language}
-              onSelect={(value) => {
-                tap();
-                settings.setLanguage(value as Language);
-              }}
-            />
-          }
-        />
+        <SectionTopBar title={t('Settings')} />
 
         <ScrollView
           className="flex-1"
@@ -534,19 +511,6 @@ export function SettingsHomeScreen({ onOpenAiSettings, onOpenBody }: SettingsHom
 
           <SectionHeading>{t('AI coach')}</SectionHeading>
           <AiSettingsRow onPress={onOpenAiSettings} />
-
-          <SectionHeading>{t('Language')}</SectionHeading>
-          <View className="mx-lg">
-            <Segmented
-              options={LANGUAGES.map((value) => ({ value, label: LANGUAGE_NAMES[value] }))}
-              value={language}
-              onChange={(value) => {
-                tap();
-                settings.setLanguage(value);
-              }}
-              accessibilityLabel={t('Application language')}
-            />
-          </View>
         </ScrollView>
       </View>
 

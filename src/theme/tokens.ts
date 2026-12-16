@@ -25,11 +25,28 @@
  *    that say "this is the work". Neither carries meaning on its own.
  *  - Numbers are always tabular. A weight that shifts by a pixel when it goes
  *    from 9 to 10 reps is the difference between "app" and "instrument".
+ *
+ * ── 4.1, THE FAMILY LOOK ──────────────────────────────────────────────────
+ *
+ * The redesign keeps the page, the three stops and the hue rule, and changes
+ * the surfaces under them: a card is ink at 4.5 % with an 8 % edge (`card`),
+ * a chip or secondary button ink at 7 % (`chip`), an input 6 % (`field`), and
+ * a done or selected thing c2 at 14 % on a 32 % edge (`success`). The glass
+ * layer's speculars and dark backdrops are gone where they only decorated —
+ * the tiers below keep their names so callers still compile, and now draw the
+ * flat card. Radii are 14 / 20 / pill. Type is Inter + Manrope (`lib/fonts`).
  */
 
 import { Easing, type BoxShadowValue, type TextStyle } from 'react-native';
 
-import { NEUTRALS, THEME_COLORS, deriveTheme, rgba, type DerivedTheme } from '../lib/theme';
+import {
+  NEUTRALS,
+  SIGNAL_HUES,
+  THEME_COLORS,
+  deriveTheme,
+  rgba,
+  type DerivedTheme,
+} from '../lib/theme';
 
 /* ══════════════════════════════════════════════════════════════════════════
    THE THEME — three colours, derived once (`lib/theme.ts`).
@@ -107,8 +124,9 @@ export const palette = {
   surfaceAlt: NEUTRALS.surfaceAlt, // wells, the primed next set, inline editors, timer pill
   hairline: NEUTRALS.hairline, // 1px separators — the only "border" in the app
   ink: NEUTRALS.ink, // primary text. never pure white
-  inkMuted: NEUTRALS.inkMuted, // secondary text, and any text you can act on
-  inkFaint: NEUTRALS.inkFaint, // micro-labels, ghosted prefilled values — never an action
+  inkSecondary: NEUTRALS.inkSecondary, // values beside a label: a last top set, a setting
+  inkMuted: NEUTRALS.inkMuted, // meta lines, and any text you can act on
+  inkFaint: NEUTRALS.inkFaint, // the floor: hints, ghosted prefills, the › chevron
   /** Tinted wash — the timer pill's done state and focus mode's flash. */
   get greenWash(): string {
     return theme.wash;
@@ -144,6 +162,45 @@ export const palette = {
   scrim: 'rgba(6,8,7,0.55)',
 };
 
+/* ══════════════════════════════════════════════════════════════════════════
+   4.1 SURFACES — the family design's exact values. New code reads these;
+   `glass` and `glassTier` below are the same numbers under their old names.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/** A card: ink at 4.5 % on an 8 % edge, radius 20 (`radius.card`). */
+export const card = {
+  fill: 'rgba(236,241,238,0.045)',
+  border: 'rgba(236,241,238,0.08)',
+} as const;
+
+/** A chip, a secondary button, the `‹ Back` pill: ink at 7 %, no edge. */
+export const chip = 'rgba(236,241,238,0.07)';
+
+/** An input's fill (6 %), on a `hairline` edge, radius 14, at least 52 tall. */
+export const field = 'rgba(236,241,238,0.06)';
+
+/** Done or selected-by-outline: c2 at 14 % on a 32 % edge. */
+export const success = {
+  get fill(): string {
+    return tint(0.14);
+  },
+  get border(): string {
+    return tint(0.32);
+  },
+};
+
+/**
+ * The warm-up marker, amber — the one place it appears. Text-safe on the page
+ * (`theme.test.ts` holds it to 4.5:1).
+ */
+export const warmup = SIGNAL_HUES.warmup;
+
+/**
+ * Text and glyphs on the gradient or on a light (`ink`) fill — a selected
+ * segment, the primary button, the Quick start circle.
+ */
+export const onFill = '#06120A';
+
 /**
  * GLASS — the raised translucent surfaces the sections are built from.
  *
@@ -160,10 +217,10 @@ export const palette = {
  * translucent one as the rim of the pane.
  */
 export const glass = {
-  /** Cards, rows, tiles — the default raised surface. */
-  raised: 'rgba(236,241,238,0.055)',
-  /** Its edge. */
-  raisedEdge: 'rgba(236,241,238,0.06)',
+  /** Cards, rows, tiles — the default raised surface. 4.1: `card.fill`. */
+  raised: card.fill,
+  /** Its edge. 4.1: `card.border`. */
+  raisedEdge: card.border,
   /** Chips, wells and the second step down: present, but not a card. */
   sunken: 'rgba(236,241,238,0.03)',
   /** A dashed "add one" target — barely there until you look for it. */
@@ -180,13 +237,13 @@ export const glass = {
   dash: 'rgba(236,241,238,0.22)',
   /** The page, fully transparent — where a lit wash fades out to. */
   clear: 'rgba(6,8,7,0)',
-  /** The lit version: a surface that is currently the answer. */
+  /** The lit version: a surface that is currently the answer. 4.1: `success.fill`. */
   get green(): string {
-    return tint(0.13);
+    return success.fill;
   },
-  /** Its edge. The hairline is invisible against a lit fill. */
+  /** Its edge. The hairline is invisible against a lit fill. 4.1: `success.border`. */
   get greenEdge(): string {
-    return tint(0.3);
+    return success.border;
   },
 };
 
@@ -308,38 +365,46 @@ export interface GlassTier {
   specular: string | null;
 }
 
+/*
+ * 4.1: the tiers draw the family design's FLAT surfaces. `blur` 0 means no dark
+ * backdrop under the tint, so a `card` pane is exactly `card.fill` over the page
+ * (the backdrop made it a darker, muddier card than the design's), and no tier
+ * has a specular any more — a lit top line only decorated. The bar keeps its
+ * backdrop: it is the one surface content scrolls under, and it is near-opaque
+ * (the nav's `rgba(10,13,12,0.94)` on a hairline) so rows never read through.
+ */
 export const glassTier: Record<'well' | 'card' | 'lit' | 'bar', GlassTier> = {
   /** A well inside a card — present, but not a pane of its own. */
   well: {
-    tint: 'rgba(236,241,238,0.028)',
-    blur: 14,
-    border: 'rgba(236,241,238,0.045)',
+    tint: 'rgba(236,241,238,0.03)',
+    blur: 0,
+    border: 'rgba(236,241,238,0.06)',
     specular: null,
   },
   /** The default raised pane: cards, rows, tiles, keypad keys. */
   card: {
-    tint: 'rgba(236,241,238,0.055)',
-    blur: 20,
-    border: 'rgba(236,241,238,0.06)',
-    specular: 'rgba(236,241,238,0.10)',
+    tint: card.fill,
+    blur: 0,
+    border: card.border,
+    specular: null,
   },
-  /** A pane that is currently the answer — the hero, a done task, a lit tile. */
+  /** A pane that is currently the answer — the hero, a done set, a lit tile. */
   lit: {
     get tint(): string {
-      return tint(0.13);
+      return success.fill;
     },
-    blur: 24,
+    blur: 0,
     get border(): string {
-      return tint(0.3);
+      return success.border;
     },
-    specular: 'rgba(236,241,238,0.14)',
+    specular: null,
   },
-  /** The two bars. The heaviest blur in the app, because content moves under it. */
+  /** The bars: near-opaque, one hairline edge. */
   bar: {
-    tint: 'rgba(14,18,17,0.58)',
+    tint: 'rgba(10,13,12,0.94)',
     blur: 34,
-    border: 'rgba(236,241,238,0.075)',
-    specular: 'rgba(236,241,238,0.12)',
+    border: NEUTRALS.hairline,
+    specular: null,
   },
 } as const;
 
@@ -406,11 +471,11 @@ export const elevation = {
  */
 export const radius = {
   cell: 10, // a calendar square
-  row: 18, // a row, a chip container, a keypad key
+  row: 14, // 4.1: a small card, an input, a set row, a keypad key (was 18)
   card: 20, // a card with contents of its own
   sheet: 22, // a bottom sheet's top corners
-  hero: 24, // a hero, an instrument
-  navPill: 26, // the nav pill, and only it
+  hero: 20, // 4.1: a hero is a card (was 24) — the scale is 14 / 20 / pill
+  navPill: 26, // the AI chat's composer bar (the nav is a full-width bar since 4.1)
   pill: 9999,
 } as const;
 
@@ -534,18 +599,28 @@ export const LAMPS: Record<string, readonly LampSpec[]> = {
  *
  * `bottom` clears the nav pill (64 tall at inset 12) with 16 of air.
  */
-export const floatingSlot = { right: 16, bottom: 102, height: 64, paddingH: 24 } as const;
+export const floatingSlot = { right: 16, bottom: 92, height: 64, paddingH: 24 } as const;
 
 /**
- * The same slot on a PUSHED screen (an editor, a detail): no nav pill under it,
- * so 28 off the bottom (the design's worded pill sits at 24 + the pill's edge).
+ * The same slot on a PUSHED screen (an editor, a detail): no nav bar under it,
+ * so 24 off the bottom — the family design's pinned primary pill.
  * `clearance` is what a scroll on such a screen leaves under its last row so the
- * pill never sits on it: 28, the pill, and 24 of air.
+ * pill never sits on it: 24, the pill, and 24 of air.
  */
 export const pushedSlot = {
-  bottom: 28,
-  clearance: 28 + floatingSlot.height + 24,
+  bottom: 24,
+  clearance: 24 + floatingSlot.height + 24,
 } as const;
+
+/**
+ * THE 4.1 NAV BAR — full width, 76 tall above the gesture inset, Quick start's
+ * 56 dp circle raised 26 into the page. `floatingSlot.bottom` (92) is this bar
+ * and 16 of air, the design's `bottom: 92px` for a primary action on a root.
+ */
+export const navBar = { height: 76, raise: 26, circle: 56 } as const;
+
+/** The one primary action per screen: a 60 dp full-width gradient pill, 20 in from each edge. */
+export const ctaSlot = { height: 60, side: 20, bottomPushed: 24, bottomRoot: 92 } as const;
 
 /**
  * What a scroll must clear so the two translucent bars never hide a row.
@@ -617,7 +692,7 @@ export const motion = {
  * was three treatments for one idea. A `−` beside a ✓ in edit mode is told apart
  * by its ring and its glyph, in `inkMuted`, the same as every other way out.
  */
-export const danger = '#E0735F';
+export const danger = SIGNAL_HUES.danger; // 4.1: #F08A78 (was #E0735F), 4.5:1 on every ground
 
 /**
  * ITS ONE OTHER PLACE: a budget past 100% (M1, the design's token table) — the
@@ -629,11 +704,16 @@ export const danger = '#E0735F';
  */
 export const overBudget = danger;
 
-/** The danger confirm's washes, from the design: edge .35, outline .40, fill .08. */
+/**
+ * The danger washes. 4.1: `fill` is the family design's danger pill — coral
+ * text on coral at 14 %, labelled ("Delete routine"). `wash` stays the faint
+ * sheet tint the confirm draws behind its body.
+ */
 export const dangerTint = {
-  edge: 'rgba(224,115,95,0.35)',
-  outline: 'rgba(224,115,95,0.40)',
-  wash: 'rgba(224,115,95,0.08)',
+  edge: 'rgba(240,138,120,0.35)',
+  outline: 'rgba(240,138,120,0.40)',
+  wash: 'rgba(240,138,120,0.08)',
+  fill: 'rgba(240,138,120,0.14)',
 } as const;
 
 /**

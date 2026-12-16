@@ -103,9 +103,6 @@ describe('the running card (#7)', () => {
     expect(describeRunningSet(runningSet(s), '28:40', 'en')).toBe(
       '28:40 · Bench press, set 3 of 4',
     );
-    expect(describeRunningSet(runningSet(s), '28:40', 'ru')).toBe(
-      '28:40 · Bench press, подход 3 из 4',
-    );
   });
 
   it('does not count a warm-up as set 1', () => {

@@ -58,10 +58,10 @@ describe('the working numerals', () => {
   });
 
   it('keeps every line inside the width, over every set and every phone', () => {
-    // `MAX` and `МАКС` are in here because the one value on this screen that is
-    // a WORD is the one a digit-width model gets wrong by half a line.
-    for (const value of ['5', '12', '100', '32.5', '+120', '-22.5', 'MAX', 'МАКС']) {
-      for (const unit of ['', 'KG', 'REPS', 'SEC', 'ПОВТ']) {
+    // `MAX` is in here because the one value on this screen that is a WORD is
+    // the one a digit-width model gets wrong by half a line.
+    for (const value of ['5', '12', '100', '32.5', '+120', '-22.5', 'MAX']) {
+      for (const unit of ['', 'KG', 'REPS', 'SEC', 'ROUNDS']) {
         for (const width of [120, 180, 220, 284, 340, 600]) {
           const size = workNumeralSize([{ value, unit }], width, 140);
           // Under the floor the contract changes and says so: a phone too narrow

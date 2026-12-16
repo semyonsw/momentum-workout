@@ -610,11 +610,7 @@ function WeighInReminder() {
           {next ? (
             <Text className="mx-lg mt-sm text-label text-ink-faint">
               {t('Next: {day} at {time}', {
-                // Mid-sentence, so lower case in Russian ("среда"); English keeps its capital.
-                day:
-                  lang === 'ru'
-                    ? weekdayNames(lang)[weekdayIndex(next)].toLowerCase()
-                    : weekdayNames(lang)[weekdayIndex(next)],
+                day: weekdayNames(lang)[weekdayIndex(next)],
                 time: formatClockTime(next.getHours(), next.getMinutes()),
               })}
             </Text>

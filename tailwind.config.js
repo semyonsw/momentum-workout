@@ -5,11 +5,29 @@
  * five spacing steps, five type sizes. A design system you cannot deviate from
  * is what keeps a minimal app minimal six months in.
  *
- * Colour is near-black + one green scale. There is no second hue: no red for
- * destructive, no amber for warnings, no category chips. Green-on-black TEXT
- * is always `green-bright` (`green` fails contrast at small sizes); text on a
- * `green` fill is always `ink` at 600.
+ * Colour is near-black + one green scale, plus (4.1) two signal hues with one
+ * job each: `danger` for the label of an action that loses something, `warmup`
+ * for the warm-up marker. No category chips. Green-on-black TEXT is always
+ * `acc` / `green-bright` (`green` fails contrast at small sizes); text on a
+ * gradient or `green` fill is always `on-acc`.
+ *
+ * TYPE (4.1): Inter for the UI, Manrope for page titles and numbers. A weight
+ * is its own family name at runtime (`lib/fonts.ts` says why), so the plugin
+ * at the bottom of this file attaches the matching Inter file to every size
+ * and weight class — `text-body font-semibold` is Inter 600 with no call site
+ * naming a font — and `font-display` / `font-num` switch to Manrope.
  */
+
+const plugin = require('tailwindcss/plugin');
+
+/* `lib/fonts.ts` spells the same names; `fonts.test.ts` holds them together. */
+const INTER = {
+  400: 'Inter_400Regular',
+  500: 'Inter_500Medium',
+  600: 'Inter_600SemiBold',
+  700: 'Inter_700Bold',
+};
+const MANROPE = { 600: 'Manrope_600SemiBold', 700: 'Manrope_700Bold' };
 
 /** @type {import('tailwindcss').Config} */
 module.exports = {
@@ -25,8 +43,11 @@ module.exports = {
       'surface-alt': 'rgb(var(--surface-alt) / <alpha-value>)',
       hairline: 'rgb(var(--hairline) / <alpha-value>)',
       ink: 'rgb(var(--ink) / <alpha-value>)',
+      'ink-secondary': 'rgb(var(--ink-secondary) / <alpha-value>)',
       'ink-muted': 'rgb(var(--ink-muted) / <alpha-value>)',
       'ink-faint': 'rgb(var(--ink-faint) / <alpha-value>)',
+      danger: 'rgb(var(--danger) / <alpha-value>)',
+      warmup: 'rgb(var(--warmup) / <alpha-value>)',
       'green-wash': 'rgb(var(--green-wash) / <alpha-value>)',
       'green-dim': 'rgb(var(--green-dim) / <alpha-value>)',
       green: 'rgb(var(--green) / <alpha-value>)',
@@ -40,11 +61,11 @@ module.exports = {
       c2: 'rgb(var(--c2) / <alpha-value>)',
       c3: 'rgb(var(--c3) / <alpha-value>)',
     },
-    // THE RADIUS SCALE is the design board's (tiles 16–17, decision 3): 18 a
-    // row or tile, 20 a card, 22 a sheet, 24 a hero, each 2 apart so a container
-    // reads as one at its corner — a card's corner equal to the row inside it is
-    // how nesting stops reading. Below that sit `cell` and `surface` (14), the
-    // well or set row INSIDE a row; the design keeps set rows at 14 on purpose.
+    // THE RADIUS SCALE (4.1): 14 for a small card, an input or a set row
+    // (`surface`), 20 for a card (`card`), the pill for every button and chip —
+    // the family design's three steps. `sheet` stays at 22 for a bottom sheet's
+    // top corners, which sit over the page rather than inside anything. (4.0
+    // had 18 for a row and 24 for a hero; both folded into 14 and 20.)
     //
     // Only the steps a className needs are here. Cards (20) and heroes (24) are
     // glass panes, and their corners live in `radius` in `theme/tokens.ts` as
@@ -55,7 +76,7 @@ module.exports = {
       none: '0',
       cell: '10px', // a calendar square, a keypad key
       surface: '14px', // wells, set rows, inline editors — inside a row or card
-      card: '18px', // a row or tile with its own contents — category tiles, task rows
+      card: '20px', // a card: a list of rows, a hero, a summary
       sheet: '22px', // a bottom sheet, the balance panel
       pill: '9999px',
     },
@@ -81,6 +102,15 @@ module.exports = {
       // in the cell — past it the row starts clipping instead of shouting.
       'title-xl': ['30px', { lineHeight: '36px', letterSpacing: '-0.8px' }],
       display: ['40px', { lineHeight: '44px', letterSpacing: '-1.2px' }],
+      // THE 4.1 STEPS, from the family design. Added beside the old scale rather
+      // than over it, so a screen not yet redesigned keeps its sizes until it
+      // is: `page` is the 30 px title (with `font-display`), `section` a 17 px
+      // card or list heading (at 600), `ui` the 15 px body line, `meta` the
+      // 13 px line under it.
+      page: ['30px', { lineHeight: '36px', letterSpacing: '-0.6px' }],
+      section: ['17px', { lineHeight: '22px' }],
+      ui: ['15px', { lineHeight: '20px' }],
+      meta: ['13px', { lineHeight: '18px' }],
       // The EIGHTH, NINTH and TENTH, and all three exist only inside focus mode
       // (`components/FocusMode.tsx`) — the full-screen sheet where one fact owns
       // the screen and there is no list, no pill and no header competing with it.
@@ -124,6 +154,8 @@ module.exports = {
       'kicker-gap': '10px',
       hit: '44px', // minimum tap target
       bar: '46px', // a top-bar button
+      back: '40px', // the `‹ Back` pill and the header's labelled buttons (4.1)
+      cta: '60px', // the one primary action per screen: a full-width gradient pill (4.1)
       // THE THREE FOCUS-MODE TARGETS. Sized for a thumb that is not aiming: the
       // phone is flat on a bench, the hand is coming from above, and the screen is
       // read from two metres. `focus-done` is the widest circle that leaves the
@@ -142,11 +174,49 @@ module.exports = {
       timer: '132px', // the timer pill's minimum height — keep in sync with `size.timer`
       well: '96px', // numeric wells
     },
+    fontFamily: {
+      sans: [INTER[400]],
+      display: [MANROPE[700]],
+      num: [MANROPE[600]],
+    },
     extend: {
       borderWidth: {
         hairline: '1px',
       },
     },
   },
-  plugins: [],
+  plugins: [
+    /*
+     * THE TYPEFACE RIDES ON THE SIZE AND WEIGHT CLASSES. Each `addUtilities` is
+     * emitted after the core utilities and in call order, so on one element the
+     * later rule wins: a size sets Inter regular, a weight overrides it with its
+     * own Inter file, and `font-display` / `font-num` override both with Manrope
+     * and their own weight (so `font-num font-bold` never asks the 600 cut for
+     * a bold it does not have).
+     */
+    plugin(({ addUtilities, theme }) => {
+      addUtilities(
+        Object.fromEntries(
+          Object.keys(theme('fontSize')).map((size) => [
+            `.text-${size}`,
+            { fontFamily: INTER[400] },
+          ]),
+        ),
+      );
+      addUtilities({
+        '.font-sans': { fontFamily: INTER[400] },
+        '.font-normal': { fontFamily: INTER[400] },
+        '.font-medium': { fontFamily: INTER[500] },
+        '.font-semibold': { fontFamily: INTER[600] },
+        '.font-bold': { fontFamily: INTER[700] },
+      });
+      addUtilities({
+        '.font-display': { fontFamily: MANROPE[700], fontWeight: '700' },
+        // No `font-variant-numeric` here: NativeWind drops that property (and
+        // so the stock `tabular-nums` class) as unsupported on native. A number
+        // that must not shift takes `numFont()` from `lib/fonts.ts` in `style`.
+        '.font-num': { fontFamily: MANROPE[600], fontWeight: '600' },
+      });
+    }),
+  ],
 };

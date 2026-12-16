@@ -82,7 +82,6 @@ describe('folderLabel', () => {
 
   it('says "the folder you picked" when nothing is left to show', () => {
     expect(folderLabel('content://x/tree/primary%3A')).toBe('the folder you picked');
-    expect(folderLabel('content://x/tree/primary%3A', 'ru')).toBe('выбранная папка');
   });
 
   it('survives a URI that is not valid percent-encoding', () => {

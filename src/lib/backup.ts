@@ -333,10 +333,9 @@ export function parseBackup(text: string, lang: Language = 'en'): ParseResult {
 /** "42 workouts · 512 sets · 88 exercises · 6 routines" — one line for a sheet. */
 export function describeCounts(counts: BackupCounts, lang: Language = 'en'): string {
   /*
-   * The counted noun goes through `plural`, not through an appended `s`: Russian
-   * has three forms of every one of these words and none of them is the singular
-   * with a letter on the end. `few` is the Russian-only form, so it is the
-   * Russian word.
+   * The counted noun goes through `plural`, not through an appended `s`: "1 AI
+   * chat" / "2 AI chats", and the singular is not always the plural minus a
+   * letter.
    */
   const counted = (n: number, forms: PluralForms) =>
     t('{count} {noun}', lang, { count: n, noun: plural(n, lang, forms) });
@@ -345,18 +344,15 @@ export function describeCounts(counts: BackupCounts, lang: Language = 'en'): str
   parts.push(
     counted(counts.workouts, {
       one: t('workout', lang),
-      few: 'тренировки',
       many: t('workouts', lang),
     }),
-    counted(counts.sets, { one: t('set', lang), few: 'подхода', many: t('sets', lang) }),
+    counted(counts.sets, { one: t('set', lang), many: t('sets', lang) }),
     counted(counts.exercises, {
       one: t('exercise', lang),
-      few: 'упражнения',
       many: t('exercises', lang),
     }),
     counted(counts.routines, {
       one: t('routine', lang),
-      few: 'программы',
       many: t('routines', lang),
     }),
   );
@@ -364,7 +360,6 @@ export function describeCounts(counts: BackupCounts, lang: Language = 'en'): str
     parts.push(
       counted(counts.chats, {
         one: t('AI chat', lang),
-        few: 'чата с ИИ',
         many: t('AI chats', lang),
       }),
     );

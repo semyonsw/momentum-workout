@@ -45,17 +45,22 @@ import { segmentFontSize } from '../lib/stepperFont';
 import { TOUCH_MIN_WORKOUT, slopInsets } from '../lib/hitTarget';
 import { useMotionScale } from '../hooks/useMotionScale';
 import {
+  card,
+  chip,
   curve,
   danger,
   dangerTint,
   glass,
+  gradientBar,
   gradientFill,
   motion,
+  onFill,
   palette,
   tint,
 } from '../theme/tokens';
+import { uiFont } from '../lib/fonts';
 import { BubblePressable } from './bubbles';
-import { Icon } from './Icon';
+import { Icon, type IconName } from './Icon';
 import { pressedStyle } from './motion';
 import { FADE_ON, RunningText } from './RunningText';
 import { SlidingThumb } from './SlidingThumb';
@@ -98,8 +103,10 @@ export function Kicker({
 }
 
 /**
- * A card of rows. `overflow-hidden` is load-bearing: it is what lets a row's
- * own background and its hairlines stop cleanly at the 14px corner.
+ * A card of rows — THE card (4.1): radius 20, ink at 4.5 % on an 8 % edge, the
+ * family design's `card`. `overflow-hidden` is load-bearing: it is what lets a
+ * row's own background and its hairlines stop cleanly at the corner. `Card` is
+ * the same component under the name new code should use.
  */
 export function ListCard({
   children,
@@ -118,9 +125,10 @@ export function ListCard({
 }) {
   return (
     <View
+      style={{ backgroundColor: card.fill, borderColor: card.border }}
       className={[
         clip ? 'overflow-hidden' : 'overflow-visible',
-        'rounded-surface border border-hairline bg-surface',
+        'rounded-card border',
         className,
       ].join(' ')}
     >
@@ -128,6 +136,9 @@ export function ListCard({
     </View>
   );
 }
+
+/** The 4.1 name for `ListCard`. */
+export const Card = ListCard;
 
 /**
  * A raised GLASS surface: a few percent of ink over the page, held by the same
@@ -693,15 +704,14 @@ export function NumericWell({
 /* ------------------------------------------------------------------ */
 
 /**
- * Segmented control. Two to four options, equal width, and ONE lit pane under
- * the chosen one that slides between them (`SlidingThumb`) — the v3 "Repeats"
- * control, which every segmented choice in the app now is.
+ * Segmented control. Two to four options, equal width, ONE pane under the
+ * chosen one that slides between them (`SlidingThumb`).
  *
- * Lit rather than filled: a `c2` fill with text on it needs `onAcc`, and on the
- * light themes (Aurora, Fintech Lime) that is near-black text on a bright slab
- * sitting in a dark sheet — the loudest thing on the screen for what is only a
- * setting. A tinted pane with the label in `acc` says "this one" at the same
- * volume as every other lit surface.
+ * 4.1: SELECTED IS FILLED AND TICKED. The pane is `ink` with the label in
+ * `onFill` and a ✓ before it — the family design's rule that a selection is
+ * said by a fill AND a mark, never by colour alone. 4.0's lit tint with an
+ * `acc` label was a hue change on a dark track, which is the one signal a
+ * colour-blind eye and gym glare both lose. The track is the chip colour.
  */
 export function Segmented<T extends string>({
   options,
@@ -716,21 +726,14 @@ export function Segmented<T extends string>({
 }) {
   const [width, setWidth] = useState(0);
   const index = options.findIndex((option) => option.value === value);
-  /* The track's padding (4 each side) and each cell's own `px-xs`. */
-  const cellWidth = width > 0 ? (width - 8) / options.length - 8 : 0;
+  /* The track's padding (4 each side), each cell's own `px-xs`, and the ✓. */
+  const cellWidth = width > 0 ? (width - 8) / options.length - 8 - CHECK_ROOM : 0;
   return (
     <View
       accessibilityRole="tablist"
       accessibilityLabel={accessibilityLabel}
-      onLayout={(event) => setWidth(event.nativeEvent.layout.width - 2)}
-      style={{
-        flexDirection: 'row',
-        padding: 4,
-        borderRadius: 18,
-        borderWidth: 1,
-        borderColor: 'rgba(236,241,238,0.05)',
-        backgroundColor: glass.sunken,
-      }}
+      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+      style={{ flexDirection: 'row', padding: 4, borderRadius: 14, backgroundColor: chip }}
     >
       <SlidingThumb
         index={index < 0 ? null : index}
@@ -738,12 +741,7 @@ export function Segmented<T extends string>({
         trackWidth={width}
         duration={380}
         bezier={SEGMENT_CURVE}
-        style={{
-          borderRadius: 14,
-          borderWidth: 1,
-          backgroundColor: tint(0.16),
-          borderColor: tint(0.34),
-        }}
+        style={{ borderRadius: 11, backgroundColor: palette.ink }}
       />
       {options.map((option) => {
         const selected = option.value === value;
@@ -751,25 +749,26 @@ export function Segmented<T extends string>({
           <BubblePressable
             key={option.value}
             onPress={() => onChange(option.value)}
-            radius={14}
             accessibilityRole="tab"
             accessibilityState={{ selected }}
             accessibilityLabel={option.label}
             style={pressedStyle}
-            className="h-[42px] flex-1 items-center justify-center rounded-[14px] px-xs"
+            className="h-[44px] flex-1 flex-row items-center justify-center rounded-[11px] px-xs"
           >
+            {selected ? (
+              <View style={{ marginRight: 4 }}>
+                <Icon name="check" size={15} color={onFill} />
+              </View>
+            ) : null}
             <Text
-              /* A segment is a fixed-height cell in a fixed-width row, and the
-                 labels are translated — `Выбрать дни` is half again the width
-                 of `Pick days`. Wrapping would push the control past 42 and
-                 break the row it sits in, so it shrinks a little, then clips.
-                 The size comes from the label, not `adjustsFontSizeToFit` —
-                 see `lib/stepperFont.segmentFontSize`. */
+              /* A segment is a fixed-height cell in a fixed-width row: it
+                 shrinks a little, then clips, rather than wrap past 44. The size
+                 comes from the label — see `lib/stepperFont.segmentFontSize`. */
               numberOfLines={1}
               style={{
+                ...uiFont(600),
                 fontSize: segmentFontSize(option.label, cellWidth),
-                fontWeight: '600',
-                color: selected ? palette.acc : palette.inkMuted,
+                color: selected ? onFill : palette.inkSecondary,
               }}
             >
               {option.label}
@@ -781,6 +780,9 @@ export function Segmented<T extends string>({
   );
 }
 
+/** The ✓ and its gap, taken out of a segment's room for the label. */
+const CHECK_ROOM = 19;
+
 /** `(.34,1.3,.64,1)` — the thumb's landing, from the design's `schedThumb`. */
 const SEGMENT_CURVE = [0.34, 1.3, 0.64, 1] as const;
 
@@ -789,13 +791,12 @@ const SEGMENT_CURVE = [0.34, 1.3, 0.64, 1] as const;
  *
  * `Segmented` is for two to four mutually-exclusive options that must ALL be
  * visible without a tap. Chips are for the other shape: a SET of options — the
- * fourteen muscle groups, the five movement clusters — too many to sit in one
- * fixed-width control, and often more than one selected at a time. "On" is the
- * same lit tint as the segmented thumb so the two controls read as one system,
- * and for the same reason: a solid `c2` chip is unreadable on the light themes.
+ * fourteen muscle groups, the five movement clusters — often more than one
+ * selected at a time.
  *
- * 36 high inside a 44 row (the parent supplies the padding), which keeps the
- * thumb target legal while letting a row of chips stay one line tall.
+ * 4.1: the same rule as `Segmented` — selected is `ink`-filled with `onFill`
+ * text and a ✓; unselected is the chip colour with `ink` text. 44 tall, the
+ * design's chip, so the target is legal without leaning on slop.
  */
 export function SelectChip({
   label,
@@ -809,24 +810,25 @@ export function SelectChip({
   return (
     <BubblePressable
       onPress={onPress}
-      hitSlop={6}
-      radius="pill"
+      hitSlop={2}
       accessibilityRole="button"
       accessibilityState={{ selected }}
       accessibilityLabel={label}
-      style={(state) => [
-        pressedStyle(state),
-        selected
-          ? { backgroundColor: tint(0.16), borderColor: tint(0.3) }
-          : { backgroundColor: glass.sunken, borderColor: 'rgba(236,241,238,0.06)' },
-      ]}
-      className="mb-sm mr-sm h-[36px] items-center justify-center rounded-pill border px-lg"
+      style={(state) => [pressedStyle(state), { backgroundColor: selected ? palette.ink : chip }]}
+      className="mb-sm mr-sm h-[44px] flex-row items-center justify-center rounded-pill px-lg"
     >
+      {selected ? (
+        <View style={{ marginRight: 4, marginLeft: -2 }}>
+          <Icon name="check" size={15} color={onFill} />
+        </View>
+      ) : null}
       <Text
-        className={[
-          'text-label',
-          selected ? 'font-semibold text-acc' : 'font-medium text-ink-muted',
-        ].join(' ')}
+        style={{
+          ...uiFont(selected ? 600 : 500),
+          fontSize: 14.5,
+          lineHeight: 20,
+          color: selected ? onFill : palette.ink,
+        }}
       >
         {label}
       </Text>
@@ -940,63 +942,176 @@ export function Toggle({
   );
 }
 
-/** The design's ghost pill: a wash of ink on a slightly stronger edge. */
-const GHOST_FILL = 'rgba(236,241,238,0.07)';
-const GHOST_EDGE = 'rgba(236,241,238,0.10)';
-
 /**
- * 56-high full-width pill.
+ * THE BUTTON, in the family design (4.1). Full width, pill-shaped, labelled.
  *
- *   primary  the theme gradient (135deg c1 → c2 55% → c3), text in `onAcc`
- *   ghost    ink wash on a 10% edge, ink text
- *   danger   a coral OUTLINE on a coral wash, coral text — the destructive
- *            answer of a danger confirm, and nothing else. Outlined, not
- *            filled: the safe answer beside it is the filled one (U19)
+ *   primary    60 tall, the theme gradient, `onFill` text at 17/700 — the ONE
+ *              primary action a screen has, pinned in the same place on every
+ *              screen (`ctaSlot` in `theme/tokens.ts`)
+ *   secondary  48 tall, the chip colour, `ink` text — every other action
+ *   ghost      4.0's name for secondary; drawn the same, kept so callers compile
+ *   danger     48 tall, coral text on coral at 14 % — labelled with what it
+ *              loses ("Delete routine"), never a bare "Delete"
  *
- * `onAcc` rather than ink on the gradient is load-bearing: the light themes
- * put a near-white c2 under the label, and ink on it vanished.
+ * `icon` goes BEFORE the label and never instead of it.
  */
 export function PrimaryButton({
   label,
   onPress,
   variant = 'primary',
+  icon,
+  disabled = false,
 }: {
   label: string;
   onPress: () => void;
-  variant?: 'primary' | 'ghost' | 'danger';
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
+  icon?: IconName;
+  disabled?: boolean;
 }) {
   const primary = variant === 'primary';
   const isDanger = variant === 'danger';
-  const textColor = primary ? palette.onAcc : isDanger ? danger : palette.ink;
+  const textColor = primary ? onFill : isDanger ? danger : palette.ink;
   return (
     <BubblePressable
       onPress={onPress}
-      radius="pill"
-      // On a filled pill the accent ring is invisible; the fill's own text
-      // colour is the one that can be seen leaving.
-      bubbleColor={primary || isDanger ? textColor : palette.greenBright}
+      disabled={disabled}
       accessibilityRole="button"
+      accessibilityState={disabled ? { disabled } : undefined}
       accessibilityLabel={label}
       style={(state) => [
         pressedStyle(state),
-        primary
-          ? null
-          : isDanger
-            ? { backgroundColor: dangerTint.wash, borderColor: dangerTint.outline, borderWidth: 1 }
-            : { backgroundColor: GHOST_FILL, borderColor: GHOST_EDGE, borderWidth: 1 },
+        {
+          height: primary ? 60 : 48,
+          opacity: disabled ? 0.45 : 1,
+          backgroundColor: primary ? undefined : isDanger ? dangerTint.fill : chip,
+        },
       ]}
-      className="h-row items-center justify-center rounded-pill px-lg"
+      className="flex-row items-center justify-center overflow-hidden rounded-pill px-lg"
     >
       {primary ? <GradientFill /> : null}
+      {icon ? (
+        <View style={{ marginRight: 8 }}>
+          <Icon name={icon} size={primary ? 20 : 18} color={textColor} />
+        </View>
+      ) : null}
       <Text
-        // Same reason as `Segmented`: the label carries a routine name and a
-        // translation, and this button is a fixed 56 high.
+        // The label carries a routine name; the button is a fixed height.
         numberOfLines={1}
-        style={{ color: textColor, fontSize: 16, fontWeight: '600' }}
+        style={{
+          ...uiFont(primary ? 700 : 600),
+          color: textColor,
+          fontSize: primary ? 17 : 15,
+        }}
       >
         {label}
       </Text>
     </BubblePressable>
+  );
+}
+
+/**
+ * A row that OPENS something (4.1): label, an optional meta line under it, an
+ * optional value at the right, and the › chevron in `inkFaint` — the family
+ * design's rule that a row which navigates says so at its end. At least 60
+ * tall. For a row that only states a fact, use `SettingRow`.
+ */
+export function ListRow({
+  label,
+  meta,
+  value,
+  onPress,
+  accessibilityLabel,
+}: {
+  label: string;
+  meta?: string;
+  value?: string;
+  onPress: () => void;
+  accessibilityLabel?: string;
+}) {
+  return (
+    <BubblePressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+      style={pressedStyle}
+    >
+      <View className="min-h-[60px] flex-row items-center px-lg py-sm" style={{ gap: 12 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text
+            numberOfLines={2}
+            style={{ ...uiFont(500), fontSize: 15, lineHeight: 20, color: palette.ink }}
+          >
+            {label}
+          </Text>
+          {meta ? (
+            <Text
+              numberOfLines={2}
+              style={{
+                ...uiFont(400),
+                fontSize: 13,
+                lineHeight: 18,
+                marginTop: 2,
+                color: palette.inkMuted,
+              }}
+            >
+              {meta}
+            </Text>
+          ) : null}
+        </View>
+        {value ? (
+          <Text
+            numberOfLines={1}
+            style={{
+              ...uiFont(600),
+              fontSize: 14,
+              maxWidth: '45%',
+              color: palette.inkSecondary,
+              fontVariant: ['tabular-nums'],
+            }}
+          >
+            {value}
+          </Text>
+        ) : null}
+        <Icon name="chevron-right" size={16} color={palette.inkFaint} />
+      </View>
+    </BubblePressable>
+  );
+}
+
+/**
+ * A progress bar (4.1): the theme gradient filling a chip-coloured track.
+ * `label` is what it measures ("Sets done") and is spoken with the value, so a
+ * screen reader hears "Sets done, 11 of 18" rather than a bare percentage.
+ */
+export function ProgressBar({
+  value,
+  label,
+  valueText,
+  height = 6,
+}: {
+  /** 0–1; clamped. */
+  value: number;
+  label: string;
+  /** How the value is said, e.g. "11 of 18". Defaults to a percentage. */
+  valueText?: string;
+  height?: number;
+}) {
+  const fraction = Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
+  const percent = Math.round(fraction * 100);
+  return (
+    <View
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={label}
+      accessibilityValue={{ min: 0, max: 100, now: percent, text: valueText ?? `${percent}%` }}
+      style={{ height, borderRadius: height / 2, backgroundColor: chip, overflow: 'hidden' }}
+    >
+      {fraction > 0 ? (
+        <View style={{ width: `${percent}%`, height: '100%', borderRadius: height / 2 }}>
+          <LinearGradient {...gradientBar()} style={{ flex: 1, borderRadius: height / 2 }} />
+        </View>
+      ) : null}
+    </View>
   );
 }
 

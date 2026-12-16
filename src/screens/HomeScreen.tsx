@@ -203,6 +203,13 @@ interface HomeScreenProps {
    * routine behind it, filled from the picker. See `lib/workoutHome.ts`.
    */
   onStartEmpty: () => void;
+  /**
+   * 4.1: Routines and Settings are pushed screens, opened from labelled
+   * `Routines` / `Settings` buttons in this screen's header (the screen pass
+   * draws them). Optional until it does.
+   */
+  onOpenRoutines?: () => void;
+  onOpenSettings?: () => void;
   /** A key has passed its test: the sparkle is lit. See `components/AiEntryCard.tsx`. */
   aiReady: boolean;
   /** The training chat, asking `prompt` if a chip was tapped. */

@@ -112,7 +112,9 @@ export type IconName =
   /** ⋮⋮ — the reorder grip, the visible twin of a drag-to-reorder hold. */
   | 'grip'
   /** A wallet: the Finance top bar's "Accounts". */
-  | 'accounts';
+  | 'accounts'
+  | 'dumbbell'
+  | 'settings';
 
 interface IconProps {
   name: IconName;
@@ -151,6 +153,8 @@ const STROKE: Record<IconName, number> = {
   calendar: 2,
   grip: 2,
   accounts: 2,
+  dumbbell: 1.9,
+  settings: 1.9,
 };
 
 /**
@@ -207,6 +211,13 @@ const PATHS: Record<IconName, string[]> = {
     'M4 7.5A2 2 0 016 5.5h11.5v3',
     'M4 7.5v10a2 2 0 002 2h14v-11H6a2 2 0 01-2-2z',
     'M16.5 14h.01',
+  ],
+  // 4.1, from the family design: the Workout item on the bar, and the gear on
+  // Home's labelled `Settings` button.
+  dumbbell: ['M6.5 6.5v11M17.5 6.5v11M3.5 9.5v5M20.5 9.5v5M6.5 12h11'],
+  settings: [
+    'M12 9a3 3 0 110 6 3 3 0 010-6z',
+    'M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1',
   ],
   check: ['M20 6L9 17l-5-5'],
   plus: ['M12 5v14M5 12h14'],

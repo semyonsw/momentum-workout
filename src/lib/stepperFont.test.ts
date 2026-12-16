@@ -35,11 +35,11 @@ describe('segmentFontSize', () => {
     expect(segmentFontSize('Pick days', 0)).toBe(13.5);
   });
 
-  it('shrinks a long translation a little, and never to nothing', () => {
-    const long = segmentFontSize('Выбрать дни', 74);
+  it('shrinks a long label a little, and never to nothing', () => {
+    const long = segmentFontSize('Choose the days', 74);
     expect(long).toBeLessThan(13.5);
     expect(long).toBeGreaterThanOrEqual(12.5);
-    expect(segmentFontSize('Каждый рабочий день', 20)).toBe(12.5);
+    expect(segmentFontSize('Every working day', 20)).toBe(12.5);
   });
 });
 

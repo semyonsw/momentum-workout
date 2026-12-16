@@ -33,12 +33,6 @@ describe('the date well label', () => {
     expect(workoutDateLabel(new Date(2026, 9, 26, 9).toISOString())).toBe('Mon 26 Oct 2026');
   });
 
-  it('declines the month in Russian', () => {
-    expect(workoutDateLabel(new Date(2026, 9, 26, 9).toISOString(), 'ru')).toBe(
-      'Пн 26 октября 2026',
-    );
-  });
-
   it('is empty for an unreadable instant rather than "Invalid Date"', () => {
     expect(workoutDateLabel('nope')).toBe('');
   });

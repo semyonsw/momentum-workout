@@ -111,7 +111,6 @@ export type SettingField =
   | 'timer_notifications'
   | 'ladder_all'
   | 'units'
-  | 'language'
   | 'weekly_target'
   | 'weigh_in_reminder'
   | 'weigh_in_days'
@@ -334,7 +333,6 @@ const SETTING_ALIASES: Record<string, SettingField> = {
   ladder_all_exercises: 'ladder_all',
   units: 'units',
   unit_system: 'units',
-  language: 'language',
   weekly_target: 'weekly_target',
   weekly_sets: 'weekly_target',
   weigh_in_reminder: 'weigh_in_reminder',
@@ -552,15 +550,6 @@ function validateSettingItem(item: Rec): AiChange | null {
       ? 'metric'
       : ['imperial', 'lb', 'lbs', 'pounds'].includes(word)
         ? 'imperial'
-        : null;
-    return value ? { target: 'setting', field, value } : null;
-  }
-  if (field === 'language') {
-    const word = fieldKey(item.text);
-    const value = ['en', 'english'].includes(word)
-      ? 'en'
-      : ['ru', 'russian'].includes(word) || item.text === 'русский'
-        ? 'ru'
         : null;
     return value ? { target: 'setting', field, value } : null;
   }
@@ -791,7 +780,6 @@ export interface CurrentValues {
     notifyOnTimerEnd?: boolean;
     ladderAllExercises?: boolean;
     unitSystem?: 'metric' | 'imperial';
-    language?: Language;
     weeklySetTargets?: Partial<Record<MuscleCluster, number>>;
     weighInReminderEnabled?: boolean;
     weighInReminderDays?: readonly Weekday[];
@@ -980,7 +968,6 @@ function settingRow(
   });
   const units = (u: unknown) =>
     u === 'imperial' ? tr('Pounds') : u === 'metric' ? tr('Kilograms') : '';
-  const language = (l: unknown) => (l === 'ru' ? 'Русский' : l === 'en' ? 'English' : '');
   switch (change.field) {
     case 'auto_rest':
       return flagRow('Start rest automatically', s.autoStartRest);
@@ -1022,13 +1009,6 @@ function settingRow(
       return secondsRow('Beep the last', s.beepSeconds);
     case 'units':
       return { subject, label: tr('Units'), from: units(s.unitSystem), to: units(change.value) };
-    case 'language':
-      return {
-        subject,
-        label: tr('Language'),
-        from: language(s.language),
-        to: language(change.value),
-      };
     case 'weekly_target': {
       const from = change.cluster ? s.weeklySetTargets?.[change.cluster] : undefined;
       return {

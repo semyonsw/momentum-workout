@@ -182,10 +182,8 @@ export function describeMonth(month: CalendarMonth, lang: Language = 'en'): stri
   if (month.total === 0) return null;
   const workouts = t('{count} {workouts}', lang, {
     count: month.total,
-    // `few` is Russian's own third form, so it is the Russian word.
     workouts: plural(month.total, lang, {
       one: t('workout', lang),
-      few: 'тренировки',
       many: t('workouts', lang),
     }),
   });
@@ -195,7 +193,6 @@ export function describeMonth(month: CalendarMonth, lang: Language = 'en'): stri
     count: month.daysTrained,
     days: plural(month.daysTrained, lang, {
       one: t('day', lang),
-      few: 'дня',
       many: t('days', lang),
     }),
   })}`;

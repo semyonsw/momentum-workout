@@ -36,10 +36,10 @@ describe('the plan', () => {
     expect(plan[0].title).toBe('Time to weigh in');
   });
 
-  it('speaks Russian on a Russian phone', () => {
-    const [first] = planWeighInReminders(DEFAULTS, 'ru');
-    expect(first.title).not.toBe('Time to weigh in');
-    expect(first.title.length).toBeGreaterThan(0);
+  it('is worded in English, title and body', () => {
+    const [first] = planWeighInReminders(DEFAULTS, 'en');
+    expect(first.title).toBe('Time to weigh in');
+    expect(first.body).toBe('Step on the scale before breakfast and log it.');
   });
 
   it('is empty when off, with no days, or with an unreadable time', () => {
@@ -58,11 +58,17 @@ describe('the plan', () => {
     expect(plan.some((r) => r.id === WEIGH_IN_SNOOZE_ID)).toBe(false);
   });
 
-  it('keys change with the time and the language, and not otherwise', () => {
+  it('keys change with the time and the wording, and not otherwise', () => {
     const a = weighInPlanKey(planWeighInReminders(DEFAULTS, 'en'));
     expect(weighInPlanKey(planWeighInReminders(DEFAULTS, 'en'))).toBe(a);
     expect(weighInPlanKey(planWeighInReminders({ ...DEFAULTS, time: '06:30' }, 'en'))).not.toBe(a);
-    expect(weighInPlanKey(planWeighInReminders(DEFAULTS, 'ru'))).not.toBe(a);
+    // A 4.0 plan worded in Russian keys differently from today's English one, so
+    // it can never be mistaken for the plan Android should now hold.
+    const russian = planWeighInReminders(DEFAULTS, 'en').map((r) => ({
+      ...r,
+      title: 'Пора взвеситься',
+    }));
+    expect(weighInPlanKey(russian)).not.toBe(a);
   });
 });
 

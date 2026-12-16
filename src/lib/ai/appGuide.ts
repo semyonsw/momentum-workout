@@ -27,7 +27,7 @@
 /** How to use the guide — the rules, kept apart from the map they apply to. */
 export const APP_GUIDE_RULES = `APP GUIDE. Below is a map of this app's screens and controls. Use it whenever the user asks where something is, how to do something in the app, what a button does, what the app can do, or asks for a guide or documentation.
 - Answer "where/how" with the exact path of taps as a short numbered list in one "text" block (e.g. "1. Settings tab (gear). 2. "AI coach" row. 3. ..."), naming icons by how they look. Mention a hold or hidden tap explicitly — those are what users miss.
-- If the user writes in Russian, describe the controls in Russian; the quoted labels in the map are the English UI text, so translate them naturally rather than quoting English.
+- The app is in English only; quote the labels exactly as the map gives them.
 - For "what can this app do" or a full guide: one "summary" block per part of the map with notes (at most 4 notes each, short), then offer to explain any part.
 - If the user could do it through you (the "AI coach" part of the map lists what you can change), say so and offer it — but still say where it is in the app.
 - Never describe a screen, button or feature the map does not contain. If it is not there, say the app does not have it. This app is one log; it has no screens for anything else.`;
@@ -42,11 +42,7 @@ const NAVIGATION = `## 1. Navigation
 - Hidden on pushed screens, during a workout and while a sheet is open. Android Back on a pushed screen goes back one screen; Back on "Routines", "History" or "Settings" goes to "Workout"; Back on "Workout" asks for a second press, then leaves the app.
 
 ### Top bar
-- "Workout" screen: one labelled pill, "AI coach" (sparkle).
-- "Settings" screen: "РУ" / "EN" language letters.
-
-### First launch
-- Language choice: tap Русский or English.`;
+- "Workout" screen: one labelled pill, "AI coach" (sparkle).`;
 
 const WORKOUT_MAP = `## 2. Workout
 
@@ -151,8 +147,7 @@ const SETTINGS = `## 3. Settings (nav: "Settings") — one scrolling page, in se
 - "Timers & sound": "Beep the last", "Sound", "Vibration", "Keep the screen on", "Notify when a timer ends", "Test the beep".
 - "Bodyweight": the bodyweight number (− / +, "Clear my bodyweight"), a row into the Bodyweight screen, "Remind me to weigh in" (days and time).
 - "Data & backup": "Back up automatically", "Export everything", "Replace everything from a file" (asks); "Workouts on disk" (only shown when something is off); "Delete all workout history" (asks); "Reset every setting" (asks).
-- "AI coach": row → AI settings.
-- "Language": Русский | English (also the "РУ" / "EN" letters in the top bar).`;
+- "AI coach": row → AI settings.`;
 
 const ASSISTANT = `## 4. AI coach
 ### Opening

@@ -3,7 +3,7 @@
  *
  *   ┌──────────────────────────────────────────────┐
  *   │ WORKOUT                       ( ✦ AI coach ) │
- *   │ SETTINGS                            РУ  EN   │
+ *   │ SETTINGS                                     │
  *   └──────────────────────────────────────────────┘
  *
  * ── THE CORNER USED TO BE A ROW OF DESTINATIONS ───────────────────────────
@@ -31,13 +31,8 @@
  * (`components/glass.tsx`) instead — `right: 16, bottom: 92`, which on an 800 dp
  * phone is about 620 dp of diagonal closer to a right thumb than this corner.
  *
- * ── THE ONE THAT IS NOT A GLYPH ────────────────────────────────────────────
- *
- * Settings' corner holds `РУ` and `EN`, and they are letters rather than a flag
- * for the obvious reason — a flag names a country and this names a language —
- * and rather than a word ("Русский") because the corner is 38 dp tall and the
- * point of a language switch is that it is legible to somebody who cannot read
- * the language currently on screen. Two letters in their own script are.
+ * Settings' corner used to hold the `РУ | EN` language letters, the one
+ * non-glyph here; 4.1 is English only and they are gone.
  *
  * ── IT IS A PANE NOW, AND THE CONTENT RUNS UNDER IT ────────────────────────
  *
@@ -66,7 +61,6 @@
 
 import type { ReactNode } from 'react';
 import { Animated, Text, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AiOrb } from './AiOrb';
@@ -74,8 +68,6 @@ import { Icon, type IconName } from './Icon';
 import { BubblePressable } from './bubbles';
 import { GlassBar, SpecularEdge } from './glass';
 import { usePressScale } from './motion';
-import { SlidingThumb } from './SlidingThumb';
-import { useT } from '../hooks/useT';
 import { ai, glass, palette, radius, tint } from '../theme/tokens';
 
 /** The v3 top buttons: 46 dp circles, 23 dp glyphs, 8 apart. */
@@ -99,7 +91,7 @@ export interface TopBarAction {
    */
   caption?: string;
   onPress: () => void;
-  /** Lit, for an action that is currently the answer — the language in force. */
+  /** Lit, for an action that is currently the answer. */
   active?: boolean;
   /**
    * The whole circle lit, not just its glyph: the assistant's sparkle once a key
@@ -312,113 +304,3 @@ function AiButton({ action }: { action: TopBarAction }) {
     </BubblePressable>
   );
 }
-
-/**
- * The language switch: two letters, the one in force lit.
- *
- * A pair of buttons rather than a `Segmented`, because it has to fit in the same
- * band as the glyph row beside it. It is still the same idea — one of two, the
- * selected one on the theme's fill — so it reads as the app's vocabulary rather
- * than as a new control.
- *
- * The fill is ONE 46 wide gradient thumb (c1 → c2, glowing at c2 30 %) that
- * SLIDES between the letters (300 ms, `bezier(.34,1.3,.64,1)`) rather than each
- * letter lighting its own background: the change of language is a change of
- * position, and the pane says where it went. The letter on it is `onAcc`, since
- * ink on a light theme's gradient would disappear.
- */
-export function LanguageToggle({
-  options,
-  active,
-  onSelect,
-}: {
-  options: readonly { value: string; label: string; name: string }[];
-  active: string;
-  onSelect: (value: string) => void;
-}) {
-  const t = useT();
-  const index = Math.max(
-    0,
-    options.findIndex((option) => option.value === active),
-  );
-  return (
-    <View
-      accessibilityRole="radiogroup"
-      accessibilityLabel={t('Application language')}
-      style={{
-        height: 38,
-        padding: 3,
-        flexDirection: 'row',
-        alignItems: 'center',
-        borderRadius: radius.pill,
-        borderWidth: 1,
-        backgroundColor: 'rgba(236,241,238,0.04)',
-        borderColor: 'rgba(236,241,238,0.07)',
-      }}
-    >
-      <SlidingThumb
-        index={index}
-        count={options.length}
-        trackWidth={options.length * SEGMENT + 6}
-        inset={3}
-        duration={300}
-        bezier={[0.34, 1.3, 0.64, 1]}
-        style={{
-          borderRadius: radius.pill,
-        }}
-      >
-        <LinearGradient
-          colors={[palette.c1, palette.c2]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={{
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            borderRadius: radius.pill,
-          }}
-        />
-      </SlidingThumb>
-      {options.map((option) => {
-        const selected = option.value === active;
-        return (
-          <BubblePressable
-            key={option.value}
-            onPress={() => onSelect(option.value)}
-            radius="pill"
-            // 30 tall inside a 38 track: the slop takes the target to 44 without
-            // reaching into the neighbouring segment.
-            hitSlop={{ top: 7, bottom: 7 }}
-            accessibilityRole="radio"
-            accessibilityState={{ selected }}
-            accessibilityLabel={option.name}
-            style={{
-              height: 30,
-              width: SEGMENT,
-              alignItems: 'center',
-              justifyContent: 'center',
-              borderRadius: radius.pill,
-            }}
-          >
-            <Text
-              maxFontSizeMultiplier={1.3}
-              style={{
-                fontSize: 14.5,
-                lineHeight: 20,
-                fontWeight: '600',
-                color: selected ? palette.onAcc : palette.inkFaint,
-              }}
-            >
-              {option.label}
-            </Text>
-          </BubblePressable>
-        );
-      })}
-    </View>
-  );
-}
-
-/** One letter's cell, and the width the thumb covers. */
-const SEGMENT = 46;

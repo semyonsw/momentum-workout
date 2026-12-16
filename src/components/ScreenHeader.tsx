@@ -1,60 +1,54 @@
 /**
- * ScreenHeader — the one header every screen uses.
+ * ScreenHeader — the one header every screen uses, in the family design (4.1).
  *
  *   ┌──────────────────────────────────────────────┐
- *   │ ‹   PULL + SWIMMING                [ Finish ] │
- *   │     11 of 18 sets · 42 min                    │
+ *   │ ( ‹ Back )                 ( ⚄ Roll ) (Save) │   40 dp pills, all labelled
+ *   │ Pull day A                                   │   30 px Manrope title
+ *   │ 11 of 18 sets · 42 min                       │   optional subline
  *   └──────────────────────────────────────────────┘
  *
- * Three slots and nothing else: back, a Micro kicker (plus an optional Label
- * subtitle), and at most one pill action. Every screen in the app fits that,
- * which is why there is no per-screen header component.
+ * On a ROOT (no `onBack`) the title and the pills share one row, as on Home.
  *
- * The kicker can go accent to signal a transient mode — reordering a routine
- * says `MOVING · PULL TO STOMACH` — and the action can demote to `surface-alt`
- * when it isn't the thing to do right now. Those two switches cover every
- * header state in the design.
+ * ── BACK SAYS "BACK" ──────────────────────────────────────────────────────
  *
- * ── THE v3 SIZES ──────────────────────────────────────────────────────────
+ * 4.0's back was a 46 dp glass circle with a chevron in it — a glyph you had to
+ * know. The family design's rule is that no button is an icon alone, and Back
+ * is the only control that may LEAD with one: a 40 dp chip-coloured pill,
+ * `‹ Back`. The other pills follow the same rule — the routine editor's die is
+ * `⚄ Roll`, not a die, and its hold's `⋮` is a pill that says `Options`.
  *
- * The prototype's pushed header: a 60 dp row, a 46 dp ghost-glass back circle
- * (the same circle as the section top bar's buttons, so leaving a screen and
- * opening one are the same size of target), a kicker at 13 / ls 1.4 in
- * ink-muted and a subline at 14.5 in ink. Both lines RUN rather than truncate —
- * a routine's name is exactly the kind of string that is longer than the row.
+ * ── THE KICKER IS THE TITLE NOW ───────────────────────────────────────────
+ *
+ * The props are 4.0's, so all thirteen screens compile and land in the new
+ * header at once: `kicker` — which was always the screen's name, set small and
+ * uppercase — is drawn as the 30 px title unless a `title` is given, in which
+ * case it becomes the small accent line above it. `kickerTone="green"` (a
+ * transient mode: MOVING, EDITING) draws the kicker in `acc` either way, so the
+ * mode is still said by a word and a colour, never by colour alone.
+ *
+ * Titles WRAP to two lines rather than running: a routine's name is exactly
+ * the string that is longer than the row, and at 30 px a marquee is unreadable.
  */
 
 import type { ReactNode } from 'react';
-import { Animated, Pressable, Text, View, type ViewStyle } from 'react-native';
+import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useT } from '../hooks/useT';
-import { palette, radius } from '../theme/tokens';
+import { PAGE_TITLE, uiFont } from '../lib/fonts';
+import { chip, onFill, palette, radius } from '../theme/tokens';
 import { BubblePressable } from './bubbles';
 import { Icon, type IconName } from './Icon';
-import { usePressScale } from './motion';
-import { FADE_ON, RunningText } from './RunningText';
-import { SpecularEdge } from './glass';
+import { pressedStyle } from './motion';
+import { GradientFill } from './primitives';
 
-/** Matches `SectionTopBar`'s buttons. */
-const CIRCLE = 46;
-const GHOST: ViewStyle = {
-  height: CIRCLE,
-  width: CIRCLE,
-  alignItems: 'center',
-  justifyContent: 'center',
-  borderRadius: radius.pill,
-  overflow: 'hidden',
-  borderWidth: 1,
-  borderColor: 'rgba(236,241,238,0.07)',
-  backgroundColor: 'rgba(236,241,238,0.055)',
-};
-const GHOST_GLYPH = '#AEB9B3';
+/** The pill height: Back, and every labelled header button. */
+const PILL = 40;
 
 export interface HeaderAction {
   label: string;
   onPress: () => void;
-  /** `primary` = green fill. `muted` = surface-alt, for "not yet / not now". */
+  /** `primary` = the gradient. `muted` = the chip, for "not yet / not now". */
   tone?: 'primary' | 'muted';
   /**
    * A glyph before the label — `Edit exercise` carries the pencil (#17). The
@@ -64,13 +58,11 @@ export interface HeaderAction {
 }
 
 /**
- * A 46 dp glyph LEFT of the pill action.
+ * A second, chip-coloured pill LEFT of the action — the routine editor's die.
  *
- * One caller: the routine editor's die. It is a glyph rather than a second pill
- * because the pill is the commit — `Save` — and two pills in one corner is two
- * things that look equally like the way out of the screen. A circle the same
- * size as the ones in `SectionTopBar` reads as what it is: a thing that does
- * something to the screen you are on, not a thing that leaves it.
+ * It is drawn with its label since 4.1 (`⚄ Roll`), because a glyph alone is a
+ * button you have to be told about. `onLongPress` keeps the die's hold, and
+ * `onOptions` the visible `Options` pill that opens the same thing by a tap.
  */
 export interface HeaderIconAction {
   icon: IconName;
@@ -79,8 +71,8 @@ export interface HeaderIconAction {
   /** Held rather than tapped — the die's "ask me what to put in it". */
   onLongPress?: () => void;
   /**
-   * The hold's mark (U11): a `⋮` beside the circle that opens what the hold
-   * opens, by a tap. A hold nobody can see is a feature nobody finds — see
+   * The hold's mark (U11): a pill beside it that opens what the hold opens, by
+   * a tap. A hold nobody can see is a feature nobody finds — see
    * `lib/discoverability.ts`. Spoken as `optionsLabel`.
    */
   onOptions?: () => void;
@@ -90,19 +82,25 @@ export interface HeaderIconAction {
 }
 
 interface ScreenHeaderProps {
-  /** Uppercase kicker, 13 / ls 1.4. Reads as a location, not a title. */
+  /**
+   * The screen's name. Drawn as the 30 px title when there is no `title`; the
+   * small line above the title when there is.
+   */
   kicker: string;
   /** Tinted kicker for a transient mode (reorder, moving, recording). */
   kickerTone?: 'faint' | 'green';
-  /** Second line, 14.5 ink tabular — progress, counts, dates. */
+  /** The page title, when it is not the kicker (a routine's own name). */
+  title?: string;
+  /** A line under the title — progress, counts, dates. */
   subtitle?: string;
   onBack?: () => void;
   action?: HeaderAction;
-  /** A glyph button before the pill. See `HeaderIconAction`. */
+  /** A labelled chip pill before the action. See `HeaderIconAction`. */
   iconAction?: HeaderIconAction;
   /**
-   * The hairline under the header. Absent where the content below is itself a
-   * distinct surface (a search field), so the two rules don't stack.
+   * A hairline under the header. Off by default since 4.1 (the family design
+   * separates header from content with space, not a rule); kept for a screen
+   * whose first row needs one.
    */
   bordered?: boolean;
   children?: ReactNode;
@@ -111,158 +109,239 @@ interface ScreenHeaderProps {
 export function ScreenHeader({
   kicker,
   kickerTone = 'faint',
+  title,
   subtitle,
   onBack,
   action,
   iconAction,
-  bordered = true,
+  bordered = false,
   children,
 }: ScreenHeaderProps) {
   const t = useT();
   const insets = useSafeAreaInsets();
+  const heading = title ?? kicker;
+  const headingColour = title == null && kickerTone === 'green' ? palette.acc : palette.ink;
+
+  const pills =
+    iconAction || action ? (
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        {iconAction ? (
+          <HeaderPill
+            label={iconAction.label}
+            icon={iconAction.icon}
+            onPress={iconAction.onPress}
+            onLongPress={iconAction.onLongPress}
+            active={iconAction.active}
+          />
+        ) : null}
+        {iconAction?.onOptions ? (
+          <HeaderPill
+            label={t('Options')}
+            accessibilityLabel={iconAction.optionsLabel ?? iconAction.label}
+            icon="more"
+            onPress={iconAction.onOptions}
+          />
+        ) : null}
+        {action ? (
+          <HeaderPill
+            label={action.label}
+            icon={action.icon}
+            onPress={action.onPress}
+            tone={action.tone === 'muted' ? 'chip' : 'gradient'}
+          />
+        ) : null}
+      </View>
+    ) : null;
+
+  const titleBlock = (
+    <View style={{ flex: 1, minWidth: 0 }}>
+      {title != null ? (
+        <Text
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.3}
+          style={{
+            ...uiFont(600),
+            fontSize: 13,
+            lineHeight: 18,
+            marginBottom: 2,
+            color: kickerTone === 'green' ? palette.acc : palette.inkMuted,
+          }}
+        >
+          {kicker}
+        </Text>
+      ) : null}
+      <Text
+        accessibilityRole="header"
+        numberOfLines={2}
+        maxFontSizeMultiplier={1.3}
+        style={{ ...PAGE_TITLE, color: headingColour }}
+      >
+        {heading}
+      </Text>
+      {subtitle ? (
+        <Text
+          numberOfLines={2}
+          maxFontSizeMultiplier={1.3}
+          style={{
+            ...uiFont(400),
+            fontSize: 14.5,
+            lineHeight: 20,
+            marginTop: 4,
+            color: palette.inkMuted,
+            fontVariant: ['tabular-nums'],
+          }}
+        >
+          {subtitle}
+        </Text>
+      ) : null}
+    </View>
+  );
 
   return (
     <View
       style={{
-        paddingTop: insets.top,
-        paddingRight: 12,
-        paddingBottom: 8,
-        paddingLeft: onBack ? 10 : 16,
+        paddingTop: insets.top + 12,
+        paddingHorizontal: 20,
+        paddingBottom: 12,
+        borderBottomWidth: bordered ? 1 : 0,
+        borderBottomColor: palette.hairline,
       }}
-      className={['bg-bg', bordered ? 'border-b border-b-hairline' : ''].join(' ')}
+      className="bg-bg"
     >
-      <View style={{ minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        {onBack ? (
-          <GhostCircle onPress={onBack} label={t('Back')}>
-            <Icon name="chevron-left" size={22} color={palette.ink} />
-          </GhostCircle>
-        ) : null}
-
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <RunningText
-            text={kicker}
-            fadeColor={FADE_ON.page}
-            maxFontSizeMultiplier={1.3}
+      {onBack ? (
+        <>
+          <View
             style={{
-              fontSize: 13,
-              lineHeight: 16,
-              letterSpacing: 1.4,
-              fontWeight: '600',
-              textTransform: 'uppercase',
-              color: kickerTone === 'green' ? palette.acc : palette.inkMuted,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginBottom: 14,
+              gap: 8,
             }}
-          />
-          {subtitle ? (
-            <RunningText
-              text={subtitle}
-              fadeColor={FADE_ON.page}
-              containerStyle={{ marginTop: 3 }}
-              style={{ fontSize: 14.5, lineHeight: 19, color: palette.ink }}
-              className="tabular-nums"
-            />
-          ) : null}
+          >
+            <BackPill onPress={onBack} label={t('Back')} />
+            {pills}
+          </View>
+          {titleBlock}
+        </>
+      ) : (
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+          {titleBlock}
+          {pills}
         </View>
-
-        {iconAction ? (
-          <GhostCircle
-            onPress={iconAction.onPress}
-            onLongPress={iconAction.onLongPress}
-            label={iconAction.label}
-            active={iconAction.active}
-          >
-            <Icon
-              name={iconAction.icon}
-              size={23}
-              color={iconAction.active ? palette.acc : GHOST_GLYPH}
-            />
-          </GhostCircle>
-        ) : null}
-
-        {/* 28 wide and 46 tall, reaching 44 with slop that stops 4 dp in — the
-            circle's own slop is 6 and the row's gap is 10, so the two never
-            overlap. */}
-        {iconAction?.onOptions ? (
-          <Pressable
-            onPress={iconAction.onOptions}
-            hitSlop={{ left: 4, right: 12, top: 0, bottom: 0 }}
-            accessibilityRole="button"
-            accessibilityLabel={iconAction.optionsLabel ?? iconAction.label}
-            style={{ height: CIRCLE, width: 28, alignItems: 'center', justifyContent: 'center' }}
-          >
-            <Icon name="more" size={20} color={GHOST_GLYPH} />
-          </Pressable>
-        ) : null}
-
-        {action ? (
-          <Pressable
-            onPress={action.onPress}
-            hitSlop={10}
-            accessibilityRole="button"
-            accessibilityLabel={action.label}
-            className={[
-              'h-[40px] flex-row items-center justify-center rounded-pill px-lg',
-              action.tone === 'muted' ? 'border border-hairline bg-surface-alt' : 'bg-green',
-            ].join(' ')}
-          >
-            {action.icon ? (
-              <View className="mr-xs">
-                <Icon
-                  name={action.icon}
-                  size={14}
-                  color={action.tone === 'muted' ? palette.inkMuted : palette.onAcc}
-                />
-              </View>
-            ) : null}
-            <Text
-              className={[
-                'text-label font-semibold',
-                action.tone === 'muted' ? 'text-ink-muted' : 'text-on-acc',
-              ].join(' ')}
-            >
-              {action.label}
-            </Text>
-          </Pressable>
-        ) : null}
-      </View>
+      )}
 
       {children}
     </View>
   );
 }
 
-/** The 46 dp ghost-glass circle: back, and the one glyph action. */
-function GhostCircle({
+/**
+ * `‹ Back` — the 40 dp chip pill every pushed screen starts with. Exported so
+ * a screen that draws its own header (the session, focus mode) uses the same
+ * one.
+ */
+export function BackPill({ onPress, label }: { onPress: () => void; label?: string }) {
+  const t = useT();
+  const text = label ?? t('Back');
+  return (
+    <BubblePressable
+      onPress={onPress}
+      hitSlop={6}
+      accessibilityRole="button"
+      accessibilityLabel={text}
+      style={(state) => [
+        pressedStyle(state),
+        {
+          height: PILL,
+          borderRadius: radius.pill,
+          backgroundColor: chip,
+          paddingLeft: 10,
+          paddingRight: 16,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 4,
+          alignSelf: 'flex-start',
+        },
+      ]}
+    >
+      <Icon name="chevron-left" size={18} color={palette.inkSecondary} />
+      <Text
+        numberOfLines={1}
+        maxFontSizeMultiplier={1.3}
+        style={{ ...uiFont(500), fontSize: 14, lineHeight: 18, color: palette.ink }}
+      >
+        {text}
+      </Text>
+    </BubblePressable>
+  );
+}
+
+/**
+ * A labelled 40 dp header pill: chip-coloured, or the gradient for the one
+ * commit a header may carry. `active` outlines it in c2 and says so to a
+ * screen reader — never colour alone.
+ */
+export function HeaderPill({
+  label,
+  accessibilityLabel,
+  icon,
   onPress,
   onLongPress,
-  label,
+  tone = 'chip',
   active,
-  children,
 }: {
+  label: string;
+  accessibilityLabel?: string;
+  icon?: IconName;
   onPress: () => void;
   onLongPress?: () => void;
-  label: string;
+  tone?: 'chip' | 'gradient';
   active?: boolean;
-  children: ReactNode;
 }) {
-  const press = usePressScale(0.94);
+  const gradient = tone === 'gradient';
+  const textColour = gradient ? onFill : palette.ink;
   return (
     <BubblePressable
       onPress={onPress}
       onLongPress={onLongPress}
       delayLongPress={320}
-      onPressIn={press.onPressIn}
-      onPressOut={press.onPressOut}
       hitSlop={6}
-      radius="pill"
       accessibilityRole="button"
       accessibilityState={active != null ? { selected: active } : undefined}
-      accessibilityLabel={label}
-      style={{ height: CIRCLE, width: CIRCLE, borderRadius: radius.pill }}
+      accessibilityLabel={accessibilityLabel ?? label}
+      style={(state) => [
+        pressedStyle(state),
+        {
+          height: PILL,
+          borderRadius: radius.pill,
+          overflow: 'hidden',
+          backgroundColor: gradient ? undefined : chip,
+          borderWidth: active ? 1.5 : 0,
+          borderColor: palette.green,
+          paddingLeft: icon ? 12 : 16,
+          paddingRight: 16,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 6,
+        },
+      ]}
     >
-      <Animated.View style={[GHOST, active ? { borderColor: palette.acc } : null, press.style]}>
-        <SpecularEdge color="rgba(236,241,238,0.10)" radius={radius.pill} />
-        {children}
-      </Animated.View>
+      {gradient ? <GradientFill /> : null}
+      {icon ? (
+        <Icon
+          name={active ? 'check' : icon}
+          size={16}
+          color={gradient ? onFill : palette.inkSecondary}
+        />
+      ) : null}
+      <Text
+        numberOfLines={1}
+        maxFontSizeMultiplier={1.3}
+        style={{ ...uiFont(gradient ? 600 : 500), fontSize: 14, lineHeight: 18, color: textColour }}
+      >
+        {label}
+      </Text>
     </BubblePressable>
   );
 }

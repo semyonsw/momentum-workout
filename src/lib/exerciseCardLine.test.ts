@@ -58,9 +58,9 @@ describe('exerciseSubline (redesign #3)', () => {
     expect(exerciseSubline(entry, 'metric')).toBe('3 sets · target 16 + 10 + 6');
   });
 
-  it('is translated', () => {
+  it('counts the sets in English, whatever language is passed', () => {
     const entry = { targetSets: 4, targetRepsMax: 8, exercise: bench, sets: [row(80), row(80)] };
-    expect(exerciseSubline(entry, 'metric', 'ru')).toContain('2 подхода');
+    expect(exerciseSubline(entry, 'metric', 'en')).toContain('2 sets');
   });
 });
 
@@ -68,5 +68,10 @@ describe('countOfSets', () => {
   it('counts rounds as rounds', () => {
     expect(countOfSets(1, true, 'en')).toBe('1 round');
     expect(countOfSets(4, false, 'en')).toBe('4 sets');
+  });
+
+  // It printed the Russian plural ("12 кругов") on an English phone until 4.1.
+  it('says rounds, in English, for more than one', () => {
+    expect(countOfSets(12, true, 'en')).toBe('12 rounds');
   });
 });

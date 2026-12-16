@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { advancedLabels, advancedRows, WEIGHT_CHOICES } from './exerciseEditor';
 import { emptyExerciseDraft, type ExerciseDraft } from './exerciseDraft';
-import { translatedKeys } from './i18n';
 
 function draft(patch: Partial<ExerciseDraft>): ExerciseDraft {
   return { ...emptyExerciseDraft('Row'), ...patch };
@@ -50,12 +49,5 @@ describe('WEIGHT_CHOICES', () => {
       'added_bodyweight',
       'assisted',
     ]);
-  });
-
-  it('every label and example is in Russian', () => {
-    for (const choice of WEIGHT_CHOICES) {
-      expect(translatedKeys()).toContain(choice.label);
-      expect(translatedKeys()).toContain(choice.example);
-    }
   });
 });

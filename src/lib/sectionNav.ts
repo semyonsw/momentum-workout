@@ -1,31 +1,66 @@
 /**
- * The four roots — the training, the routines, the past and Settings — and the
- * gestures between them.
+ * The nav model — two roots, one action between them, two pushed places — and
+ * the gestures between them.
  *
- *   Workout · Routines · History · Settings
+ *   ┌──────────────────────────────────────────┐
+ *   │  Workout       ( + )         History     │   the bar: root · action · root
+ *   │              Quick start                 │
+ *   └──────────────────────────────────────────┘
+ *   Home header:  [ Routines ]  [ Settings ]       pushed, with a `‹ Back`
  *
- * ── WHY FOUR (4.0) ─────────────────────────────────────────────────────────
+ * ── WHY THREE ITEMS, ONE OF THEM NOT A PLACE (4.1) ────────────────────────
  *
- * From 3.0 to 4.0 there were two roots, and the routines and the history sat
- * behind captioned glyphs in the Workout corner. Every one of them worked, and
- * a newcomer still had to be told where "my routines" lived: a glyph in a corner
- * is a thing you learn, a named slot at the bottom is a thing you see. The four
- * places a user goes are the four places the bar names. Rejected: a fifth slot
- * for the exercise library (it is a half of Routines, behind the switch the
- * routine list already had — what can I train is one question) and keeping the
- * corner glyphs as well (two doors to one room is the clutter this removed).
+ * 4.0 had four tabs — Workout, Routines, History, Settings — and the family
+ * redesign keeps only the two places a session starts from or ends up in.
+ * Routines and Settings are visited, not lived in: each is one labelled button
+ * in the Home header, pushed like any detail and left with `‹ Back`. The middle
+ * of the bar goes to the one thing worth a thumb's reach from anywhere — start
+ * training now — as a raised gradient circle that says `Quick start`.
+ * Rejected: keeping Routines as a tab (Home already lists every routine with a
+ * `Start`, so the tab was a second door to the same room) and a centre `+`
+ * that opens a menu (one more decision between the user and the first set).
+ *
+ * ── QUICK START NEVER STARTS A SECOND WORKOUT ─────────────────────────────
+ *
+ * It is the existing `Start an empty workout` path, moved to the bar — and the
+ * bar is reachable while a workout runs (Home, History), which that button
+ * never was. So `quickStartAction` answers the one question that matters: a
+ * session that is running, or an empty one that is merely open, is RESUMED;
+ * only otherwise is an empty workout built. It is `sessionRoute.reusesSession`
+ * with the empty workout's routine id, so the bar and the shell's handler
+ * cannot disagree.
  *
  * ── WHY THE ORDER IS A CONSTANT AND NOT A TAB BAR DETAIL ───────────────────
  *
- * The order is more than layout: a slide between two goes the way the bar's
- * blob does (`navigation/ShellStage.tsx`), and the spares are built along it
- * (`lib/stageBuilds.ts`). Two places deciding which side Settings is on is two
- * places for them to disagree, so the order lives here and all of them read it.
+ * A slide between the two roots goes the way the bar reads
+ * (`navigation/ShellStage.tsx`), and the spares are built along it
+ * (`lib/stageBuilds.ts`). The order lives here and all of them read it.
  */
 
-export const SECTIONS = ['Workout', 'Routines', 'History', 'Settings'] as const;
+/** The ROOTS — places the bar switches between — in bar order. */
+export const SECTIONS = ['Workout', 'History'] as const;
 
 export type SectionTab = (typeof SECTIONS)[number];
+
+/** The bar's three items, left to right. `QuickStart` is an action, not a place. */
+export const NAV_ITEMS = ['Workout', 'QuickStart', 'History'] as const;
+
+export type NavItem = (typeof NAV_ITEMS)[number];
+
+/** What each item is called on the bar (English keys; translated where drawn). */
+export const NAV_LABEL: Record<NavItem, string> = {
+  Workout: 'Workout',
+  QuickStart: 'Quick start',
+  History: 'History',
+};
+
+/**
+ * Places that used to be tabs and are PUSHED since 4.1, each from its own
+ * labelled button in the Home header.
+ */
+export const PUSHED_PLACES = ['Routines', 'Settings'] as const;
+
+export type PushedPlace = (typeof PUSHED_PLACES)[number];
 
 /* ══════════════════════════════════════════════════════════════════════════
    THE ROOTS — and the gestures between them.
@@ -34,11 +69,11 @@ export type SectionTab = (typeof SECTIONS)[number];
        │  ▲
        push  back / edge
        ▼  │
-     Inner screen
+     Inner screen (Routines, Settings, an editor, the session …)
 
    The training IS the landing — the thing you open the app to see — so it is
-   the root Back returns to from the other three, Back on it arms the exit, and
-   a route is exactly a section.
+   the root Back returns to from History, Back on it arms the exit, and a route
+   is exactly a section.
    ══════════════════════════════════════════════════════════════════════════ */
 
 export type ShellRoute = SectionTab;
@@ -46,26 +81,67 @@ export type ShellRoute = SectionTab;
 /** Where the app opens, and where Back from anywhere else in it lands. */
 export const SHELL_ROOT: SectionTab = 'Workout';
 
+/** Is this bar item a place to switch to (as opposed to the Quick start action)? */
+export function isRoot(item: NavItem): item is SectionTab {
+  return (SECTIONS as readonly string[]).includes(item);
+}
+
+/** The session the bar needs to know about — `activeWorkoutStore`'s, by its facts. */
+export interface QuickStartSession {
+  startedAt?: unknown;
+  routineId?: string | null;
+}
+
+export type QuickStartAction = 'resume' | 'startEmpty';
+
 /**
- * The nav bar's slot centres for the sections it shows, as fractions of the
- * bar's width: evenly spaced, each in the middle of its own share.
- *
- * Four slots land at 1/8, 3/8, 5/8 and 7/8 — each glyph centred in the quarter
- * it owns, with no gap left for the raised Home button the 2.x bar had (a hole
- * in the middle reads as something missing). Fractions, so a 340 dp bar keeps
- * its proportions.
+ * What `Quick start` does. RESUME when a workout is running (rebuilding would
+ * discard what is logged) or an empty one is already open (a double tap must
+ * not build a second); otherwise start an empty workout. An unstarted PREVIEW
+ * of some routine is replaced — nobody committed to it, and `Quick start` said
+ * what it wants. The empty workout's routine id is `''`
+ * (`lib/workoutHome.emptyWorkoutRoutine`).
  */
-export function navSlots(sections: readonly SectionTab[]): Partial<Record<SectionTab, number>> {
-  const slots: Partial<Record<SectionTab, number>> = {};
-  sections.forEach((section, i) => {
-    slots[section] = (i + 0.5) / sections.length;
+export function quickStartAction(session: QuickStartSession | null | undefined): QuickStartAction {
+  if (session == null) return 'startEmpty';
+  return session.startedAt != null || session.routineId === '' ? 'resume' : 'startEmpty';
+}
+
+/** What a tap on a bar item does: switch root, or run Quick start. */
+export function navItemAction(
+  item: NavItem,
+  session: QuickStartSession | null | undefined,
+): { kind: 'root'; route: SectionTab } | { kind: 'quickStart'; action: QuickStartAction } {
+  return isRoot(item)
+    ? { kind: 'root', route: item }
+    : { kind: 'quickStart', action: quickStartAction(session) };
+}
+
+/**
+ * Is the bar on screen? Only on a root at rest: never while a screen is pushed
+ * (the session is pushed — a workout is not a tab — and so are Routines and
+ * Settings), and never under a sheet.
+ */
+export function navBarVisible(state: { stackDepth: number; overlayOpen: boolean }): boolean {
+  return state.stackDepth === 0 && !state.overlayOpen;
+}
+
+/**
+ * The bar's slot centres for the items it shows, as fractions of the bar's
+ * width: evenly spaced, each in the middle of its own share. Three items land
+ * at 1/6, 1/2 and 5/6 — Quick start dead centre, under the thumb.
+ */
+export function navSlots<T extends string>(items: readonly T[]): Partial<Record<T, number>> {
+  const slots: Partial<Record<T, number>> = {};
+  items.forEach((item, i) => {
+    slots[item] = (i + 0.5) / items.length;
   });
   return slots;
 }
 
 /**
  * Which way a switch slides: +1 when `to` is to the RIGHT of `from` on the bar
- * the app actually draws, so the screen goes the way the blob does.
+ * the app actually draws, so the screen goes the way the bar reads.
  */
 export function slideDir(
   sections: readonly SectionTab[],
@@ -74,9 +150,6 @@ export function slideDir(
 ): 1 | -1 {
   return sections.indexOf(to) < sections.indexOf(from) ? -1 : 1;
 }
-
-/** Half the lit blob's width at rest, in dp. */
-export const BLOB_HALF = 30;
 
 /** The edge that starts a back-swipe on a pushed screen. */
 export const EDGE_BACK_PX = 44;
@@ -93,10 +166,9 @@ export type BackAction = 'closeSheet' | 'pop' | 'root' | 'armExit' | 'exit';
 
 /**
  * Android back, in the design's order: a sheet closes first, then a pushed
- * screen pops, then any root but the training goes back to it (`root`) — not
- * to the tab before, since a back that walks the tab history is a back nobody
- * can predict — and there the first press arms an exit (a toast says so) and a
- * second within two seconds leaves.
+ * screen pops (Routines and Settings included), then History goes back to the
+ * training (`root`) — and there the first press arms an exit (a toast says so)
+ * and a second within two seconds leaves.
  *
  * `root` is `SHELL_ROOT`, passed in so the rule reads the same whichever root
  * a test stands in. `exitArmedAt` is when the last press armed it, or null.

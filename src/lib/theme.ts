@@ -154,15 +154,38 @@ export const ON_ACC_LIGHT = '#FFFFFF';
  * ≥ 4.5:1 on `surfaceAlt`, the lightest thing text sits on, while staying a clear
  * step below `inkMuted` so the three inks remain three. `global.css` repeats
  * these as channels, and a test holds the two spellings together.
+ *
+ * ── 4.1: THE FAMILY PALETTE ───────────────────────────────────────────────
+ *
+ * Four inks now, each a step brighter than 4.0's, because the redesign's
+ * audit found the muted lines unreadable at arm's length: `ink` for what you
+ * read, `inkSecondary` (#C3CCC7) for the facts beside it (a last top set, a
+ * value), `inkMuted` (#A3ADA7) for meta lines, and `inkFaint` (#8C968F) as the
+ * floor — the dimmest colour text may ever take, and only for hints. The two
+ * surfaces are the design's translucent card (ink at 4.5 %) and chip (7 %)
+ * flattened over the page, so an opaque `bg-surface` and a translucent card of
+ * the same rank are the same colour.
  */
 export const NEUTRALS = {
   bg: '#060807',
-  surface: '#0E1211',
-  surfaceAlt: '#141A18',
+  surface: '#101211',
+  surfaceAlt: '#161817',
   hairline: '#1E2523',
   ink: '#ECF1EE',
-  inkMuted: '#8A968F',
-  inkFaint: '#7D8882',
+  inkSecondary: '#C3CCC7',
+  inkMuted: '#A3ADA7',
+  inkFaint: '#8C968F',
+} as const;
+
+/**
+ * THE TWO HUES THAT ARE NOT THE THEME (4.1), each with one job: coral for the
+ * label of an action that loses something, amber for the warm-up marker. Here
+ * beside the neutrals so the contrast floor can be tested for them too — both
+ * are TEXT colours, drawn on the page and on their own 14 % fills.
+ */
+export const SIGNAL_HUES = {
+  danger: '#F08A78',
+  warmup: '#E8B04B',
 } as const;
 
 /** WCAG 2 contrast ratio between two colours, 1 to 21. */

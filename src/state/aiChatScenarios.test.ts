@@ -256,7 +256,6 @@ beforeEach(() => {
   });
   useAi.getState().markReady(500);
   useSettings.getState().resetToDefaults();
-  useSettings.getState().setLanguage('en');
   useLibrary.getState().replaceLibrary({ exercises: EXERCISES, routines: [PUSH] });
   useWorkoutHistory.setState({ workouts: [lastSession()] });
   vi.stubGlobal('fetch', async (_url: string, init: { body?: string }) => {

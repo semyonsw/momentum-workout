@@ -114,7 +114,6 @@ describe('labels', () => {
   it('names the weight unit', () => {
     expect(unitLabel('metric')).toBe('kg');
     expect(unitLabel('imperial')).toBe('lb');
-    expect(unitLabel('metric', 'ru')).not.toBe('kg');
   });
 
   it('names the count unit, singular for a round', () => {
@@ -122,12 +121,6 @@ describe('labels', () => {
     expect(countUnitLabel('seconds')).toBe('min');
     expect(countUnitLabel('meters')).toBe('m');
     expect(countUnitLabel('rounds')).toBe('round');
-  });
-
-  it('has a Russian word for every count unit', () => {
-    for (const unit of ['reps', 'seconds', 'meters', 'rounds'] as const) {
-      expect(countUnitLabel(unit, 'ru')).not.toBe('');
-    }
   });
 });
 
@@ -187,7 +180,7 @@ describe('formatDuration', () => {
 
   it('is "no rest" for a negative duration', () => {
     expect(formatDuration(-30)).toBe('no rest');
-    expect(formatDuration(0, 'ru')).toBe('без отдыха');
+    expect(formatDuration(0, 'en')).toBe('no rest');
   });
 });
 
@@ -248,13 +241,13 @@ describe('dates on the phone’s own calendar', () => {
     expect(formatShortDate('2026-08-16T22:00:00.000Z')).toBe('17 Aug');
   });
 
-  it('declines the Russian month', () => {
-    expect(formatShortDate('2026-09-12T10:00:00.000Z', 'ru')).toBe('12 сентября');
+  it('takes the short English month whatever language is passed', () => {
+    expect(formatShortDate('2026-09-12T10:00:00.000Z', 'en')).toBe('12 Sep');
   });
 
   it('uppercases the chart axis form', () => {
     expect(formatChartDate('2026-08-08T10:00:00.000Z')).toBe('8 AUG');
-    expect(formatChartDate('2026-09-12T10:00:00.000Z', 'ru')).toBe('12 СЕНТЯБРЯ');
+    expect(formatChartDate('2026-09-12T10:00:00.000Z', 'en')).toBe('12 SEP');
   });
 });
 

@@ -335,9 +335,11 @@ describe('make every exercise a rep ladder', () => {
  * The language, through the sanitizer.
  */
 describe('the language', () => {
-  it('ships in English, keeps a stored language, and falls back for anything unreadable', () => {
+  it('ships in English, and reads every stored language — a 4.0 ru included — as English', () => {
     expect(DEFAULT_SETTINGS.language).toBe('en');
-    expect(sanitizeSettings({ language: 'ru' }).language).toBe('ru');
+    expect(sanitizeSettings({ language: 'ru' } as unknown as Partial<Settings>).language).toBe(
+      'en',
+    );
     expect(sanitizeSettings({ language: 'fr' } as unknown as Partial<Settings>).language).toBe(
       'en',
     );
@@ -352,20 +354,30 @@ describe('the language', () => {
       themeId: 'ember',
       customColors: ['#111111', '#222222', '#333333'],
     } as unknown as Partial<Settings>);
-    expect(read.language).toBe('ru');
+    expect(read.language).toBe('en');
     expect(read).not.toHaveProperty('languageChosen');
     expect(read).not.toHaveProperty('themeId');
     expect(read).not.toHaveProperty('customColors');
   });
 
+  // A backup file written by a 4.0 phone in Russian restores, in English.
+  it('imports a backup carrying language ru as English, without a throw', () => {
+    expect(() =>
+      useSettings.getState().importSettings({ language: 'ru', restSecondsBetweenSets: 120 }),
+    ).not.toThrow();
+    expect(useSettings.getState().language).toBe('en');
+    expect(useSettings.getState().restSecondsBetweenSets).toBe(120);
+  });
+
   /*
-   * A reset that defaulted the language would flip the app under somebody who
-   * pressed a button in the other one. Same carve-out as the bodyweight log.
+   * Until 4.0 the reset kept the language, so it would not flip the app under
+   * somebody who pressed it in Russian. English is now the only value, so a
+   * reset leaves English, whatever stale value was in memory.
    */
-  it('keeps the language across a reset to defaults', () => {
-    useSettings.setState({ language: 'ru', restSecondsBetweenSets: 45 });
+  it('leaves the app in English after a reset to defaults', () => {
+    useSettings.setState({ language: 'ru' as unknown as 'en', restSecondsBetweenSets: 45 });
     useSettings.getState().resetToDefaults();
-    expect(useSettings.getState().language).toBe('ru');
+    expect(useSettings.getState().language).toBe('en');
     // And it really did reset the things it is for.
     expect(useSettings.getState().restSecondsBetweenSets).toBe(
       DEFAULT_SETTINGS.restSecondsBetweenSets,

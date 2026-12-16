@@ -3,15 +3,17 @@ import { describe, expect, it } from 'vitest';
 import { suggestedPrompts, suggestionNote, systemPrompt } from './aiPrompts';
 
 /**
- * What the assistant is told and what the user is offered. The system prompt's
- * one moving part is the language, and the suggestions' is that they are named
+ * What the assistant is told and what the user is offered. The system prompt
+ * always asks for English (4.1 is English only), and the suggestions are named
  * from the user's own log — never a lift they do not train.
  */
 
 describe('the system prompt', () => {
-  it('asks for the app’s own language', () => {
-    expect(systemPrompt('ru')).toContain('Write every string in Russian.');
-    expect(systemPrompt('en')).toContain('Write every string in English.');
+  it('asks for English, and offers no language setting to change', () => {
+    const prompt = systemPrompt('en');
+    expect(prompt).toContain('Write every string in English.');
+    expect(prompt).not.toContain('Russian');
+    expect(prompt).not.toContain('"language"');
   });
 
   it('says the app keeps the training and nothing else', () => {
@@ -43,8 +45,8 @@ describe('the suggested prompts', () => {
   });
 
   it('end with the app guide', () => {
-    const prompts = suggestedPrompts({}, 'ru');
-    expect(prompts[prompts.length - 1]).toMatchObject({ key: 'help', chip: 'Гид по приложению' });
+    const prompts = suggestedPrompts({}, 'en');
+    expect(prompts[prompts.length - 1]).toMatchObject({ key: 'help', chip: 'App guide' });
   });
 });
 

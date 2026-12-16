@@ -520,7 +520,7 @@ describe('settings past the rests', () => {
   const setting = (item: Record<string, unknown>) =>
     report([{ target: 'setting', ...item }]).changes[0] as AiChange | undefined;
 
-  it('switches, steppers on their grid, units, language, weekly targets', () => {
+  it('switches, steppers on their grid, units, weekly targets', () => {
     expect(setting({ field: 'sound', on: false })).toEqual({
       target: 'setting',
       field: 'sound',
@@ -533,8 +533,9 @@ describe('settings past the rests', () => {
     expect(setting({ field: 'timer_step', number: 22 })).toMatchObject({ value: 20 });
     expect(setting({ field: 'get_ready', number: 99 })).toMatchObject({ value: 60 });
     expect(setting({ field: 'units', text: 'lb' })).toMatchObject({ value: 'imperial' });
-    expect(setting({ field: 'language', text: 'Russian' })).toMatchObject({ value: 'ru' });
-    expect(setting({ field: 'language', text: 'de' })).toBeUndefined();
+    // 4.1 is English only: the language is no longer something the model can change.
+    expect(setting({ field: 'language', text: 'Russian' })).toBeUndefined();
+    expect(setting({ field: 'language', text: 'en' })).toBeUndefined();
     expect(setting({ field: 'weekly_target', text: 'push', number: 14 })).toMatchObject({
       cluster: 'push',
       value: 14,
@@ -798,13 +799,6 @@ describe('the weigh-in reminder', () => {
       'Weigh-in reminder | On which days | Wed, Sun → Mon, Thu',
       'Weigh-in reminder | At what time | 06:00 → 07:30',
     ]);
-    // And in Russian, from the same catalogue the screen uses.
-    const ru = describeChanges(
-      report([{ target: 'setting', field: 'weigh_in_days', text: 'mon' }]).changes,
-      NOW,
-      'ru',
-    )[0];
-    expect(ru.label).toBe('В какие дни');
   });
 });
 

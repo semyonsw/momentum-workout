@@ -24,8 +24,8 @@ import type { UnitSystem } from '../types/models';
 /** `4 sets` / `1 round`, in the reading language. */
 export function countOfSets(n: number, rounds: boolean, lang: Language): string {
   const word = rounds
-    ? plural(n, lang, { one: t('round', lang), few: 'круга', many: 'кругов' })
-    : plural(n, lang, { one: t('set', lang), few: 'подхода', many: t('sets', lang) });
+    ? plural(n, lang, { one: t('round', lang), many: t('rounds', lang) })
+    : plural(n, lang, { one: t('set', lang), many: t('sets', lang) });
   return `${n} ${word}`;
 }
 

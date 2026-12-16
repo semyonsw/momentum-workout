@@ -68,8 +68,10 @@ interface RoutineListScreenProps {
   onOpenSequence: () => void;
   /** The `Routines | Exercises` switch, under the header (U23). */
   switcher?: ReactNode;
-  /** The scroll's foot: clear of the nav pill, since this is a root. */
+  /** The scroll's foot: clear of whatever is pinned under the list. */
   footInset?: number;
+  /** `‹ Back` — the list is pushed from the Home header since 4.1. */
+  onBack?: () => void;
 }
 
 export function RoutineListScreen({
@@ -84,6 +86,7 @@ export function RoutineListScreen({
   onOpenSequence,
   switcher,
   footInset = 24,
+  onBack,
 }: RoutineListScreenProps) {
   const t = useT();
   /** Which of the two add sheets is up: the choice, or the random spec. */
@@ -94,7 +97,7 @@ export function RoutineListScreen({
 
   return (
     <View className="flex-1 bg-bg">
-      <ScreenHeader kicker={t('Routines')} bordered={false}>
+      <ScreenHeader kicker={t('Routines')} bordered={false} onBack={onBack}>
         {switcher}
       </ScreenHeader>
       <ScrollView

@@ -245,7 +245,6 @@ export function describePlannedSetDiff(
     planned: first.plannedSets,
     sets: plural(first.completedSets, lang, {
       one: t('set', lang),
-      few: 'подхода',
       many: t('sets', lang),
     }),
   });
@@ -254,7 +253,7 @@ export function describePlannedSetDiff(
   return t('{head}, and {count} {others} changed too', lang, {
     head,
     count: others,
-    others: plural(others, lang, { one: t('other', lang), few: 'других', many: t('others', lang) }),
+    others: plural(others, lang, { one: t('other', lang), many: t('others', lang) }),
   });
 }
 

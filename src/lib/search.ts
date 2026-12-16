@@ -24,7 +24,6 @@
  */
 
 import type { Exercise } from '../types/models';
-import { LANGUAGES } from './i18n';
 import { MUSCLE_CLUSTER, clusterLabel, muscleLabel } from './muscles';
 
 function matchesName(exercise: Exercise, needle: string): boolean {
@@ -33,14 +32,10 @@ function matchesName(exercise: Exercise, needle: string): boolean {
 }
 
 /*
- * Matched in BOTH languages, always — not in the one the app is set to.
- *
- * The stored muscle is the English IDENTIFIER (`back`), so a Russian screen
- * offering «Поиск: упражнения, мышцы, дни» found nothing at all for «спина»
- * until the label was matched too. Both languages rather than the current one
- * because the alias list already works that way: what somebody types is what
- * they have in their fingers, and switching the app's language is not a reason
- * to stop finding a row by the word they have always used for it.
+ * Matched by identifier AND by the label the screen prints. The stored muscle
+ * is the English IDENTIFIER (`quads`), and the label can differ from it
+ * ("Quadriceps"), so both are tried. Russian labels went with the Russian
+ * interface in 4.1; Russian exercise NAMES are still found, through aliases.
  */
 function matchesMuscle(exercise: Exercise, needle: string): boolean {
   return exercise.muscleGroups.some((muscle) => {
@@ -52,11 +47,8 @@ function matchesMuscle(exercise: Exercise, needle: string): boolean {
     return (
       muscle.includes(needle) ||
       cluster.includes(needle) ||
-      LANGUAGES.some(
-        (lang) =>
-          muscleLabel(muscle, lang).toLowerCase().includes(needle) ||
-          clusterLabel(cluster, lang).toLowerCase().includes(needle),
-      )
+      muscleLabel(muscle, 'en').toLowerCase().includes(needle) ||
+      clusterLabel(cluster, 'en').toLowerCase().includes(needle)
     );
   });
 }

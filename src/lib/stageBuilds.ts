@@ -20,7 +20,7 @@
  * and is dropped with the other idle work (`dropGone`) — where it costs a frame
  * nobody is watching.
  *
- * There are four roots (`SECTIONS`); the spares are built nearest-first, one per
+ * There are two roots since 4.1 (`SECTIONS`); the spares are built nearest-first, one per
  * idle moment, until every root on the bar is mounted.
  */
 

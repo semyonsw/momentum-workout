@@ -59,7 +59,7 @@ export interface PlanOffer {
 }
 
 function setsWord(n: number, lang: Language): string {
-  return `${n} ${plural(n, lang, { one: t('set', lang), few: 'подхода', many: t('sets', lang) })}`;
+  return `${n} ${plural(n, lang, { one: t('set', lang), many: t('sets', lang) })}`;
 }
 
 /**

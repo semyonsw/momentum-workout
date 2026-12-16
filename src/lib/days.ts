@@ -95,54 +95,10 @@ export const MONTH_NAMES = [
   'December',
 ] as const;
 
-/**
- * The Russian months, TWICE, because the language declines them and the app
- * prints both cases.
- *
- * `Сентябрь 2026` is a heading — the month named, nominative. `12 сентября` is a
- * date — the month in the genitive, because the day is what the phrase is about.
- * One table would make one of those two wrong on every screen that shows it, and
- * "12 Сентябрь" is the kind of wrong that reads as a machine wrote it.
- */
-const MONTH_NAMES_RU = [
-  'Январь',
-  'Февраль',
-  'Март',
-  'Апрель',
-  'Май',
-  'Июнь',
-  'Июль',
-  'Август',
-  'Сентябрь',
-  'Октябрь',
-  'Ноябрь',
-  'Декабрь',
-] as const;
-
-/** The same twelve in the genitive, for `12 сентября`. */
-export const MONTH_NAMES_RU_OF = [
-  'января',
-  'февраля',
-  'марта',
-  'апреля',
-  'мая',
-  'июня',
-  'июля',
-  'августа',
-  'сентября',
-  'октября',
-  'ноября',
-  'декабря',
-] as const;
-
 /** The column headings, Monday first. */
 export const WEEKDAY_INITIALS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const;
 
-const WEEKDAY_INITIALS_RU = ['П', 'В', 'С', 'Ч', 'П', 'С', 'В'] as const;
-
 const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
-
-const WEEKDAY_LABELS_RU = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'] as const;
 
 const WEEKDAY_NAMES = [
   'Monday',
@@ -154,64 +110,49 @@ const WEEKDAY_NAMES = [
   'Sunday',
 ] as const;
 
-const WEEKDAY_NAMES_RU = [
-  'Понедельник',
-  'Вторник',
-  'Среда',
-  'Четверг',
-  'Пятница',
-  'Суббота',
-  'Воскресенье',
-] as const;
-
 /**
- * The tables for one language.
- *
- * `lang` defaults to English on every formatter below, which is what makes this
- * change additive: a caller that has not been translated yet keeps printing
- * exactly what it printed before.
+ * The tables. `lang` survives on every formatter below only so the callers
+ * written for the two-language app (4.0) still compile; since 4.1 the app is
+ * English only and the parameter is ignored.
  */
-export function weekdayLabels(lang: Language = 'en'): readonly string[] {
-  return lang === 'ru' ? WEEKDAY_LABELS_RU : WEEKDAY_LABELS;
+export function weekdayLabels(_lang: Language = 'en'): readonly string[] {
+  return WEEKDAY_LABELS;
 }
 
-export function weekdayInitials(lang: Language = 'en'): readonly string[] {
-  return lang === 'ru' ? WEEKDAY_INITIALS_RU : WEEKDAY_INITIALS;
+export function weekdayInitials(_lang: Language = 'en'): readonly string[] {
+  return WEEKDAY_INITIALS;
 }
 
-export function weekdayNames(lang: Language = 'en'): readonly string[] {
-  return lang === 'ru' ? WEEKDAY_NAMES_RU : WEEKDAY_NAMES;
+export function weekdayNames(_lang: Language = 'en'): readonly string[] {
+  return WEEKDAY_NAMES;
 }
 
 /**
- * The months, nominative — "September", "Сентябрь". `formatMonth` is the one to
+ * The months — "September". `formatMonth` is the one to
  * reach for when a whole label is wanted; this exists for the day dial, which
  * draws its own three-letter abbreviation and needs the array to slice.
  */
-export function monthNames(lang: Language = 'en'): readonly string[] {
-  return lang === 'ru' ? MONTH_NAMES_RU : MONTH_NAMES;
+export function monthNames(_lang: Language = 'en'): readonly string[] {
+  return MONTH_NAMES;
 }
 
-/** "September 2026" / "Сентябрь 2026". `month` is 0-based, as `Date` uses it. */
-export function formatMonth(year: number, month: number, lang: Language = 'en'): string {
-  const names = lang === 'ru' ? MONTH_NAMES_RU : MONTH_NAMES;
-  return `${names[month]} ${year}`;
+/** "September 2026". `month` is 0-based, as `Date` uses it. */
+export function formatMonth(year: number, month: number, _lang: Language = 'en'): string {
+  return `${MONTH_NAMES[month]} ${year}`;
 }
 
-/** "12 September 2026" / "12 сентября 2026". */
-export function formatLongDay(key: string, lang: Language = 'en'): string {
+/** "12 September 2026". */
+export function formatLongDay(key: string, _lang: Language = 'en'): string {
   const date = parseDay(key);
   if (!date) return key;
-  const names = lang === 'ru' ? MONTH_NAMES_RU_OF : MONTH_NAMES;
-  return `${date.getDate()} ${names[date.getMonth()]} ${date.getFullYear()}`;
+  return `${date.getDate()} ${MONTH_NAMES[date.getMonth()]} ${date.getFullYear()}`;
 }
 
 /** "12 September" — the year left off, for rows already inside a month. */
-export function formatShortDay(key: string, lang: Language = 'en'): string {
+export function formatShortDay(key: string, _lang: Language = 'en'): string {
   const date = parseDay(key);
   if (!date) return key;
-  const names = lang === 'ru' ? MONTH_NAMES_RU_OF : MONTH_NAMES;
-  return `${date.getDate()} ${names[date.getMonth()]}`;
+  return `${date.getDate()} ${MONTH_NAMES[date.getMonth()]}`;
 }
 
 /**

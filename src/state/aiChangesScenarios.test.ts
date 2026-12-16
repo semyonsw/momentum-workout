@@ -143,7 +143,6 @@ beforeEach(() => {
   });
   useAi.getState().markReady(500);
   useSettings.getState().resetToDefaults();
-  useSettings.getState().setLanguage('en');
   useLibrary.getState().replaceLibrary({ exercises: EXERCISES, routines: [ROUTINE] });
   useWorkoutHistory.setState({ workouts: [] });
   useActiveWorkout.getState().discardSession();

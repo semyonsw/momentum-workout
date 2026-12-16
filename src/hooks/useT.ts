@@ -1,39 +1,37 @@
 /**
- * `const t = useT()` — the translator, bound to the setting, subscribed.
+ * `const t = useT()` — the translator the screens were written against.
  *
- * A hook rather than a module-level function because the language is a SETTING
- * and changing it has to repaint every screen that is mounted. Selecting the
- * primitive `language` out of the store is what makes that happen: the toggle in
- * the corner of Settings writes one string, and every component holding this
- * re-renders with the other language.
+ * Since 4.1 the app is English only, so these no longer subscribe to anything:
+ * `useT()` fills `{placeholders}`, `usePlural()` picks one of two forms, and
+ * `useLanguage()` is always 'en'. They stay hooks (rather than being replaced by
+ * plain imports at ~950 call sites) so the screens need no change, and because
+ * a constant return is a perfectly valid hook. Reading the stored `language`
+ * here was rejected: a 4.0 phone has 'ru' on disk until its next write, and the
+ * answer must be English from the first frame regardless.
  *
- * `useMemo` on the language, so the returned function is stable between renders
- * — a component that passes `t` down to a memoised child is not re-rendering it
- * for nothing.
- *
- * `useLanguage` is the other half, for the handful of places that need the value
- * itself: a date formatter picking a month-name table, the toggle drawing which
- * of the two letters is lit.
+ * The returned functions are module constants, so they are stable between
+ * renders — a component passing `t` to a memoised child does not re-render it.
  */
 
-import { useCallback, useMemo } from 'react';
-
 import { plural, t as translate, type Language, type PluralForms, type Vars } from '../lib/i18n';
-import { useSettings } from '../state/settingsStore';
+
+const ENGLISH: Language = 'en';
 
 export function useLanguage(): Language {
-  return useSettings((s) => s.language);
+  return ENGLISH;
 }
 
 export type Translate = (key: string, vars?: Vars) => string;
 
+const translateEnglish: Translate = (key, vars) => translate(key, ENGLISH, vars);
+
 export function useT(): Translate {
-  const lang = useLanguage();
-  return useMemo(() => (key: string, vars?: Vars) => translate(key, lang, vars), [lang]);
+  return translateEnglish;
 }
 
-/** The counted-noun form, for the rows that print "12 дней подряд". */
+const pluralEnglish = (n: number, forms: PluralForms): string => plural(n, ENGLISH, forms);
+
+/** The counted-noun form, for the rows that print "12 days in a row". */
 export function usePlural(): (n: number, forms: PluralForms) => string {
-  const lang = useLanguage();
-  return useCallback((n: number, forms: PluralForms) => plural(n, lang, forms), [lang]);
+  return pluralEnglish;
 }

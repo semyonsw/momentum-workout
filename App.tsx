@@ -62,6 +62,7 @@ import './global.css';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { AppShell } from './src/navigation/AppShell';
 import { useSettingsHydrated } from './src/hooks/useHydrated';
+import { useAppFonts } from './src/hooks/useAppFonts';
 import { reportRootHeight } from './src/hooks/useKeyboard';
 import { prepareAudio } from './src/lib/beeper';
 import {
@@ -214,16 +215,21 @@ export default function App() {
  *    settles it either way (`reloadHistory` marks it ready even on a second
  *    failure, and History then says the log could not be read rather than
  *    showing an empty one), so the gate cannot hang on it.
+ *  - FONTS (4.1, Inter + Manrope) hold back only the SHELL, so its first frame
+ *    is not Roboto turning into Inter — and only for at most `FONT_WAIT_MS`, or
+ *    until loading fails (`hooks/useAppFonts`). The session clock does not
+ *    wait for them: a rest that ends during a font load still beeps.
  */
 function Root() {
   const settingsReady = useSettingsHydrated();
   const historyReady = useWorkoutHistory((s) => s.ready);
+  const fontsReady = useAppFonts();
 
   if (!settingsReady || !historyReady) return <View className="flex-1 bg-bg" />;
   return (
     <>
       <SessionClock />
-      <AppShell />
+      {fontsReady ? <AppShell /> : <View className="flex-1 bg-bg" />}
     </>
   );
 }

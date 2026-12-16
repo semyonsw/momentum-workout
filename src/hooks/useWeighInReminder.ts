@@ -14,11 +14,20 @@
  *
  * ── WHAT IT WATCHES ──────────────────────────────────────────────────────
  *
- * The switch, the days, the time and the language — all of them, because each
- * changes what the phone says or when. And the foreground: a permission granted
- * in the phone's Settings, or a reboot that cleared the queue, is noticed when
- * the app comes back. Debounced, because rolling the wheel lands one state
- * change per detent.
+ * The switch, the days and the time — each changes what the phone says or
+ * when. And the foreground: a permission granted in the phone's Settings, or a
+ * reboot that cleared the queue, is noticed when the app comes back. Debounced,
+ * because rolling the wheel lands one state change per detent.
+ *
+ * ── THE 4.0 RUSSIAN ALERTS ARE REPLACED ON THE FIRST LAUNCH OF 4.1 ────────
+ *
+ * The language used to be part of the plan key; the app is English only now
+ * and the key is the plan alone (whose title and body are the English copy).
+ * `lastKey` lives in memory, never on disk, so the first pass after every launch
+ * finds no previous key and re-syncs — and the sync cancels every `weighin:w*`
+ * before arming the plan, so alerts Android was holding in Russian are replaced
+ * by English ones once, without a migration. The channels are rewritten in
+ * English on the same pass (`ensureTimerChannels('en')`).
  */
 
 import { useEffect, useRef } from 'react';
@@ -49,17 +58,16 @@ export async function syncWeighInFromSettings(force = false): Promise<void> {
           days: s.weighInReminderDays,
           time: s.weighInReminderTime,
         },
-        s.language,
+        'en',
       )
     : [];
-  const key = `${s.language}|${weighInPlanKey(plan)}`;
+  const key = weighInPlanKey(plan);
   if (!force && key === lastKey) return;
   lastKey = key;
-  await syncWeighInReminders(plan, s.language);
+  await syncWeighInReminders(plan, 'en');
 }
 
 export function useWeighInReminder(): void {
-  const language = useSettings((s) => s.language);
   const enabled = useSettings((s) => s.weighInReminderEnabled);
   const days = useSettings((s) => s.weighInReminderDays);
   const time = useSettings((s) => s.weighInReminderTime);
@@ -71,7 +79,7 @@ export function useWeighInReminder(): void {
     return () => {
       if (timer.current) clearTimeout(timer.current);
     };
-  }, [language, enabled, days, time]);
+  }, [enabled, days, time]);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (next) => {

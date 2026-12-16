@@ -4,28 +4,33 @@ import { searchExercises } from './search';
 import { seedExercises } from '../data/seed';
 
 /**
- * Search is the one place the app's two languages meet a stored ENGLISH
- * identifier: a muscle group is `back` on disk whatever the screen says. The
- * cases below are the ones that were broken — a Russian word finding nothing —
- * and the ones that must keep working while it is fixed.
+ * Search matches the name, the aliases and the muscles. Since 4.1 the app is
+ * English only: the seed names are English, and the Russian names a 4.0 phone
+ * shipped with are aliases, so a Russian word still finds its row by NAME. A
+ * Russian muscle word no longer does — the Russian labels went with the
+ * interface.
  */
 describe('searchExercises', () => {
-  it('finds a row by the Russian name of the muscle it works', () => {
-    const hits = searchExercises(seedExercises, 'спина');
-    expect(hits.length).toBeGreaterThan(0);
-    expect(hits.every((e) => e.muscleGroups.includes('back'))).toBe(true);
+  it('finds a row by the muscle it works, though the word is not in its name', () => {
+    const ids = searchExercises(seedExercises, 'back').map((e) => e.id);
+    expect(ids).toContain('ex_pulldown_wide');
+    expect(ids).toContain('ex_row_stomach');
+  });
+
+  it('no longer matches a Russian muscle word, since 4.1 dropped those labels', () => {
+    expect(searchExercises(seedExercises, 'спина')).toEqual([]);
   });
 
   it('still finds it by the English identifier, which is what is stored', () => {
     expect(searchExercises(seedExercises, 'back').length).toBeGreaterThan(0);
   });
 
-  it('finds a row by the English name it used to ship under, now an alias', () => {
+  it('finds a row by its English name', () => {
     const hits = searchExercises(seedExercises, 'weighted dips');
     expect(hits.map((e) => e.id)).toContain('ex_dips_weighted');
   });
 
-  it('finds a row by its Russian name', () => {
+  it('finds a row by the Russian name it shipped under in 4.0, now an alias', () => {
     const hits = searchExercises(seedExercises, 'отжимания');
     expect(hits.map((e) => e.id)).toContain('ex_pushups');
   });

@@ -27,7 +27,7 @@
  */
 
 import type { CompletedWorkout } from './completedWorkout';
-import { dayKey, MONTH_NAMES_RU_OF, parseDay, weekdayIndex, weekdayLabels } from './days';
+import { dayKey, parseDay, weekdayIndex, weekdayLabels } from './days';
 import type { Language } from './i18n';
 
 const MONTHS_SHORT = [
@@ -50,14 +50,13 @@ const MONTHS_SHORT = [
  *
  * The weekday is here, unlike the log's `27 Oct`, because this is the label of
  * the control that MOVES the session: "was it Monday or Tuesday" is exactly the
- * question somebody correcting a date is asking. Russian takes the genitive
- * month in full (`Пн 27 октября 2026`), as every Russian date in the app does.
+ * question somebody correcting a date is asking.
  */
 export function workoutDateLabel(iso: string, lang: Language = 'en'): string {
   const date = new Date(iso);
   if (!Number.isFinite(date.getTime())) return '';
   const weekday = weekdayLabels(lang)[weekdayIndex(date)];
-  const month = lang === 'ru' ? MONTH_NAMES_RU_OF[date.getMonth()] : MONTHS_SHORT[date.getMonth()];
+  const month = MONTHS_SHORT[date.getMonth()];
   return `${weekday} ${date.getDate()} ${month} ${date.getFullYear()}`;
 }
 

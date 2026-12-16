@@ -49,7 +49,6 @@ describe('a configured phone, relaunched', () => {
     s.bumpNumber('prepareSeconds', 3);
     s.setFlag('soundEnabled', false);
     s.setUnitSystem('imperial');
-    s.setLanguage('ru');
     s.setBodyweightKg(81.4);
     s.setWeeklyTarget('push', 14);
 
@@ -62,7 +61,7 @@ describe('a configured phone, relaunched', () => {
       prepareSeconds: 8,
       soundEnabled: false,
       unitSystem: 'imperial',
-      language: 'ru',
+      language: 'en',
       bodyweightKg: 81.4,
       weeklySetTargets: { push: 14 },
     });
@@ -97,6 +96,28 @@ describe('older and damaged blobs', () => {
     const state = sanitizeSettings(useSettings.getState());
     expect(state.restSecondsBetweenSets).toBe(60);
     expect(state).not.toHaveProperty('gyms');
+  });
+
+  /*
+   * 4.1 dropped the Russian interface. A 4.0 phone set to Russian has this blob
+   * on disk, under the same store name and version; it must come up in English
+   * with every other setting intact — and must not throw, since a failed read
+   * blanks the app.
+   */
+  it('a 4.0 blob with language ru rehydrates as English and keeps the rest', async () => {
+    await stored({ language: 'ru', restSecondsBetweenSets: 75, unitSystem: 'imperial' });
+    await useSettings.persist.rehydrate();
+    expect(settingsHydrationFailed()).toBe(false);
+    expect(useSettings.getState()).toMatchObject({
+      language: 'en',
+      restSecondsBetweenSets: 75,
+      unitSystem: 'imperial',
+    });
+    // And the next write puts English on disk, so the stale value does not linger.
+    useSettings.getState().setNumber('beepSeconds', 4);
+    const blob = JSON.parse((await AsyncStorage.getItem('settings')) ?? '{}');
+    expect(blob.version).toBe(1);
+    expect(blob.state.language).toBe('en');
   });
 
   it('a blob from before the bodyweight log seeds the log from the scalar', async () => {

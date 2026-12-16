@@ -75,7 +75,7 @@ export interface PlannedWeighIn {
   minute: number;
 }
 
-/** The two strings every weigh-in alert carries, in the user's language. */
+/** The two strings every weigh-in alert carries — English since 4.1. */
 export function weighInCopy(lang: Language): { title: string; body: string } {
   return {
     title: t('Time to weigh in', lang),

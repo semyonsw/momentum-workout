@@ -150,7 +150,6 @@ beforeEach(() => {
   });
   useAi.getState().markReady(500);
   useSettings.getState().resetToDefaults();
-  useSettings.getState().setLanguage('en');
   useSettings.setState({ bodyweightKg: 80, bodyweightLog: [] });
   useLibrary.getState().replaceLibrary({ exercises: seedExercises, routines: [seedRoutine] });
   useWorkoutHistory.setState({ workouts: [], numbering: null, loadFailed: false, ready: true });

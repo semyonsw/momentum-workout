@@ -34,8 +34,8 @@ export const seedExercises: Exercise[] = [
   {
     ...base,
     id: 'ex_pullup_90',
-    name: 'Подтягивания 90° с весом',
-    aliases: ['Weighted 90° pull-ups'],
+    name: 'Weighted 90° pull-ups',
+    aliases: ['Подтягивания 90° с весом'],
     muscleGroups: ['back', 'biceps'],
     requiresWeight: true,
     countUnit: 'reps',
@@ -47,8 +47,8 @@ export const seedExercises: Exercise[] = [
   {
     ...base,
     id: 'ex_pulldown_wide',
-    name: 'Тяга верхнего блока широким хватом',
-    aliases: ['Wide pull-ups machine'],
+    name: 'Wide pull-ups machine',
+    aliases: ['Тяга верхнего блока широким хватом'],
     muscleGroups: ['back'],
     requiresWeight: true,
     countUnit: 'reps',
@@ -60,8 +60,8 @@ export const seedExercises: Exercise[] = [
   {
     ...base,
     id: 'ex_row_stomach',
-    name: 'Тяга к животу',
-    aliases: ['Pull to stomach', 'pull to փոր', 'seated row'],
+    name: 'Pull to stomach',
+    aliases: ['Тяга к животу', 'pull to փոր', 'seated row'],
     muscleGroups: ['back'],
     requiresWeight: true,
     countUnit: 'reps',
@@ -72,8 +72,8 @@ export const seedExercises: Exercise[] = [
   {
     ...base,
     id: 'ex_brachialis',
-    name: 'Сгибания на брахиалис',
-    aliases: ['Brachialis curls', 'brachialis curls, close to body'],
+    name: 'Brachialis curls',
+    aliases: ['Сгибания на брахиалис', 'brachialis curls, close to body'],
     muscleGroups: ['biceps', 'forearms'],
     requiresWeight: true,
     countUnit: 'reps',
@@ -85,8 +85,8 @@ export const seedExercises: Exercise[] = [
   {
     ...base,
     id: 'ex_situp_weighted',
-    name: 'Скручивания с весом',
-    aliases: ['Weighted sit-ups'],
+    name: 'Weighted sit-ups',
+    aliases: ['Скручивания с весом'],
     muscleGroups: ['core'],
     requiresWeight: true,
     countUnit: 'reps',
@@ -97,8 +97,8 @@ export const seedExercises: Exercise[] = [
   {
     ...base,
     id: 'ex_dips_weighted',
-    name: 'Отжимания на брусьях с весом',
-    aliases: ['Weighted dips'],
+    name: 'Weighted dips',
+    aliases: ['Отжимания на брусьях с весом'],
     muscleGroups: ['chest', 'triceps'],
     requiresWeight: true,
     countUnit: 'reps',
@@ -110,8 +110,8 @@ export const seedExercises: Exercise[] = [
   {
     ...base,
     id: 'ex_pullup_bodyweight',
-    name: 'Подтягивания, свой вес',
-    aliases: ['Pull-ups, bodyweight'],
+    name: 'Pull-ups, bodyweight',
+    aliases: ['Подтягивания, свой вес'],
     muscleGroups: ['back', 'biceps'],
     requiresWeight: false, // → no weight input renders at all
     countUnit: 'reps',
@@ -121,8 +121,8 @@ export const seedExercises: Exercise[] = [
   {
     ...base,
     id: 'ex_pushups',
-    name: 'Отжимания',
-    aliases: ['Push-ups', 'wide knuckle push-ups'],
+    name: 'Push-ups',
+    aliases: ['Отжимания', 'wide knuckle push-ups'],
     muscleGroups: ['chest', 'triceps'],
     requiresWeight: false,
     countUnit: 'reps',
@@ -132,8 +132,8 @@ export const seedExercises: Exercise[] = [
   {
     ...base,
     id: 'ex_boxing_bag',
-    name: 'Боксёрский мешок',
-    aliases: ['Boxing bag'],
+    name: 'Boxing bag',
+    aliases: ['Боксёрский мешок'],
     muscleGroups: ['cardio'],
     requiresWeight: false,
     // One row per round; `count` holds the round LENGTH in seconds.
@@ -161,8 +161,8 @@ export const seedExercises: Exercise[] = [
   {
     ...base,
     id: 'ex_swim',
-    name: 'Плавание',
-    aliases: ['Swimming'],
+    name: 'Swimming',
+    aliases: ['Плавание'],
     muscleGroups: ['cardio'],
     requiresWeight: false,
     countUnit: 'seconds',
@@ -176,8 +176,8 @@ export const seedExercises: Exercise[] = [
   {
     ...base,
     id: 'ex_plank',
-    name: 'Планка',
-    aliases: ['Plank', 'abs plank', 'front hold'],
+    name: 'Plank',
+    aliases: ['Планка', 'abs plank', 'front hold'],
     muscleGroups: ['core'],
     requiresWeight: false,
     countUnit: 'seconds',
@@ -190,8 +190,8 @@ export const seedExercises: Exercise[] = [
   {
     ...base,
     id: 'ex_dead_hang',
-    name: 'Вис на перекладине',
-    aliases: ['Dead hang', 'hanging', 'bar hang', 'grip hang'],
+    name: 'Dead hang',
+    aliases: ['Вис на перекладине', 'hanging', 'bar hang', 'grip hang'],
     // Grip work first: a dead hang files under pull, where it is trained.
     muscleGroups: ['forearms', 'back'],
     requiresWeight: false,
@@ -206,8 +206,8 @@ export const seedExercises: Exercise[] = [
   {
     ...base,
     id: 'ex_hollow_hold',
-    name: 'Лодочка',
-    aliases: ['Hollow hold'],
+    name: 'Hollow hold',
+    aliases: ['Лодочка'],
     muscleGroups: ['core'],
     requiresWeight: false,
     countUnit: 'seconds',
@@ -219,8 +219,8 @@ export const seedExercises: Exercise[] = [
   {
     ...base,
     id: 'ex_hanging_leg_raise',
-    name: 'Подъёмы ног в висе',
-    aliases: ['Hanging leg raises'],
+    name: 'Hanging leg raises',
+    aliases: ['Подъёмы ног в висе'],
     muscleGroups: ['core'],
     requiresWeight: false,
     // Counted in reps, so no clock — `resolveTimerMode` would refuse one anyway.
@@ -242,8 +242,8 @@ export const seedExercises: Exercise[] = [
   {
     ...base,
     id: 'ex_handstand',
-    name: 'Стойка на руках',
-    aliases: ['Handstand hold', 'handstand', 'wall handstand'],
+    name: 'Handstand hold',
+    aliases: ['Стойка на руках', 'handstand', 'wall handstand'],
     muscleGroups: ['calisthenics', 'shoulders', 'core'],
     requiresWeight: false,
     countUnit: 'seconds',
@@ -257,8 +257,8 @@ export const seedExercises: Exercise[] = [
   {
     ...base,
     id: 'ex_front_lever',
-    name: 'Передний вис',
-    aliases: ['Front lever hold', 'front lever', 'lever'],
+    name: 'Front lever hold',
+    aliases: ['Передний вис', 'front lever', 'lever'],
     muscleGroups: ['calisthenics', 'back', 'core'],
     requiresWeight: false,
     countUnit: 'seconds',
@@ -272,8 +272,8 @@ export const seedExercises: Exercise[] = [
   {
     ...base,
     id: 'ex_planche',
-    name: 'Планш',
-    aliases: ['Planche hold', 'planche', 'plunge'],
+    name: 'Planche hold',
+    aliases: ['Планш', 'planche', 'plunge'],
     muscleGroups: ['calisthenics', 'shoulders', 'chest'],
     requiresWeight: false,
     countUnit: 'seconds',
@@ -287,8 +287,8 @@ export const seedExercises: Exercise[] = [
   {
     ...base,
     id: 'ex_l_sit',
-    name: 'Уголок',
-    aliases: ['L-sit'],
+    name: 'L-sit',
+    aliases: ['Уголок'],
     muscleGroups: ['calisthenics', 'core'],
     requiresWeight: false,
     countUnit: 'seconds',
@@ -302,8 +302,8 @@ export const seedExercises: Exercise[] = [
   {
     ...base,
     id: 'ex_muscle_up',
-    name: 'Выход силой',
-    aliases: ['Muscle-up'],
+    name: 'Muscle-up',
+    aliases: ['Выход силой'],
     muscleGroups: ['calisthenics', 'back', 'triceps'],
     requiresWeight: false,
     // The one rep-counted skill: a muscle-up is a repetition, not a hold.
@@ -318,8 +318,8 @@ export const seedExercises: Exercise[] = [
   {
     ...base,
     id: 'ex_deadlift',
-    name: 'Становая тяга',
-    aliases: ['Deadlift'],
+    name: 'Deadlift',
+    aliases: ['Становая тяга'],
     muscleGroups: ['back', 'hamstrings', 'glutes'],
     requiresWeight: true,
     countUnit: 'reps',
@@ -331,8 +331,8 @@ export const seedExercises: Exercise[] = [
   {
     ...base,
     id: 'ex_row_barbell',
-    name: 'Тяга штанги в наклоне',
-    aliases: ['Barbell row', 'bent-over row'],
+    name: 'Barbell row',
+    aliases: ['Тяга штанги в наклоне', 'bent-over row'],
     muscleGroups: ['back', 'biceps'],
     requiresWeight: true,
     countUnit: 'reps',
@@ -344,8 +344,8 @@ export const seedExercises: Exercise[] = [
   {
     ...base,
     id: 'ex_face_pull',
-    name: 'Тяга к лицу',
-    aliases: ['Face pulls'],
+    name: 'Face pulls',
+    aliases: ['Тяга к лицу'],
     // Traps lead, so this files under pull. The same two muscles listed the other
     // way round would be a lateral raise on push day — see `lib/muscles.ts`.
     muscleGroups: ['traps', 'shoulders'],
@@ -359,8 +359,8 @@ export const seedExercises: Exercise[] = [
   {
     ...base,
     id: 'ex_shrug',
-    name: 'Шраги',
-    aliases: ['Shrugs'],
+    name: 'Shrugs',
+    aliases: ['Шраги'],
     muscleGroups: ['traps'],
     requiresWeight: true,
     countUnit: 'reps',
@@ -372,8 +372,8 @@ export const seedExercises: Exercise[] = [
   {
     ...base,
     id: 'ex_hammer_curl',
-    name: 'Сгибания «молот»',
-    aliases: ['Hammer curls'],
+    name: 'Hammer curls',
+    aliases: ['Сгибания «молот»'],
     muscleGroups: ['biceps', 'forearms'],
     requiresWeight: true,
     countUnit: 'reps',
@@ -385,8 +385,8 @@ export const seedExercises: Exercise[] = [
   {
     ...base,
     id: 'ex_ohp',
-    name: 'Жим стоя',
-    aliases: ['Overhead press'],
+    name: 'Overhead press',
+    aliases: ['Жим стоя'],
     muscleGroups: ['shoulders', 'triceps'],
     requiresWeight: true,
     countUnit: 'reps',
@@ -398,8 +398,8 @@ export const seedExercises: Exercise[] = [
   {
     ...base,
     id: 'ex_squat',
-    name: 'Приседания со штангой',
-    aliases: ['Back squat'],
+    name: 'Back squat',
+    aliases: ['Приседания со штангой'],
     muscleGroups: ['quads', 'glutes'],
     requiresWeight: true,
     countUnit: 'reps',
@@ -411,8 +411,8 @@ export const seedExercises: Exercise[] = [
   {
     ...base,
     id: 'ex_calf_raise',
-    name: 'Подъёмы на носки',
-    aliases: ['Calf raises'],
+    name: 'Calf raises',
+    aliases: ['Подъёмы на носки'],
     muscleGroups: ['calves'],
     requiresWeight: true,
     countUnit: 'reps',
@@ -433,7 +433,7 @@ export const seedExercisesById: Record<string, Exercise> = Object.fromEntries(
 export const seedRoutine: Routine = {
   id: 'r_pull',
   ownerId: 'u1',
-  name: 'Тяга + плавание',
+  name: 'Pull + swimming',
   createdAt: '2026-06-01T00:00:00.000Z',
   updatedAt: '2026-08-08T00:00:00.000Z',
   items: [
@@ -472,7 +472,7 @@ export const seedRoutine: Routine = {
 export const seedRoutinePush: Routine = {
   id: 'r_push',
   ownerId: 'u1',
-  name: 'Жим',
+  name: 'Push',
   createdAt: '2026-06-01T00:00:00.000Z',
   updatedAt: '2026-08-04T00:00:00.000Z',
   items: [
@@ -498,7 +498,7 @@ export const seedRoutinePush: Routine = {
 const seedRoutineBoxing: Routine = {
   id: 'r_boxing',
   ownerId: 'u1',
-  name: 'Бокс (кардио)',
+  name: 'Boxing (cardio)',
   createdAt: '2026-06-01T00:00:00.000Z',
   updatedAt: '2026-08-06T00:00:00.000Z',
   items: [
@@ -526,7 +526,7 @@ const seedRoutineBoxing: Routine = {
 const seedRoutineCalisthenics: Routine = {
   id: 'r_calisthenics',
   ownerId: 'u1',
-  name: 'Навыки калистеники',
+  name: 'Calisthenics skills',
   createdAt: '2026-06-01T00:00:00.000Z',
   updatedAt: '2026-08-06T00:00:00.000Z',
   items: [
@@ -550,12 +550,10 @@ export const seedRoutines: Routine[] = [
 /* ------------------------------------------------------------------ */
 
 /**
- * Seeded id → the ENGLISH name that id shipped with before 1.9.0.
- *
- * The library is Russian now because the app is, but a phone that installed an
- * earlier build has the English rows on disk and a migration is the only thing
- * that can reach them — the seeds are replaced wholesale on every launch after
- * the first, so nothing else ever looks at a persisted name again.
+ * Seeded id → the ENGLISH name: what the library shipped under before 1.9.0,
+ * and again from 4.1.0. Equal to the seed rows' `name` above; kept as its own
+ * table because the library migrations match a PERSISTED name against it, and a
+ * migration must not change meaning when somebody later edits a seed row.
  *
  * Matched EXACTLY, so a row the user has renamed themselves is left alone: the
  * rename is only ever "this is still the name we gave it".
@@ -596,4 +594,49 @@ export const SEEDED_ENGLISH_ROUTINE_NAMES: Record<string, string> = {
   r_push: 'Push',
   r_boxing: 'Boxing (cardio)',
   r_calisthenics: 'Calisthenics skills',
+};
+
+/**
+ * Seeded id → the RUSSIAN name the library shipped under from 1.9.0 to 4.0.x,
+ * when the app was Russian. 4.1 is English only: the v3 → v4 library migration
+ * renames a persisted row back to English only while it still carries exactly
+ * this name, and the seed rows keep it as an alias so a search typed in Russian
+ * still finds them.
+ */
+export const SEEDED_RUSSIAN_NAMES: Record<string, string> = {
+  ex_pullup_90: 'Подтягивания 90° с весом',
+  ex_pulldown_wide: 'Тяга верхнего блока широким хватом',
+  ex_row_stomach: 'Тяга к животу',
+  ex_brachialis: 'Сгибания на брахиалис',
+  ex_situp_weighted: 'Скручивания с весом',
+  ex_dips_weighted: 'Отжимания на брусьях с весом',
+  ex_pullup_bodyweight: 'Подтягивания, свой вес',
+  ex_pushups: 'Отжимания',
+  ex_boxing_bag: 'Боксёрский мешок',
+  ex_swim: 'Плавание',
+  ex_plank: 'Планка',
+  ex_dead_hang: 'Вис на перекладине',
+  ex_hollow_hold: 'Лодочка',
+  ex_hanging_leg_raise: 'Подъёмы ног в висе',
+  ex_handstand: 'Стойка на руках',
+  ex_front_lever: 'Передний вис',
+  ex_planche: 'Планш',
+  ex_l_sit: 'Уголок',
+  ex_muscle_up: 'Выход силой',
+  ex_deadlift: 'Становая тяга',
+  ex_row_barbell: 'Тяга штанги в наклоне',
+  ex_face_pull: 'Тяга к лицу',
+  ex_shrug: 'Шраги',
+  ex_hammer_curl: 'Сгибания «молот»',
+  ex_ohp: 'Жим стоя',
+  ex_squat: 'Приседания со штангой',
+  ex_calf_raise: 'Подъёмы на носки',
+};
+
+/** The same, for the four shipped routines. */
+export const SEEDED_RUSSIAN_ROUTINE_NAMES: Record<string, string> = {
+  r_pull: 'Тяга + плавание',
+  r_push: 'Жим',
+  r_boxing: 'Бокс (кардио)',
+  r_calisthenics: 'Навыки калистеники',
 };

@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { routineUsageCount, useLibrary } from './libraryStore';
-import { useSettings } from './settingsStore';
 import { defaultTargetSets } from '../lib/draft';
 import { seedExercises, seedRoutines } from '../data/seed';
 import type { Exercise } from '../types/models';
@@ -774,19 +773,29 @@ describe('duplicating a routine', () => {
     );
   });
 
-  it('counts rather than stacks the suffix: (копия), then (копия 2)', () => {
-    // In Russian, which an install keeps once chosen; a fresh one speaks English.
-    useSettings.setState({ language: 'ru' });
+  it('counts rather than stacks the suffix: (copy), then (copy 2)', () => {
     const source = useLibrary.getState().routines[0];
     const first = useLibrary.getState().duplicateRoutine(source.id);
     const second = useLibrary.getState().duplicateRoutine(source.id);
     // ...and copying the COPY still counts from the original's name.
     const third = useLibrary.getState().duplicateRoutine(first?.id ?? '');
 
-    expect(first?.name).toBe(`${source.name} (копия)`);
-    expect(second?.name).toBe(`${source.name} (копия 2)`);
-    expect(third?.name).toBe(`${source.name} (копия 3)`);
-    useSettings.setState({ language: 'en' });
+    expect(first?.name).toBe(`${source.name} (copy)`);
+    expect(second?.name).toBe(`${source.name} (copy 2)`);
+    expect(third?.name).toBe(`${source.name} (copy 3)`);
+  });
+
+  // A copy a 4.0 phone made in Russian is still on disk as "… (копия)".
+  it('copies a 4.0 Russian copy from the original name, not by stacking', () => {
+    const source = useLibrary.getState().routines[0];
+    const old = useLibrary.getState().duplicateRoutine(source.id)!;
+    useLibrary.setState({
+      routines: useLibrary
+        .getState()
+        .routines.map((r) => (r.id === old.id ? { ...r, name: `${source.name} (копия)` } : r)),
+    });
+    const next = useLibrary.getState().duplicateRoutine(old.id);
+    expect(next?.name).toBe(`${source.name} (copy)`);
   });
 
   it('is null for a routine that is not there, so a caller cannot navigate to nothing', () => {

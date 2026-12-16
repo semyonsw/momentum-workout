@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, sep } from 'node:path';
 
 import {
   NEUTRALS,
+  SIGNAL_HUES,
   ON_ACC_DARK,
   ON_ACC_LIGHT,
   THEME_COLORS,
@@ -77,7 +78,12 @@ describe('text contrast', () => {
     surface: NEUTRALS.surface,
     surfaceAlt: NEUTRALS.surfaceAlt,
   };
-  const inks = { ink: NEUTRALS.ink, inkMuted: NEUTRALS.inkMuted, inkFaint: NEUTRALS.inkFaint };
+  const inks = {
+    ink: NEUTRALS.ink,
+    inkSecondary: NEUTRALS.inkSecondary,
+    inkMuted: NEUTRALS.inkMuted,
+    inkFaint: NEUTRALS.inkFaint,
+  };
 
   it('computes the WCAG ratio', () => {
     expect(contrastRatio('#FFFFFF', '#000000')).toBeCloseTo(21, 5);
@@ -93,8 +99,9 @@ describe('text contrast', () => {
     }
   }
 
-  it('keeps the three inks three distinct steps, brightest first', () => {
-    expect(luminance(NEUTRALS.ink)).toBeGreaterThan(luminance(NEUTRALS.inkMuted));
+  it('keeps the four inks four distinct steps, brightest first', () => {
+    expect(luminance(NEUTRALS.ink)).toBeGreaterThan(luminance(NEUTRALS.inkSecondary));
+    expect(luminance(NEUTRALS.inkSecondary)).toBeGreaterThan(luminance(NEUTRALS.inkMuted));
     expect(luminance(NEUTRALS.inkMuted)).toBeGreaterThan(luminance(NEUTRALS.inkFaint));
   });
 
@@ -102,6 +109,14 @@ describe('text contrast', () => {
     const { acc } = deriveTheme(THEME_COLORS);
     for (const ground of Object.values(grounds)) {
       expect(contrastRatio(acc, ground), `${acc} on ${ground}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('holds the two signal hues (danger, warm-up) to the same floor', () => {
+    for (const [name, hue] of Object.entries(SIGNAL_HUES)) {
+      for (const ground of Object.values(grounds)) {
+        expect(contrastRatio(hue, ground), `${name} on ${ground}`).toBeGreaterThanOrEqual(4.5);
+      }
     }
   });
 
@@ -113,8 +128,11 @@ describe('text contrast', () => {
       '--surface-alt': NEUTRALS.surfaceAlt,
       '--hairline': NEUTRALS.hairline,
       '--ink': NEUTRALS.ink,
+      '--ink-secondary': NEUTRALS.inkSecondary,
       '--ink-muted': NEUTRALS.inkMuted,
       '--ink-faint': NEUTRALS.inkFaint,
+      '--danger': SIGNAL_HUES.danger,
+      '--warmup': SIGNAL_HUES.warmup,
     };
     for (const [name, hex] of Object.entries(vars)) {
       const match = css.match(new RegExp(`${name}:\\s*(\\d+) (\\d+) (\\d+);`));
@@ -164,10 +182,17 @@ function sourceFiles(dir: string): string[] {
 /** Source lines with comment-only lines dropped, so prose about a size is not a size. */
 function codeLines(path: string): { line: string; at: string }[] {
   const root = join(__dirname, '..');
-  return readFileSync(path, 'utf8')
-    .split('\n')
-    .map((line, index) => ({ line, at: `${relative(root, path)}:${index + 1}` }))
-    .filter(({ line }) => !/^\s*(\*|\/\/|\/\*)/.test(line));
+  return (
+    readFileSync(path, 'utf8')
+      .split('\n')
+      /* Forward slashes on every OS, so the expected `components/X.tsx:N` lists
+       match on the Windows box as well as in WSL. */
+      .map((line, index) => ({
+        line,
+        at: `${relative(root, path).split(sep).join('/')}:${index + 1}`,
+      }))
+      .filter(({ line }) => !/^\s*(\*|\/\/|\/\*)/.test(line))
+  );
 }
 
 /**

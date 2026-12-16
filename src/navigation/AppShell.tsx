@@ -1,10 +1,19 @@
 /**
- * AppShell — four roots and a stack.
+ * AppShell — two roots, one action, and a stack.
  *
- *   tab:  Workout | Routines | History | Settings
- *   stack: session · routineEditor · addExercise · createExercise · editExercise
- *          · exerciseHistory · sequence · body · muscles
- *          · aiSettings · aiChat · aiReview
+ *   bar:   Workout · Quick start · History
+ *   stack: routines · settings · session · routineEditor · addExercise
+ *          · createExercise · editExercise · exerciseHistory · sequence · body
+ *          · muscles · aiSettings · aiChat · aiReview
+ *
+ * ── 4.1: ROUTINES AND SETTINGS ARE PUSHED ─────────────────────────────────
+ *
+ * The family redesign keeps two roots on the bar and puts `Quick start` between
+ * them; Routines and Settings are opened from labelled buttons in the Home
+ * header (`openRoutines` / `openSettings`, handed to Home as `onOpenRoutines`
+ * / `onOpenSettings`) and left with `‹ Back`. `lib/sectionNav.ts` holds the
+ * model, including what Quick start does while a workout runs (it resumes).
+ * The section below is 4.0's account, kept for the history of the decision.
  *
  * ── FOUR ROOTS (4.0) ──────────────────────────────────────────────────────
  *
@@ -130,10 +139,14 @@ import {
   SECTIONS,
   SHELL_ROOT,
   backAction,
+  quickStartAction,
   slideDir,
   type SectionTab,
   type ShellRoute,
 } from '../lib/sectionNav';
+import { BackPill } from '../components/ScreenHeader';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { pushedSlot } from '../theme/tokens';
 import { seedUser } from '../data/seed';
 import { emptyWorkoutRoutine } from '../lib/workoutHome';
 import { useBarInsets } from '../components/glass';
@@ -190,7 +203,10 @@ type Route =
      on the chat that was asked for. */
   | { name: 'aiSettings'; from?: AiSection; prompt?: string }
   | { name: 'aiChat'; section: AiSection; prompt?: string }
-  | { name: 'aiReview'; proposalId: string };
+  | { name: 'aiReview'; proposalId: string }
+  /* 4.1: the two places that stopped being tabs, pushed from the Home header. */
+  | { name: 'routines' }
+  | { name: 'settings' };
 
 /**
  * Where the shell was standing, outside React. The tree can remount under it —
@@ -844,6 +860,21 @@ export function AppShell() {
       lang,
     });
   }, [exercisesById, historyById, lang, push, startSession, t]);
+  /**
+   * The bar's `Quick start` (4.1): `lib/sectionNav.quickStartAction` decides —
+   * a running workout (or an open empty one) is RESUMED, never doubled;
+   * otherwise it is `handleStartEmpty`, the existing empty-workout path.
+   */
+  const handleQuickStart = useCallback(() => {
+    if (quickStartAction(useActiveWorkout.getState().session) === 'resume') {
+      push({ name: 'session' });
+      return;
+    }
+    handleStartEmpty();
+  }, [handleStartEmpty, push]);
+  /** Home's labelled header buttons (4.1): the two places that were tabs. */
+  const openRoutines = useCallback(() => push({ name: 'routines' }), [push]);
+  const openSettings = useCallback(() => push({ name: 'settings' }), [push]);
   /* The same, carrying the random sheet's answer for the editor to roll. A
      separate callback so `onPress={handleAddRoutine}` can never pass an event
      in where a spec belongs. */
@@ -1507,6 +1538,63 @@ export function AppShell() {
       return <MuscleMapScreen workouts={workouts} exercisesById={exercisesById} onBack={pop} />;
     }
 
+    /* 4.1: Routines (with the library behind its switch) and Settings, pushed.
+       Which half of Routines shows is still held by the shell — see the header. */
+    if (top?.name === 'routines') {
+      const switcher = <LibrarySwitch value={libraryHalf} onChange={setLibraryHalf} />;
+      if (libraryHalf === 'exercises') {
+        return (
+          <LibraryTab
+            query={query}
+            exercises={exercises}
+            matches={matches}
+            recentlyUsed={recentlyUsed}
+            expanded={expanded}
+            onToggleExpanded={toggleExpanded}
+            onChangeQuery={setQuery}
+            kicker={t('Routines')}
+            switcher={switcher}
+            onBack={pop}
+            footInset={pushedSlot.clearance}
+            onPick={(exerciseId) => push({ name: 'exerciseHistory', exerciseId })}
+            onCreate={handleCreate}
+            onDelete={setDeleting}
+            deleting={deleting}
+            onCancelDelete={() => setDeleting(null)}
+            onConfirmDelete={deleteExercise}
+            routineUses={(id) => routineUsageCount(routines, id)}
+          />
+        );
+      }
+      return (
+        <RoutineListScreen
+          routines={routines}
+          exercisesById={exercisesById}
+          sequence={sequence}
+          onBack={pop}
+          onOpen={(routineId) => push({ name: 'routineEditor', routineId })}
+          onStartWorkout={handleStartRoutine}
+          onCreate={handleAddRoutine}
+          onCreateRandom={handleAddRandomRoutine}
+          library={exercises}
+          onOpenSequence={() => push({ name: 'sequence' })}
+          switcher={switcher}
+          footInset={pushedSlot.clearance}
+        />
+      );
+    }
+
+    if (top?.name === 'settings') {
+      return (
+        <PushedWithBack onBack={pop}>
+          <SettingsHomeScreen
+            onOpenAiSettings={() => push({ name: 'aiSettings' })}
+            onOpenBody={() => push({ name: 'body' })}
+          />
+        </PushedWithBack>
+      );
+    }
+
     return null;
   };
 
@@ -1535,51 +1623,12 @@ export function AppShell() {
           onOpenMuscles={() => push({ name: 'muscles' })}
           onOpenBody={() => push({ name: 'body' })}
           onStartEmpty={handleStartEmpty}
+          onOpenRoutines={openRoutines}
+          onOpenSettings={openSettings}
           aiReady={aiReady}
           onOpenAi={(prompt) => openAi('Workout', prompt)}
           justSaved={justSaved}
           onCelebrated={() => setJustSaved(null)}
-        />
-      );
-    }
-    if (r === 'Routines') {
-      const switcher = <LibrarySwitch value={libraryHalf} onChange={setLibraryHalf} />;
-      if (libraryHalf === 'exercises') {
-        return (
-          <LibraryTab
-            query={query}
-            exercises={exercises}
-            matches={matches}
-            recentlyUsed={recentlyUsed}
-            expanded={expanded}
-            onToggleExpanded={toggleExpanded}
-            onChangeQuery={setQuery}
-            kicker={t('Routines')}
-            switcher={switcher}
-            footInset={rootFoot}
-            onPick={(exerciseId) => push({ name: 'exerciseHistory', exerciseId })}
-            onCreate={handleCreate}
-            onDelete={setDeleting}
-            deleting={deleting}
-            onCancelDelete={() => setDeleting(null)}
-            onConfirmDelete={deleteExercise}
-            routineUses={(id) => routineUsageCount(routines, id)}
-          />
-        );
-      }
-      return (
-        <RoutineListScreen
-          routines={routines}
-          exercisesById={exercisesById}
-          sequence={sequence}
-          onOpen={(routineId) => push({ name: 'routineEditor', routineId })}
-          onStartWorkout={handleStartRoutine}
-          onCreate={handleAddRoutine}
-          onCreateRandom={handleAddRandomRoutine}
-          library={exercises}
-          onOpenSequence={() => push({ name: 'sequence' })}
-          switcher={switcher}
-          footInset={rootFoot}
         />
       );
     }
@@ -1625,12 +1674,8 @@ export function AppShell() {
         />
       );
     }
-    return (
-      <SettingsHomeScreen
-        onOpenAiSettings={() => push({ name: 'aiSettings' })}
-        onOpenBody={() => push({ name: 'body' })}
-      />
-    );
+    /* Two roots since 4.1; nothing else reaches here. */
+    return <View className="flex-1 bg-bg" />;
   };
 
   const top = stack[stack.length - 1] ?? null;
@@ -1676,6 +1721,7 @@ export function AppShell() {
            itself, so a sheet opening does not re-render the shell. */
         visible={stack.length === 0}
         onSelect={selectTab}
+        onQuickStart={handleQuickStart}
       />
 
       <PushHost
@@ -1912,6 +1958,23 @@ function LibraryTab({
           onCancel={onCancelDelete}
         />
       ) : null}
+    </View>
+  );
+}
+
+/**
+ * A `‹ Back` row over a screen that was a tab root until 4.1 and has no back of
+ * its own yet (Settings). Interim: the screen pass gives it a `ScreenHeader`
+ * with `onBack`, and this wrapper goes.
+ */
+function PushedWithBack({ onBack, children }: { onBack: () => void; children: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View className="flex-1 bg-bg">
+      <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 4 }}>
+        <BackPill onPress={onBack} />
+      </View>
+      <View className="flex-1">{children}</View>
     </View>
   );
 }

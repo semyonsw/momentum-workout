@@ -122,13 +122,12 @@ export interface Settings {
   weeklySetTargets: Partial<Record<MuscleCluster, number>>;
 
   /**
-   * Which language the app speaks. English on a fresh install; an existing
-   * install keeps whatever it has stored.
+   * Always 'en' since 4.1, which dropped the Russian interface and its toggle.
    *
-   * A setting rather than the phone's locale, because the phone's locale is a
-   * fact about the phone and this is a fact about the person holding it: the same
-   * device is handed to somebody who reads Russian and somebody who does not, and
-   * the toggle in the corner of Settings is one tap either way.
+   * The key stays (rather than being deleted from the shape) because 4.0 phones
+   * and backup files carry `language: 'ru'`, and the store name and version must
+   * not change. `sanitizeSettings` maps whatever is stored to 'en', so an old
+   * Russian blob rehydrates as English without a migration and without throwing.
    */
   language: Language;
   /* --- automatic backup: see `lib/autoBackup.ts` --------------------- */
@@ -455,10 +454,6 @@ interface SettingsState extends Settings {
   ) => void;
   setUnitSystem: (unitSystem: UnitSystem) => void;
   /**
-   * The one write behind the РУ / EN toggle in the corner of Settings.
-   */
-  setLanguage: (language: Language) => void;
-  /**
    * Set or clear the bodyweight. `undefined` clears it, which is a real choice —
    * "I would rather the app said nothing than guessed".
    */
@@ -520,8 +515,6 @@ export const useSettings = create<SettingsState>()(
       setFlag: (key, value) => set({ [key]: value } as Partial<Settings>),
 
       setUnitSystem: (unitSystem) => set({ unitSystem }),
-
-      setLanguage: (language) => set({ language: usableLanguage(language) }),
 
       /*
        * BOTH, always. The scalar is what "what do I weigh now" reads and the log is
@@ -614,15 +607,10 @@ export const useSettings = create<SettingsState>()(
          * folder permission the user would then have to grant again. `Delete all workout history` is the
          * button that destroys data, and it says so.
          *
-         * THE LANGUAGE IS THE SAME KIND OF EXCEPTION, and it is the sharpest one.
-         * Defaulting it would flip the app to English under somebody who just
-         * pressed a button in Russian. The reset is about the durations
-         * and the toggles inside the app's section; which language those words
-         * are in is not one of them, and the РУ / EN toggle is right there.
+         * `language` is not kept: since 4.1 its default, 'en', is its only value.
          */
         set({
           ...DEFAULT_SETTINGS,
-          language: get().language,
           bodyweightKg: get().bodyweightKg,
           bodyweightLog: get().bodyweightLog,
           autoBackupFolderUri: get().autoBackupFolderUri,

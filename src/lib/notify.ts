@@ -123,8 +123,9 @@ const TIMER_KIND = 'timer';
  * Android 8+, silently. Every caller now awaits the same write.
  *
  * Keyed by language because a channel's NAME and DESCRIPTION can be updated in
- * place (only its sound and importance are frozen), so switching the app to
- * Russian rewrites what the phone's notification settings call them.
+ * place (only its sound and importance are frozen). Since 4.1 the only language
+ * is English, and the first write after launch (`channels` starts null) renames
+ * channels a 4.0 phone created in Russian.
  */
 let channels: { lang: Language; ready: Promise<boolean> } | null = null;
 
@@ -180,9 +181,8 @@ async function writeChannels(lang: Language): Promise<boolean> {
  * scheduling path: concurrent callers share one write, and a failed write is
  * retried by the next caller rather than remembered as done.
  *
- * Without a language it keeps whatever the channels were last written in — the
- * launch call does not know the language yet, and must not rename them to English
- * on a Russian phone.
+ * Without a language it keeps whatever the channels were last written in this
+ * session, or English on the first call.
  */
 export async function ensureTimerChannels(lang?: Language): Promise<void> {
   if (Platform.OS !== 'android') return;

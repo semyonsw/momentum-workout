@@ -128,7 +128,6 @@ beforeEach(() => {
   useAi.setState({ ...sanitizeAi({}), pending: { Workout: false }, retrying: { Workout: false } });
   useAi.getState().markReady(500);
   useSettings.getState().resetToDefaults();
-  useSettings.getState().setLanguage('en');
   useLibrary.getState().replaceLibrary({ exercises: EXERCISES, routines: [UPPER, LOWER] });
   useLibrary
     .getState()

@@ -266,12 +266,12 @@ describe('the sentence above the chart', () => {
     expect(conclusion?.text).toBe('Up 25 lb since 12 Jun, to 225 lb.');
   });
 
-  it('speaks Russian', () => {
+  it('says a gain in English', () => {
     const conclusion = describeE1rmTrend(
       [point('2026-06-12', 90), point('2026-07-01', 95)],
       'metric',
-      'ru',
+      'en',
     );
-    expect(conclusion?.text).toBe('Плюс 5 кг с 12 июня, до 95 кг.');
+    expect(conclusion?.text).toBe('Up 5 kg since 12 Jun, to 95 kg.');
   });
 });

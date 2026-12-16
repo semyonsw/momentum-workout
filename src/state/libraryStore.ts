@@ -38,9 +38,12 @@ import { autoLadderFor, isAutoLadder, ladderOf, resolveTestedMax } from '../lib/
 import { clearExerciseRest } from '../lib/rest';
 import { t, type Language } from '../lib/i18n';
 import { useSettings } from './settingsStore';
+import { renameSeededRows } from '../lib/seedRename';
 import {
   SEEDED_ENGLISH_NAMES,
   SEEDED_ENGLISH_ROUTINE_NAMES,
+  SEEDED_RUSSIAN_NAMES,
+  SEEDED_RUSSIAN_ROUTINE_NAMES,
   seedExercises,
   seedRoutines,
   seedUser,
@@ -225,10 +228,10 @@ function nextUntitledName(routines: readonly Routine[]): string {
  */
 function copyName(name: string, routines: readonly Routine[], lang: Language = 'en'): string {
   /*
-   * BOTH words are stripped, whatever the app is set to now. A routine copied
-   * in English and copied again in Russian is still the same routine, and a
-   * pattern that only knows the current language turns "Back (copy)" into
-   * "Back (copy) (копия)" — which is the exact chain the counter exists to stop.
+   * BOTH words are stripped although the app is English only since 4.1: a
+   * routine copied on a 4.0 phone in Russian is on disk as "Back (копия)", and a
+   * pattern that knew only English would turn it into "Back (копия) (copy)" —
+   * the exact chain the counter exists to stop.
    */
   const base = name.replace(/\s*\((?:copy|копия)(?:\s+\d+)?\)\s*$/i, '').trim() || name.trim();
   const taken = new Set(routines.map((r) => r.name));
@@ -721,10 +724,12 @@ export const useLibrary = create<LibraryState>()(
        * is app-generated noise; what the user actually chose — the setting — is the
        * thing that starts working. Both overrides are settable by hand from this
        * version on, and those survive, because migrations run once.
+       *
+       * 3 — the shipped rows renamed to Russian (1.9.0). 4 — and back to English
+       * (4.1.0, English only). See `migrateLibrary`.
        */
-      version: 3,
-      migrate: (persisted, from) =>
-        renameSeededToRussian(from < 2 ? stripInheritedRest(persisted) : persisted),
+      version: 4,
+      migrate: (persisted, from) => migrateLibrary(persisted, from),
       storage: persistedStorage(),
       partialize: (state) => ({
         exercises: state.exercises,
@@ -800,52 +805,48 @@ export function stripInheritedRest(persisted: unknown): unknown {
 }
 
 /**
- * v2 → v3: the shipped library is Russian now, so rename the rows on disk.
+ * v2 → v3: the shipped library became Russian (1.9.0), so the rows on disk that
+ * still carried the exact English seed name were renamed, the English name kept
+ * as an exercise alias. The decision itself is `lib/seedRename.ts`.
  *
- * A phone that installed an earlier build has "Weighted dips" persisted, and
- * nothing else will ever touch it: `merge` replaces the seeds with the stored
- * list wholesale, precisely so that deleting a shipped exercise stays deleted.
- * Without this, translating `data/seed.ts` reaches only a fresh install.
- *
- * Renames ONLY where the stored name is still the exact English one the app gave
- * it — a row the user has named themselves is theirs — and carries the old name
- * into `aliases`, so every search anyone has in their fingers keeps working.
+ * It stays although 4.1 is English again: a phone still on v2 passes through it
+ * and then through v3 → v4, which lands it in English with both names as
+ * aliases — one path for every old install rather than a v2 shortcut that would
+ * have to be kept equivalent by hand.
  *
  * Exported for the test that pins it: it runs once per device, which is exactly
  * the kind of code that is wrong for a year before anybody notices.
  */
 export function renameSeededToRussian(persisted: unknown): unknown {
-  if (typeof persisted !== 'object' || persisted === null) return persisted;
-  const state = persisted as { exercises?: unknown; routines?: unknown };
+  return renameSeededRows(persisted, {
+    exercises: { from: SEEDED_ENGLISH_NAMES, to: SEEDED_RUSSIAN_NAMES },
+    routines: { from: SEEDED_ENGLISH_ROUTINE_NAMES, to: SEEDED_RUSSIAN_ROUTINE_NAMES },
+  });
+}
 
-  const rename = (
-    row: unknown,
-    was: Record<string, string>,
-    seeds: { id: string; name: string }[],
-  ) => {
-    if (typeof row !== 'object' || row === null) return row;
-    const record = row as { id?: unknown; name?: unknown; aliases?: unknown };
-    if (typeof record.id !== 'string' || typeof record.name !== 'string') return row;
-    const english = was[record.id];
-    if (!english || record.name !== english) return row;
-    const seeded = seeds.find((s) => s.id === record.id);
-    if (!seeded) return row;
-    const aliases = Array.isArray(record.aliases) ? (record.aliases as unknown[]) : [];
-    return {
-      ...record,
-      name: seeded.name,
-      aliases: aliases.includes(english) ? aliases : [english, ...aliases],
-    };
-  };
+/**
+ * v3 → v4: the app is English only (4.1.0), so a row that still carries the
+ * exact Russian seed name gets its English one back. A row the user renamed is
+ * untouched; the Russian name stays in an exercise's aliases so a search typed
+ * in Russian still finds it. Idempotent.
+ */
+export function renameSeededToEnglish(persisted: unknown): unknown {
+  return renameSeededRows(persisted, {
+    exercises: { from: SEEDED_RUSSIAN_NAMES, to: SEEDED_ENGLISH_NAMES },
+    routines: { from: SEEDED_RUSSIAN_ROUTINE_NAMES, to: SEEDED_ENGLISH_ROUTINE_NAMES },
+  });
+}
 
-  const exercises = Array.isArray(state.exercises)
-    ? state.exercises.map((row) => rename(row, SEEDED_ENGLISH_NAMES, seedExercises))
-    : state.exercises;
-  const routines = Array.isArray(state.routines)
-    ? state.routines.map((row) => rename(row, SEEDED_ENGLISH_ROUTINE_NAMES, seedRoutines))
-    : state.routines;
-
-  return { ...state, exercises, routines };
+/**
+ * Every step from the stored version up to the current one, in order. Each
+ * step is gated on `from`, so a v3 phone never runs the v2 → v3 rename — which
+ * would otherwise turn a row the user had renamed to an English seed name
+ * back into Russian.
+ */
+export function migrateLibrary(persisted: unknown, from: number): unknown {
+  const v2 = from < 2 ? stripInheritedRest(persisted) : persisted;
+  const v3 = from < 3 ? renameSeededToRussian(v2) : v2;
+  return from < 4 ? renameSeededToEnglish(v3) : v3;
 }
 
 /* ------------------------------------------------------------------ */

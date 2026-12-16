@@ -740,6 +740,6 @@ export function describeLadderOutcomes(
   return t('{head}, and {count} {others} moved up too', lang, {
     head,
     count: others,
-    others: plural(others, lang, { one: t('other', lang), few: 'других', many: t('others', lang) }),
+    others: plural(others, lang, { one: t('other', lang), many: t('others', lang) }),
   });
 }

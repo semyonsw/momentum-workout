@@ -345,9 +345,9 @@ describe('what the card says', () => {
     expect(rows([ex('ex_nope', 'sets', 4)])).toEqual([]);
   });
 
-  it('is translated', () => {
-    const [row] = describeChanges([ex('ex_bench', 'sets', 4)], NOW, 'ru');
-    expect(row.label).not.toBe('Sets');
+  it('is labelled in English', () => {
+    const [row] = describeChanges([ex('ex_bench', 'sets', 4)], NOW, 'en');
+    expect(row.label).toBe('Sets');
     expect(row.subject).toBe('Bench press');
   });
 });

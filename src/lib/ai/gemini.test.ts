@@ -262,10 +262,12 @@ describe('failures are sentences', () => {
     );
   });
 
-  it('speaks Russian on a Russian phone', () => {
-    expect(mapTransportFailure('network', 'ru')).not.toBe(mapTransportFailure('network', 'en'));
-    expect(mapError(404, null, 'gemini-x', 'ru')).toContain('gemini-x');
-    expect(mapParseFailure('safety', 'ru')).not.toBe(mapParseFailure('safety', 'en'));
+  it('names the model in a not-found error', () => {
+    expect(mapError(404, null, 'gemini-x', 'en')).toContain('gemini-x');
+  });
+
+  it('says a blocked answer differently from a malformed one', () => {
+    expect(mapParseFailure('safety', 'en')).not.toBe(mapParseFailure('shape', 'en'));
   });
 });
 

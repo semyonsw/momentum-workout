@@ -157,10 +157,8 @@ export function describeHistory(
   const parts = [
     t('{count} {sessions}', lang, {
       count: rows.length,
-      // `few` is Russian's own third form, so it is the Russian word.
       sessions: plural(rows.length, lang, {
         one: t('session', lang),
-        few: 'тренировки',
         many: t('sessions', lang),
       }),
     }),

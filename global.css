@@ -10,6 +10,11 @@
  * the three theme colours as the only hues. A light theme would need a
  * second set of contrast decisions for a screen that is only ever read in a
  * gym at arm's length, so there isn't one.
+ *
+ * 4.1, the family palette: four inks instead of three (`ink-secondary` is
+ * new), the surfaces are the design's translucent card and chip flattened over
+ * the page, and two signal hues — coral `danger` and amber `warmup` — exist
+ * for exactly one job each (`lib/theme.ts` SIGNAL_HUES says which).
  */
 
 @tailwind base;
@@ -19,12 +24,16 @@
 @layer base {
   :root {
     --bg: 6 8 7; /* #060807 — near-black, faint green cast */
-    --surface: 14 18 17; /* #0E1211 — cards, set rows */
-    --surface-alt: 20 26 24; /* #141A18 — wells, primed set, editors, timer pill */
-    --hairline: 30 37 35; /* #1E2523 — the only "border" in the app */
+    --surface: 16 18 17; /* #101211 — the card (ink 4.5%) flattened over the page */
+    --surface-alt: 22 24 23; /* #161817 — the chip (ink 7%) flattened over the page */
+    --hairline: 30 37 35; /* #1E2523 — the only opaque "border" in the app */
     --ink: 236 241 238; /* #ECF1EE — primary text. never pure white */
-    --ink-muted: 138 150 143; /* #8A968F — secondary text */
-    --ink-faint: 125 136 130; /* #7D8882 — micro-labels, ghosted values (5.5:1, U3) */
+    --ink-secondary: 195 204 199; /* #C3CCC7 — facts beside a label: values, last sets */
+    --ink-muted: 163 173 167; /* #A3ADA7 — meta lines */
+    --ink-faint: 140 150 143; /* #8C968F — the floor: the dimmest text may ever be */
+    /* The two signal hues: a destructive label, the warm-up marker. */
+    --danger: 240 138 120; /* #F08A78 */
+    --warmup: 232 176 75; /* #E8B04B */
     /* The theme: `lib/theme.ts`'s Fintech Lime, derived there and spelled out
        here as channels. `theme.test.ts` holds the two spellings together. */
     --green-wash: 10 25 17; /* c2 at 8% over the page */

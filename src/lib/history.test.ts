@@ -110,11 +110,6 @@ describe('summarizeSessionSets', () => {
     expect(lead).toContain(' · ');
     expect(lead).not.toContain('F');
   });
-
-  it('speaks Russian units when asked', () => {
-    const sets = [row('s', MON, 0, 100, 5)];
-    expect(summarizeSessionSets(sets, deadlift, 'ru').lead).not.toContain('kg');
-  });
 });
 
 describe('sessionRows', () => {
@@ -203,13 +198,12 @@ describe('describeHistory', () => {
     expect(describeHistory([], null)).toBe('0 sessions');
   });
 
-  it('declines the Russian noun by count', () => {
-    const ru = (n: number) =>
-      describeHistory(rows.slice(0, 0).concat(Array(n).fill(rows[0])), null, '', 'ru');
-    expect(ru(1)).toContain('тренировка');
-    expect(ru(3)).toContain('тренировки');
-    expect(ru(5)).not.toContain('тренировки');
-    expect(ru(3)).not.toContain('kg');
+  it('takes the English noun by count', () => {
+    const en = (n: number) =>
+      describeHistory(rows.slice(0, 0).concat(Array(n).fill(rows[0])), null, '', 'en');
+    expect(en(1)).toMatch(/^1 session · /);
+    expect(en(3)).toMatch(/^3 sessions · /);
+    expect(en(5)).toMatch(/^5 sessions · /);
   });
 });
 

@@ -25,7 +25,7 @@ import type { Exercise, Routine } from '../../types/models';
  * From what the model proposed to what the library becomes. The properties that
  * matter are the ones a wrong answer would silently cost the user: an edit must
  * leave everything it did not change exactly as it was, a name must find the
- * exercise it means in either language, and Undo must put back what was there.
+ * exercise it means by its English name or its Russian alias, and Undo must put back what was there.
  */
 
 const NOW = new Date('2026-09-27T18:00:00Z');
@@ -54,12 +54,12 @@ describe('matching a name to the library', () => {
     );
   });
 
-  it('by the English alias of a Russian row', () => {
+  it('by the English name', () => {
     expect(matchExercise({ name: 'Back squat' }, seedExercises)?.id).toBe('ex_squat');
     expect(matchExercise({ name: 'barbell ROW' }, seedExercises)?.id).toBe('ex_row_barbell');
   });
 
-  it('by the Russian name, ignoring case and ё', () => {
+  it('by the Russian alias (the 4.0 name), ignoring case and ё', () => {
     expect(matchExercise({ name: 'приседания со штангой' }, seedExercises)?.id).toBe('ex_squat');
     expect(matchExercise({ name: 'Подъемы ног в висе' }, seedExercises)?.id).toBe(
       'ex_hanging_leg_raise',
@@ -304,7 +304,7 @@ describe('applying an edit after the routine changed', () => {
 describe('applying a new routine', () => {
   const raw: RoutineProposal = {
     kind: 'new',
-    name: 'Жим',
+    name: 'Push',
     why: 'Legs had 8 sets in four weeks.',
     exercises: [
       { name: 'Back squat', sets: 4, reps: 6, weightKg: 80 },
@@ -318,8 +318,8 @@ describe('applying a new routine', () => {
     const proposal = normalizeProposal(raw, ctx(lib))!;
     expect(proposal.rows).toHaveLength(2);
     const result = planApply(proposal, lib, { now: NOW, ownerId: OWNER })!;
-    // `Жим` is the shipped push routine's name.
-    expect(result.routineName).toBe('Жим (AI)');
+    // `Push` is the shipped push routine's name.
+    expect(result.routineName).toBe('Push (AI)');
     const routine = result.routines.find((r) => r.id === result.routineId)!;
     expect(routine.items).toEqual([
       expect.objectContaining({

@@ -1,52 +1,42 @@
 /**
- * NavBar — the four roots, on one pane of glass.
+ * NavBar — Workout · Quick start · History, the family design's bar (4.1).
  *
- *   ╭──────────────────────────────────────────╮
- *   │   🏋         ☰          ⟲          ⚙     │
- *   │ Workout  Routines   History   Settings  │
- *   ╰──────────────────────────────────────────╯
+ *   ┌──────────────────────────────────────────────┐
+ *   │                    ╭───╮                     │
+ *   │   ⫿⫿              │ + │            ⟲         │
+ *   │  Workout       Quick start      History     │
+ *   └──────────────────────────────────────────────┘
  *
- * ── FOUR ITEMS, EACH IN ITS OWN QUARTER (4.0) ─────────────────────────────
+ * ── TWO PLACES AND ONE ACTION ─────────────────────────────────────────────
  *
- * 3.0 had two — the training and Settings — with the routines and the history
- * behind glyphs in the Workout corner. Those are the places a user goes, so
- * they are named on the bar now (`lib/sectionNav.SECTIONS` says why), each
- * centred in the quarter it owns (`lib/sectionNav.navSlots`). Every item is as
- * wide as its quarter, so the target is the whole slot and not a 64 dp island
- * in the middle of it. Rejected: dropping the bar for a gear in the corner
- * (Settings would stop being one tap from the root, and the blob would have
- * nowhere to go).
+ * `lib/sectionNav.ts` has the model and the why: the two roots sit at the
+ * ends, and the middle is not a place but `Quick start` — a 56 dp gradient
+ * circle raised 26 dp into the page, ringed in the page colour so it reads as
+ * lifted rather than pasted on. It resumes a running workout rather than
+ * starting a second one; the bar only reports the tap (`onQuickStart`) and the
+ * shell decides (`quickStartAction`).
  *
- * ── EVERY ITEM IS NAMED (2.9, redesign #10) ───────────────────────────────
+ * ── EVERY ITEM IS NAMED, AND THE ACTIVE ONE IS SAID TWICE ─────────────────
  *
- * Each glyph has its section's name under it, 12.5 px, and the active one is
- * `acc` — the word and the glyph together, so the lit item is said twice and
- * the other is still legible. The label replaced the small dot that used to
- * mark the active item: the blob and the lit word already say which one, and a
- * third mark is noise. Rejected: labels only on the active item (the inactive
- * one is the one a newcomer needs named).
+ * Glyph and word, 12.5 px, on every item. The active root is `acc` in both its
+ * glyph and its word and at 600; the other is `inkMuted` at 500 — a colour
+ * change PLUS a weight change, so the lit item is not told apart by hue alone.
+ * Quick start's word is `ink`: it is always available, never "active".
  *
- * ── THE BLOB IS LIQUID ────────────────────────────────────────────────────
+ * ── FLAT, FULL WIDTH ──────────────────────────────────────────────────────
  *
- * The lit pane under the active icon does not slide as a rectangle. Its LEADING
- * edge moves in 360 ms and its trailing edge follows in 560 ms, 60 ms late, both
- * on an overshooting curve — so for a moment it is wider than itself and then it
- * lands, and the pane reads as liquid rather than a rectangle being slid.
- *
- * Hidden on every pushed screen: it drops away in 380 ms, and comes back up on
- * an overshoot 160 ms after a section arrives, so the section is on screen
- * before the chrome is.
- *
- * All of it is Reanimated, on the UI thread — the blob moves while the incoming
- * section renders, and a JS-thread animation there is a nav bar that stutters
- * on every tap.
+ * 4.0's floating glass pill and its liquid blob are gone: the family design is
+ * a full-width bar, near-opaque (`glassTier.bar`) on one hairline, so nothing
+ * scrolling under it can be read through it. Hidden on every pushed screen and
+ * under a sheet; it drops away in 380 ms and rises 160 ms after a root
+ * arrives, so the section is on screen before the chrome is. Reanimated, on
+ * the UI thread — a JS-thread slide here stutters on every tap.
  */
 
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect } from 'react';
 import { Text, View } from 'react-native';
 import Animated, {
   Easing,
-  runOnJS,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
@@ -55,124 +45,81 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BubblePressable } from './bubbles';
-import { BlurGate, GlassBar } from './glass';
+import { Icon, type IconName } from './Icon';
+import { GradientFill } from './primitives';
+import { pressedStyle } from './motion';
 import { useOverlayOpen } from './overlay';
-import { MaterialSymbol, type SymbolName } from './MaterialSymbol';
 import { useT } from '../hooks/useT';
-import { BLOB_HALF, navSlots, type SectionTab } from '../lib/sectionNav';
-import { palette, tint } from '../theme/tokens';
+import { uiFont } from '../lib/fonts';
+import { NAV_LABEL, type SectionTab } from '../lib/sectionNav';
+import { glassTier, navBar, onFill, palette } from '../theme/tokens';
 
-const GLYPH: Record<SectionTab, SymbolName> = {
-  Workout: 'fitness_center',
-  Routines: 'list_alt',
+const GLYPH: Record<SectionTab, IconName> = {
+  Workout: 'dumbbell',
   History: 'history',
-  Settings: 'settings',
 };
 
-/** The section's own name — printed under the glyph and spoken. */
-const LABEL: Record<SectionTab, string> = {
-  Workout: 'Workout',
-  Routines: 'Routines',
-  History: 'History',
-  Settings: 'Settings',
-};
-
-const LIQUID = Easing.bezier(0.34, 1.3, 0.64, 1);
 const RISE = Easing.bezier(0.34, 1.45, 0.64, 1);
 const DROP = Easing.bezier(0.5, 0, 0.75, 0);
 
-const NAV_HEIGHT = 70;
-const NAV_BOTTOM = 14;
-/** Each item's label line sits this far above the bar's bottom edge. */
-const LABEL_BOTTOM = 8;
-const LABEL_LINE = 16;
-/** An item never grows past this, however wide the phone. */
-const ITEM_MAX = 96;
+/** How far a hidden bar sits below its place. Past the bar and the raised circle. */
+const HIDDEN_DROP = 140;
+/** The page-coloured ring that lifts the circle off the bar. */
+const RING = 6;
+/** Each item's minimum width — a 64 dp target even with a short label. */
+const ITEM_MIN = 64;
+/** The bar's own top padding above each glyph. */
+const ITEM_TOP = 8;
+/**
+ * How far the circle and its ring rise above the bar's top edge: the circle's
+ * `navBar.raise` (26, measured from the items' padded top as in the design)
+ * plus the ring.
+ */
+const OVERHANG = navBar.raise + RING;
 
 interface NavBarProps {
-  /** The sections, in bar order (`SECTIONS`). */
+  /** The roots, in bar order (`SECTIONS`): the first goes left, the second right. */
   sections: readonly SectionTab[];
   active: SectionTab;
   /**
-   * False under a pushed screen. A sheet being up hides it too, but
-   * that is read here rather than passed in: the overlay count is subscribed to
-   * by THIS component, so a sheet opening re-renders the pill and not the shell
-   * and the whole screen under it.
+   * False under a pushed screen. A sheet being up hides it too, but that is
+   * read here rather than passed in: the overlay count is subscribed to by THIS
+   * component, so a sheet opening re-renders the bar and not the shell.
    */
   visible: boolean;
   onSelect: (tab: SectionTab) => void;
+  /**
+   * The middle item. Optional only so an older caller still compiles; without
+   * it the bar draws the two roots and no circle.
+   */
+  onQuickStart?: () => void;
 }
 
-function NavBarComponent({ sections, active, visible: onRoute, onSelect }: NavBarProps) {
+function NavBarComponent({
+  sections,
+  active,
+  visible: onRoute,
+  onSelect,
+  onQuickStart,
+}: NavBarProps) {
   const insets = useSafeAreaInsets();
   const t = useT();
-  const [width, setWidth] = useState(0);
   const overlayOpen = useOverlayOpen();
   const visible = onRoute && !overlayOpen;
-
-  /*
-   * WHETHER THE BLUR IS MOUNTED — true from the moment the bar is asked for until
-   * its drop has finished. A hidden bar is only at opacity 0, and a Dimezis blur
-   * at opacity 0 still redraws the whole window into its bitmap on every frame:
-   * under every pushed screen, for the whole of a workout. Set during
-   * render on the way up, so the blur is there before the 160 ms delay ends.
-   */
-  const [blurLive, setBlurLive] = useState(visible);
-  if (visible && !blurLive) setBlurLive(true);
 
   const shown = useSharedValue(visible ? 1 : 0);
   useEffect(() => {
     shown.value = visible
-      ? withDelay(160, withTiming(1, { duration: 620, easing: RISE }))
-      : withTiming(0, { duration: 380, easing: DROP }, (finished) => {
-          if (finished) runOnJS(setBlurLive)(false);
-        });
+      ? withDelay(160, withTiming(1, { duration: 520, easing: RISE }))
+      : withTiming(0, { duration: 380, easing: DROP });
   }, [shown, visible]);
-
-  /* The blob's two edges, each on its own clock. See the file header. */
-  const slots = useMemo(() => navSlots(sections), [sections]);
-  const centre = (slots[active] ?? 0) * width;
-  const left = useSharedValue(centre - BLOB_HALF);
-  const right = useSharedValue(centre + BLOB_HALF);
-  const activeIndex = sections.indexOf(active);
-  const previous = useSharedValue(activeIndex);
-  const placed = useRef(false);
-  useEffect(() => {
-    if (width === 0) return;
-    /* The first measurement places the blob; only later changes travel. */
-    if (!placed.current) {
-      placed.current = true;
-      left.value = centre - BLOB_HALF;
-      right.value = centre + BLOB_HALF;
-      previous.value = activeIndex;
-      return;
-    }
-    const movingRight = activeIndex > previous.value;
-    const lead = { duration: 360, easing: LIQUID };
-    const trail = { duration: 560, easing: LIQUID };
-    left.value = movingRight
-      ? withDelay(60, withTiming(centre - BLOB_HALF, trail))
-      : withTiming(centre - BLOB_HALF, lead);
-    right.value = movingRight
-      ? withTiming(centre + BLOB_HALF, lead)
-      : withDelay(60, withTiming(centre + BLOB_HALF, trail));
-    previous.value = activeIndex;
-  }, [activeIndex, centre, left, previous, right, width]);
-
-  const centres = useMemo(
-    () => sections.map((s) => (slots[s] ?? 0) * width),
-    [sections, slots, width],
-  );
 
   const barStyle = useAnimatedStyle(() => ({
     opacity: Math.min(1, shown.value * 1.4),
-    transform: [{ translateY: (1 - shown.value) * 130 }, { scale: 0.92 + 0.08 * shown.value }],
+    transform: [{ translateY: (1 - shown.value) * HIDDEN_DROP }],
   }));
 
-  const blobStyle = useAnimatedStyle(() => ({
-    left: left.value,
-    width: right.value - left.value,
-  }));
+  const [left, right] = sections;
 
   return (
     <Animated.View
@@ -180,153 +127,144 @@ function NavBarComponent({ sections, active, visible: onRoute, onSelect }: NavBa
       style={[
         {
           position: 'absolute',
-          left: 12,
-          right: 12,
-          bottom: NAV_BOTTOM + insets.bottom,
-          height: NAV_HEIGHT,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          /* Tall enough to hold the raised circle INSIDE the view: Android does
+             not deliver a touch to the part of a child outside its parent, so a
+             circle poking out of a 76 dp bar would lose its top. */
+          height: OVERHANG + navBar.height + insets.bottom,
+          paddingTop: OVERHANG,
+          paddingBottom: insets.bottom,
+          paddingHorizontal: 48,
+          flexDirection: 'row',
+          justifyContent: 'space-around',
+          alignItems: 'flex-start',
         },
         barStyle,
       ]}
     >
       <View
+        pointerEvents="none"
         style={{
           position: 'absolute',
-          top: 0,
           left: 0,
           right: 0,
           bottom: 0,
-          borderRadius: 30,
+          top: OVERHANG,
+          backgroundColor: glassTier.bar.tint,
+          borderTopWidth: 1,
+          borderTopColor: palette.hairline,
         }}
-      >
-        <BlurGate.Provider value={blurLive}>
-          <GlassBar radius={30} style={{ flex: 1 }}>
-            <View style={{ flex: 1 }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-              {width > 0 ? (
-                <Animated.View
-                  style={[
-                    {
-                      position: 'absolute',
-                      top: 9,
-                      bottom: 9,
-                      borderRadius: 22,
-                      borderWidth: 1,
-                      borderColor: tint(0.3),
-                      backgroundColor: tint(0.18),
-                    },
-                    blobStyle,
-                  ]}
-                />
-              ) : null}
-            </View>
-          </GlassBar>
-        </BlurGate.Provider>
-      </View>
-
-      {width > 0
-        ? sections.map((section, i) => (
-            <NavItem
-              key={section}
-              section={section}
-              label={t(LABEL[section])}
-              active={section === active}
-              centre={centres[i]}
-              itemWidth={Math.min(ITEM_MAX, width / sections.length)}
-              onSelect={onSelect}
-            />
-          ))
-        : null}
+      />
+      {left ? (
+        <RootItem
+          section={left}
+          label={t(NAV_LABEL[left])}
+          active={left === active}
+          onSelect={onSelect}
+        />
+      ) : null}
+      {onQuickStart ? (
+        <QuickStartItem label={t(NAV_LABEL.QuickStart)} onPress={onQuickStart} />
+      ) : null}
+      {right ? (
+        <RootItem
+          section={right}
+          label={t(NAV_LABEL[right])}
+          active={right === active}
+          onSelect={onSelect}
+        />
+      ) : null}
     </Animated.View>
   );
 }
 
 /**
- * Memoized, and handed the section rather than a bound closure, so the
- * items only re-render when one of them changes state.
+ * Memoized, and handed the section rather than a bound closure, so the items
+ * only re-render when one of them changes state.
  */
 export const NavBar = memo(NavBarComponent);
 
-const NavItem = memo(function NavItem({
+const RootItem = memo(function RootItem({
   section,
   label,
   active,
-  centre,
-  itemWidth,
   onSelect,
 }: {
   section: SectionTab;
   label: string;
   active: boolean;
-  centre: number;
-  /** The quarter it owns — the whole of it is the target. */
-  itemWidth: number;
   onSelect: (tab: SectionTab) => void;
 }) {
-  const glyph = GLYPH[section];
-  const on = useSharedValue(active ? 1 : 0);
-  useEffect(() => {
-    on.value = withTiming(active ? 1 : 0, {
-      duration: 420,
-      easing: Easing.bezier(0.34, 1.56, 0.64, 1),
-    });
-  }, [active, on]);
-  const iconStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: -on.value }, { scale: 1 + 0.1 * on.value }],
-  }));
-
+  const colour = active ? palette.acc : palette.inkMuted;
   return (
     <BubblePressable
       onPress={() => onSelect(section)}
-      radius={22}
       accessibilityRole="tab"
       accessibilityState={{ selected: active }}
       accessibilityLabel={label}
-      style={{
-        position: 'absolute',
-        top: 0,
-        left: centre - itemWidth / 2,
-        width: itemWidth,
-        height: NAV_HEIGHT,
-        borderRadius: 22,
-        alignItems: 'center',
-        justifyContent: 'flex-end',
-        paddingBottom: LABEL_BOTTOM,
-      }}
+      hitSlop={{ top: 8, bottom: 8 }}
+      style={pressedStyle}
     >
-      <Animated.View style={iconStyle}>
-        <MaterialSymbol
-          name={glyph}
-          size={25}
-          color={active ? palette.acc : palette.inkMuted}
-          filled={active}
-        />
-      </Animated.View>
-      <NavLabel label={label} active={active} width={itemWidth} />
+      <View style={{ minWidth: ITEM_MIN, paddingTop: ITEM_TOP, alignItems: 'center', gap: 4 }}>
+        <Icon name={GLYPH[section]} size={24} color={colour} />
+        <NavLabel label={label} colour={colour} weight={active ? 600 : 500} />
+      </View>
     </BubblePressable>
   );
 });
 
-/**
- * The name under a glyph, as wide as its item: a quarter of a 336 dp bar is
- * 84, and the longest name, the Russian `Тренировка`, is ~70 at 12.5. Not
- * shrunk — 12.5 is the floor; a giant system font clips at the slot's edge
- * rather than running into the neighbour's name.
- */
-function NavLabel({ label, active, width }: { label: string; active: boolean; width: number }) {
+function QuickStartItem({ label, onPress }: { label: string; onPress: () => void }) {
+  const size = navBar.circle + RING * 2;
+  return (
+    <BubblePressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={(state) => [pressedStyle(state), { marginTop: ITEM_TOP - OVERHANG }]}
+    >
+      <View style={{ minWidth: ITEM_MIN, alignItems: 'center' }}>
+        <View
+          style={{
+            width: size,
+            height: size,
+            borderRadius: size / 2,
+            backgroundColor: palette.bg,
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginBottom: 4 - RING,
+          }}
+        >
+          <View
+            style={{
+              width: navBar.circle,
+              height: navBar.circle,
+              borderRadius: navBar.circle / 2,
+              overflow: 'hidden',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <GradientFill />
+            <Icon name="plus" size={24} color={onFill} />
+          </View>
+        </View>
+        <NavLabel label={label} colour={palette.ink} weight={600} />
+      </View>
+    </BubblePressable>
+  );
+}
+
+/** The name under a glyph. 12.5 is the floor; a giant system font clips rather than shrinks. */
+function NavLabel({ label, colour, weight }: { label: string; colour: string; weight: 500 | 600 }) {
   return (
     <Text
       numberOfLines={1}
       maxFontSizeMultiplier={1.15}
       importantForAccessibility="no"
       accessibilityElementsHidden
-      style={{
-        marginTop: 3,
-        width,
-        textAlign: 'center',
-        fontSize: 12.5,
-        lineHeight: LABEL_LINE,
-        fontWeight: '600',
-        color: active ? palette.acc : palette.inkMuted,
-      }}
+      style={{ ...uiFont(weight), fontSize: 12.5, lineHeight: 16, color: colour }}
     >
       {label}
     </Text>

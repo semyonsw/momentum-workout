@@ -201,29 +201,27 @@ describe('weeks start on Monday', () => {
   });
 });
 
-describe('the tables per language', () => {
-  it('has seven weekdays and twelve months in each language', () => {
-    for (const lang of ['en', 'ru'] as const) {
-      expect(weekdayLabels(lang)).toHaveLength(7);
-      expect(weekdayInitials(lang)).toHaveLength(7);
-      expect(weekdayNames(lang)).toHaveLength(7);
-      expect(monthNames(lang)).toHaveLength(12);
-    }
+describe('the tables', () => {
+  it('has seven weekdays and twelve months', () => {
+    expect(weekdayLabels('en')).toHaveLength(7);
+    expect(weekdayInitials('en')).toHaveLength(7);
+    expect(weekdayNames('en')).toHaveLength(7);
+    expect(monthNames('en')).toHaveLength(12);
   });
 
   it('defaults to English and starts on Monday', () => {
     expect(weekdayLabels()[0]).toBe('Mon');
     expect(weekdayNames()[6]).toBe('Sunday');
-    expect(weekdayLabels('ru')[0]).toBe('Пн');
-    expect(monthNames('ru')[0]).toBe('Январь');
+    expect(weekdayLabels('en')[0]).toBe('Mon');
+    expect(monthNames()[0]).toBe('January');
   });
 });
 
 describe('formatting days', () => {
-  it('formats a short day in both languages', () => {
+  it('formats a short day', () => {
     expect(formatShortDay('2026-09-12')).toBe('12 September');
-    expect(formatShortDay('2026-09-12', 'ru')).toBe('12 сентября');
-    expect(formatShortDay('2026-01-01', 'ru')).toBe('1 января');
+    expect(formatShortDay('2026-09-12', 'en')).toBe('12 September');
+    expect(formatShortDay('2026-01-01', 'en')).toBe('1 January');
   });
 
   it('does not zero-pad the day number', () => {
@@ -232,11 +230,11 @@ describe('formatting days', () => {
 
   it('prints an unreadable key as-is rather than "NaN undefined"', () => {
     expect(formatLongDay('soon')).toBe('soon');
-    expect(formatShortDay('2026-02-30', 'ru')).toBe('2026-02-30');
+    expect(formatShortDay('2026-02-30', 'en')).toBe('2026-02-30');
   });
 
   it('formats every month', () => {
     expect(formatMonth(2026, 0)).toBe('January 2026');
-    expect(formatMonth(2026, 11, 'ru')).toBe('Декабрь 2026');
+    expect(formatMonth(2026, 11, 'en')).toBe('December 2026');
   });
 });

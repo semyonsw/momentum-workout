@@ -236,33 +236,21 @@ export function Lamps({ section }: { section: keyof typeof LAMPS | string }) {
  * a real pane catches the light along the edge nearest it, and one flat tint
  * with a uniform border does not. Pinned inside the container, so the container
  * must be the thing carrying `overflow: hidden`.
+ *
+ * RETIRED IN 4.1, and it draws nothing. The family design is flat: a card is a
+ * fill and an edge, and a lit top line was the glass look decorating every
+ * button, circle and pane in the app without saying anything. The component
+ * stays so its twenty call sites compile unchanged; the screen passes delete
+ * them as they go.
  */
-export function SpecularEdge({
-  color,
-  radius = RADIUS.card,
-  height = 1,
-}: {
+export function SpecularEdge(_props: {
   color: string;
   /** The container's own corner, so the line stops where the corner starts. */
   radius?: number;
   /** 2 for the floating action, which is the one heavier edge in the app. */
   height?: number;
-}) {
-  return (
-    <View
-      pointerEvents="none"
-      style={{
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        height,
-        backgroundColor: color,
-        borderTopLeftRadius: radius,
-        borderTopRightRadius: radius,
-      }}
-    />
-  );
+}): null {
+  return null;
 }
 
 /* ------------------------------------------------------------------ */

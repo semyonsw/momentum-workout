@@ -581,7 +581,6 @@ function settingsData() {
     notifyOnTimerEnd: s.notifyOnTimerEnd,
     ladderAllExercises: s.ladderAllExercises,
     unitSystem: s.unitSystem,
-    language: s.language,
     weeklySetTargets: s.weeklySetTargets,
     weighInReminderEnabled: s.weighInReminderEnabled,
     weighInReminderDays: s.weighInReminderDays,
@@ -937,9 +936,6 @@ function applySetting(change: Extract<AiChange, { target: 'setting' }>): boolean
       return true;
     case 'units':
       settings.setUnitSystem(change.value === 'imperial' ? 'imperial' : 'metric');
-      return true;
-    case 'language':
-      settings.setLanguage(change.value === 'ru' ? 'ru' : 'en');
       return true;
     case 'weekly_target':
       if (!change.cluster) return false;

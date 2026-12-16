@@ -54,7 +54,6 @@ beforeEach(() => {
   });
   useLibrary.getState().restoreSeedLibrary();
   useSettings.getState().resetToDefaults();
-  useSettings.getState().setLanguage('en');
   vi.stubGlobal(
     'fetch',
     async (url: string, init: { headers: Record<string, string>; body?: string }) => {
