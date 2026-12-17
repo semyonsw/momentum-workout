@@ -1111,15 +1111,10 @@ export function describeEdit(
       break;
     }
     case 'sequence': {
-      const subject = tr('Training sequence');
+      const subject = tr('Routine order');
       if (change.field === 'on') {
         const word = (on: boolean | undefined) => (on ? tr('On') : tr('Off'));
-        return row(
-          subject,
-          tr('Use this sequence'),
-          word(change.wasOn),
-          word(change.value === true),
-        );
+        return row(subject, tr('Use this order'), word(change.wasOn), word(change.value === true));
       }
       if (change.field === 'next') {
         return row(subject, tr('Next'), change.wasName ?? '', change.routineName ?? '');
@@ -1244,7 +1239,7 @@ export function describeEdit(
         change.list === 'routine'
           ? change.name
           : change.list === 'sequence'
-            ? tr('Training sequence')
+            ? tr('Routine order')
             : tr('This workout');
       const label = change.list === 'sequence' ? tr('Step order') : tr('Exercise order');
       return row(

@@ -228,7 +228,7 @@ describe('the library', () => {
       'Upper · Bench press | Reps | 10 → 6',
       'Lower | Delete routine |  → Deleted !',
       'Dips | Name | Dips → Ring dips',
-      'Training sequence | Use this sequence | On → Off',
+      'Routine order | Use this order | On → Off',
     ]);
 
     const applied = applyChanges('Workout', id)!;

@@ -257,7 +257,7 @@ describe('the training sequence', () => {
       { target: 'sequence', field: 'reorder', order: ['r_upper', 'r_upper', 'r_lower'] },
     ]);
     expect(card.rows[0]).toMatchObject({
-      subject: 'Training sequence',
+      subject: 'Routine order',
       label: 'Step order',
       to: 'Upper, Upper, Lower',
     });

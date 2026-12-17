@@ -840,7 +840,7 @@ describe('a whole new order', () => {
     expect(change).toMatchObject({ list: 'sequence', order: ['1', '0', '2'] });
     expect(
       rowsOf([{ target: 'loop', field: 'reorder', order: ['r_legs', 'r_push', 'r_push'] }]),
-    ).toEqual(['Training sequence | Step order |  → Legs, Push, Push']);
+    ).toEqual(['Routine order | Step order |  → Legs, Push, Push']);
   });
 
   it('the workout in flight: by its cards', () => {
