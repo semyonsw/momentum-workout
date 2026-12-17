@@ -1,41 +1,46 @@
 /**
- * MuscleMapScreen — where this week's sets landed on a body (W3, design 17).
+ * MuscleMapScreen — where the sets landed on a body, and what is left (4.1).
  *
- *   ‹ MUSCLE MAP
- *   ‹  This week · 28 Sep – 4 Oct  ›
- *        FRONT            BACK
- *       ( ● )            ( ● )
- *      ▐█▌▐█▌           ▐▀▀▀▌          ← one hue, four steps (heat tokens)
- *       ▐██▌             ▐▌▐▌
- *   ╭────────────────────────────────────╮
- *   │ THIS WEEK · Chest              ✕   │
- *   │ 14 sets                            │
- *   │ Push · 31 / 40 sets this week      │   ← the cluster and ITS target
- *   │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━──────  │
- *   │ 9 sets to your target              │
- *   ╰────────────────────────────────────╯
- *   0 ▢ 1–4 ▢ 5–9 ▢ 10–14 ▢ 15+
- *   ( Chest 14 )( Back 18 )( Biceps 12 )…      ← every muscle, 48 dp targets
+ *   ┌──────────────────────────────────────────────┐
+ *   │ ‹ Back                                       │
+ *   │ Muscle map                                   │
+ *   │ 14–20 Dec · working sets                     │
+ *   │ (✓ This week)( Last week )( 4 weeks )        │
+ *   │ [ ‹ Earlier week ]                           │
+ *   │      Front            Back                   │
+ *   │     ▐█▌▐█▌           ▐▀▀▀▌                   │  ← one hue, four steps
+ *   │ Sets in the week. Lighter means more.        │
+ *   │ ▢ None ▢ 1–4 ▢ 5–9 ▢ 10–14 ▢ 15+             │  ← the legend, in words
+ *   │ ╭ Chest · 14 sets               [ Clear ] ╮  │
+ *   │ ╰ Push · 31 of 40 sets · 9 to go          ╯  │
+ *   │ Sets to go                                   │
+ *   │ Push   31 of 40 sets · 9 to go  ━━━━━━━──    │
+ *   │ ╭ ✓ Chest                       14 sets   ╮  │  ← selected: outline + ✓
+ *   │   Shoulders                      9.5 sets    │
+ *   │ Not on the map: boxing rounds and swimming.  │
+ *   └──────────────────────────────────────────────┘
  *
  * A COUNT, NOT A VERDICT — `lib/balance.ts`'s rule, one level down. The map is
  * coloured by how many sets a muscle got, on the same four steps as every heat
  * grid in the app, and never by whether that was "enough": no muscle is drawn
- * as neglected, no colour means too little.
+ * as neglected, no colour means too little. The legend says so in words.
  *
- * THE TARGET LIVES ON THE CLUSTER. The weekly targets the user typed are per
- * cluster and were typed against the primary-only count (Settings → Workout →
- * weekly targets, History → sets per cluster), so a tapped muscle says its own
- * number and then its cluster's `n / target` — the design's "Chest · 14 / 16"
- * would compare a muscle's half-counted sets with a cluster's whole ones.
- * Rejected: per-muscle targets (a second model of the same plan), and putting
- * the cluster target next to the muscle number (a sum that does not add up).
+ * THE TARGET LIVES ON THE CLUSTER. `lib/progressMuscles.ts` has the argument:
+ * the user's weekly targets are per cluster, so "of 40 · 9 to go" is the
+ * cluster's line in the list and every muscle under it states its own count.
+ *
+ * 4.1: PERIOD CHIPS AND A LIST. "This week · Last week · 4 weeks" replace the
+ * icon-only ‹ › pager (the 4-week view is an average a week, so the targets still
+ * mean what they say); an older week is still one labelled "Earlier week" step
+ * away, because the 4.0 pager reached any week and that stays. The 48 dp chips
+ * under the map became the "Sets to go" list — the same accessible way in for a
+ * 14 dp forearm, now with the targets beside it. Selected = 1.5 dp outline + ✓;
+ * `Clear` is a labelled button, not an ✕.
  *
  * GEOMETRIC, NOT ANATOMICAL: rounded shapes per region, so it reads at 150 dp
- * and does not pretend to a precision the data does not have. The shapes are
- * small for a finger (a forearm is 14 dp wide), so every muscle is ALSO a 48 dp
- * chip under the map — the accessible way in, and the one TalkBack reads.
- * Cardio and calisthenics have no place on a body; they are counted in a line
- * under the map rather than dropped.
+ * and does not pretend to a precision the data does not have. Cardio and
+ * calisthenics have no place on a body; they are counted in a line under the
+ * list rather than dropped.
  */
 
 import { useMemo, useState } from 'react';
@@ -43,21 +48,34 @@ import { ScrollView, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
 
+import { MonthButton } from '../components/DayPicker';
+import { ChoiceChips } from '../components/HistoryBits';
 import { Icon } from '../components/Icon';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { BubblePressable } from '../components/bubbles';
 import { pressedStyle } from '../components/motion';
-import { Kicker, SelectChip } from '../components/primitives';
+import { Kicker, ProgressBar } from '../components/primitives';
 import { useToday } from '../hooks/useToday';
 import { useLanguage, useT } from '../hooks/useT';
 import type { CompletedWorkout } from '../lib/completedWorkout';
-import { dayKey, formatShortDay, shiftDay, weekStart } from '../lib/days';
+import { dayKey, shiftDay, weekStart } from '../lib/days';
 import { tap } from '../lib/feedback';
-import { clusterLabel, MUSCLE_CLUSTER, MUSCLE_GROUPS, muscleLabel } from '../lib/muscles';
-import { formatSets, muscleHeat, muscleVolume, OFF_MAP, targetNote } from '../lib/muscleVolume';
+import { numFont, uiFont } from '../lib/fonts';
+import { formatWeekRange } from '../lib/historyWeeks';
+import { CLUSTER_MUSCLES, clusterLabel, MUSCLE_CLUSTER, muscleLabel } from '../lib/muscles';
+import { formatSets, muscleHeat, muscleVolume, OFF_MAP } from '../lib/muscleVolume';
+import { averageMuscleVolume, describeSetsToGo, setsToGo } from '../lib/progressMuscles';
 import { useSettings } from '../state/settingsStore';
-import { glass, greenSteps, heat, palette, radius } from '../theme/tokens';
-import type { Exercise, ID, MuscleGroup } from '../types/models';
+import { card, chip, glass, greenSteps, heat, palette, radius } from '../theme/tokens';
+import type { Exercise, ID, MuscleCluster, MuscleGroup } from '../types/models';
+
+type Period = 'this' | 'last' | 'w4';
+
+/** The clusters that have a place on a body, in the list's order. */
+const MAP_CLUSTERS: readonly MuscleCluster[] = ['push', 'pull', 'legs', 'core'];
+
+/** The four-week view's span: the target is weekly, so it is an average of four. */
+const AVERAGE_WEEKS = 4;
 
 export function MuscleMapScreen({
   workouts,
@@ -73,10 +91,12 @@ export function MuscleMapScreen({
   const today = useToday();
   const targets = useSettings((s) => s.weeklySetTargets);
   const thisWeek = weekStart(today);
-  const [week, setWeek] = useState(thisWeek);
+  const lastWeek = shiftDay(thisWeek, -7);
+  /** The week shown; `null` = the four-week average. */
+  const [week, setWeek] = useState<string | null>(thisWeek);
   const [selected, setSelected] = useState<MuscleGroup | null>(null);
 
-  /* The pager stops at the first week anything was logged, and at this one. */
+  /* Stepping back stops at the first week anything was logged. */
   const firstWeek = useMemo(() => {
     let earliest = thisWeek;
     for (const workout of workouts) {
@@ -87,9 +107,18 @@ export function MuscleMapScreen({
   }, [thisWeek, workouts]);
 
   const volume = useMemo(
-    () => muscleVolume({ workouts, exercisesById, day: week }),
-    [exercisesById, week, workouts],
+    () =>
+      week == null
+        ? averageMuscleVolume({ workouts, exercisesById, day: today, weeks: AVERAGE_WEEKS })
+        : muscleVolume({ workouts, exercisesById, day: week }),
+    [exercisesById, today, week, workouts],
   );
+
+  const period: Period | null =
+    week == null ? 'w4' : week === thisWeek ? 'this' : week === lastWeek ? 'last' : null;
+  const choosePeriod = (next: Period) => {
+    setWeek(next === 'w4' ? null : next === 'this' ? thisWeek : lastWeek);
+  };
 
   const steps = greenSteps();
   const fillOf = (muscle: MuscleGroup) => {
@@ -110,45 +139,63 @@ export function MuscleMapScreen({
     onPress: () => pick(muscle),
   });
 
-  const weekLabel = `${formatShortDay(volume.week.from, lang)} – ${formatShortDay(volume.week.to, lang)}`;
+  const range = formatWeekRange(volume.week.from, volume.week.to, today);
+  const subtitle =
+    week == null ? `${range} · ${t('average a week')}` : `${range} · ${t('working sets')}`;
   const offMap = OFF_MAP.filter((muscle) => volume.muscles[muscle] > 0);
-  const onMap = MUSCLE_GROUPS.filter((muscle) => !OFF_MAP.includes(muscle));
+  const canGoBack = week != null && week > firstWeek;
+  const canGoForward = week != null && week < lastWeek;
 
   return (
     <View className="flex-1 bg-bg">
       <StatusBar style="light" />
-      <ScreenHeader kicker={t('Muscle map')} onBack={onBack} />
+      <ScreenHeader
+        kicker={t('History')}
+        title={t('Muscle map')}
+        subtitle={subtitle}
+        onBack={onBack}
+      />
       <ScrollView
         className="flex-1"
-        contentContainerStyle={{ paddingBottom: 40 }}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 40 }}
         showsVerticalScrollIndicator={false}
       >
-        {/* The week, and a step either way within the log. */}
-        <View className="mx-md mt-md flex-row items-center">
-          <PagerButton
-            icon="chevron-left"
-            label={t('Previous week')}
-            disabled={week <= firstWeek}
-            onPress={() => setWeek((current) => shiftDay(current, -7))}
-          />
-          <View className="flex-1 items-center">
-            <Text maxFontSizeMultiplier={1.3} className="text-body font-medium text-ink">
-              {week === thisWeek ? t('This week') : weekLabel}
-            </Text>
-            <Text maxFontSizeMultiplier={1.3} className="text-label text-ink-faint">
-              {week === thisWeek ? `${weekLabel} · ${t('working sets')}` : t('working sets')}
-            </Text>
+        <ChoiceChips
+          options={[
+            { value: 'this' as const, label: t('This week') },
+            { value: 'last' as const, label: t('Last week') },
+            { value: 'w4' as const, label: t('4 weeks') },
+          ]}
+          value={period}
+          onChange={choosePeriod}
+        />
+        {canGoBack || (canGoForward && period == null) ? (
+          <View className="mt-xs flex-row" style={{ gap: 8 }}>
+            {canGoBack ? (
+              <MonthButton
+                label={t('Earlier week')}
+                direction="back"
+                onPress={() => {
+                  tap();
+                  setWeek((current) => (current ? shiftDay(current, -7) : current));
+                }}
+              />
+            ) : null}
+            {canGoForward && period == null ? (
+              <MonthButton
+                label={t('Later week')}
+                direction="forward"
+                onPress={() => {
+                  tap();
+                  setWeek((current) => (current ? shiftDay(current, 7) : current));
+                }}
+              />
+            ) : null}
           </View>
-          <PagerButton
-            icon="chevron-right"
-            label={t('Next week')}
-            disabled={week >= thisWeek}
-            onPress={() => setWeek((current) => shiftDay(current, 7))}
-          />
-        </View>
+        ) : null}
 
         <View
-          className="mx-lg mt-lg flex-row justify-around"
+          className="mt-lg flex-row justify-around"
           accessible={false}
           importantForAccessibility="no-hide-descendants"
         >
@@ -195,48 +242,47 @@ export function MuscleMapScreen({
           </View>
         </View>
 
+        <Legend averaged={week == null} />
+
         {selected ? (
           <Selection
             muscle={selected}
             sets={volume.muscles[selected]}
             clusterSets={volume.clusters[MUSCLE_CLUSTER[selected]]}
             target={targets[MUSCLE_CLUSTER[selected]]}
-            onClear={() => setSelected(null)}
+            onClear={() => {
+              tap();
+              setSelected(null);
+            }}
           />
         ) : (
-          <View
-            className="mx-lg mt-md"
-            style={{
-              padding: 14,
-              borderRadius: radius.row,
-              borderWidth: 1,
-              borderColor: glass.raisedEdge,
-              backgroundColor: glass.raised,
-            }}
-          >
-            <Text maxFontSizeMultiplier={1.3} className="text-body text-ink-muted">
-              {t('Tap a muscle for its weekly sets.')}
-            </Text>
-          </View>
+          <Text maxFontSizeMultiplier={1.3} className="mt-md text-label text-ink-muted">
+            {t('Pick a muscle group below, or tap the map, to see its sets.')}
+          </Text>
         )}
 
-        <Legend />
-
-        {/* Every muscle as a chip: the big target for a small shape, and what a
-            screen reader walks. */}
-        <View className="mx-lg mt-lg flex-row flex-wrap">
-          {onMap.map((muscle) => (
-            <SelectChip
-              key={muscle}
-              label={`${muscleLabel(muscle, lang)} ${formatSets(volume.muscles[muscle])}`}
-              selected={selected === muscle}
-              onPress={() => pick(muscle)}
-            />
-          ))}
-        </View>
+        <Text
+          accessibilityRole="header"
+          maxFontSizeMultiplier={1.3}
+          style={{ ...uiFont(600), fontSize: 17, color: palette.ink }}
+          className="mt-xl"
+        >
+          {t('Sets to go')}
+        </Text>
+        {MAP_CLUSTERS.map((cluster) => (
+          <ClusterBlock
+            key={cluster}
+            cluster={cluster}
+            sets={volume.clusters[cluster]}
+            target={targets[cluster]}
+            muscles={volume.muscles}
+            selected={selected}
+            onPick={pick}
+          />
+        ))}
 
         {offMap.length > 0 || volume.unfiled > 0 ? (
-          <Text maxFontSizeMultiplier={1.3} className="mx-lg mt-sm text-label text-ink-muted">
+          <Text maxFontSizeMultiplier={1.3} className="mt-md text-label text-ink-muted">
             {[
               offMap.length > 0
                 ? t('Not on the map: {list}', {
@@ -254,12 +300,107 @@ export function MuscleMapScreen({
           </Text>
         ) : null}
 
-        <Text maxFontSizeMultiplier={1.3} className="mx-lg mt-md text-micro text-ink-faint">
+        <Text maxFontSizeMultiplier={1.3} className="mt-md text-micro text-ink-faint">
           {t(
             'Working sets, Monday to Sunday; warm-ups are left out. Secondary muscles count half: a set of bench press is 1 for chest and ½ for triceps and shoulders.',
           )}
         </Text>
       </ScrollView>
+    </View>
+  );
+}
+
+/** A cluster's line against its target, then its muscles as selectable rows. */
+function ClusterBlock({
+  cluster,
+  sets,
+  target,
+  muscles,
+  selected,
+  onPick,
+}: {
+  cluster: MuscleCluster;
+  sets: number;
+  target: number | undefined;
+  muscles: Record<MuscleGroup, number>;
+  selected: MuscleGroup | null;
+  onPick: (muscle: MuscleGroup) => void;
+}) {
+  const t = useT();
+  const lang = useLanguage();
+  const label = clusterLabel(cluster, lang);
+  const togo = setsToGo(sets, target);
+  const line = describeSetsToGo(togo);
+  return (
+    <View className="mt-md">
+      <View className="flex-row items-baseline justify-between" style={{ gap: 8 }}>
+        <Text
+          maxFontSizeMultiplier={1.3}
+          style={{ ...uiFont(600), fontSize: 15, color: palette.ink }}
+        >
+          {label}
+        </Text>
+        <Text
+          maxFontSizeMultiplier={1.3}
+          style={{
+            ...numFont(600),
+            fontSize: 13,
+            color: togo.done ? palette.acc : palette.inkMuted,
+          }}
+        >
+          {line}
+        </Text>
+      </View>
+      {togo.target != null ? (
+        <View className="mt-xs">
+          <ProgressBar value={togo.fraction} label={label} valueText={line} />
+        </View>
+      ) : null}
+      <View className="mt-xs" style={{ gap: 6 }}>
+        {CLUSTER_MUSCLES[cluster].map((muscle: MuscleGroup) => {
+          const isPicked = selected === muscle;
+          const name = muscleLabel(muscle, lang);
+          const count = formatSets(muscles[muscle]);
+          return (
+            <BubblePressable
+              key={muscle}
+              onPress={() => onPick(muscle)}
+              radius={radius.row}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isPicked }}
+              accessibilityLabel={`${name}, ${count} ${t('sets')}`}
+              style={(state) => [
+                pressedStyle(state),
+                {
+                  minHeight: 48,
+                  paddingHorizontal: 14,
+                  borderRadius: radius.row,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 8,
+                  backgroundColor: chip,
+                  borderWidth: 1.5,
+                  borderColor: isPicked ? palette.acc : 'transparent',
+                },
+              ]}
+            >
+              {isPicked ? <Icon name="check" size={14} color={palette.acc} /> : null}
+              <Text
+                maxFontSizeMultiplier={1.3}
+                style={{ ...uiFont(500), fontSize: 14.5, color: palette.ink, flex: 1 }}
+              >
+                {name}
+              </Text>
+              <Text
+                maxFontSizeMultiplier={1.3}
+                style={{ ...numFont(600), fontSize: 14, color: palette.inkSecondary }}
+              >
+                {`${count} ${t('sets')}`}
+              </Text>
+            </BubblePressable>
+          );
+        })}
+      </View>
     </View>
   );
 }
@@ -281,147 +422,96 @@ function Selection({
   const t = useT();
   const lang = useLanguage();
   const cluster = clusterLabel(MUSCLE_CLUSTER[muscle], lang);
-  const note = targetNote(clusterSets, target);
-  const fraction = target != null && target > 0 ? Math.min(1, clusterSets / target) : 0;
-  const line =
-    target != null
-      ? t('{muscle} · {n} / {target} sets this week', { muscle: cluster, n: clusterSets, target })
-      : t('{muscle} · {n} sets this week', { muscle: cluster, n: clusterSets });
+  const line = `${cluster} · ${describeSetsToGo(setsToGo(clusterSets, target))}`;
 
   return (
     <View
-      className="mx-lg mt-md"
+      className="mt-md flex-row items-center"
       accessibilityLiveRegion="polite"
       style={{
+        gap: 12,
         padding: 16,
         borderRadius: radius.card,
         borderWidth: 1,
-        borderColor: glass.greenEdge,
-        backgroundColor: glass.green,
+        borderColor: card.border,
+        backgroundColor: card.fill,
       }}
     >
-      <View className="flex-row items-start">
-        <View className="flex-1">
-          <Kicker>{t('This week')}</Kicker>
-          <Text
-            maxFontSizeMultiplier={1.3}
-            style={{ fontSize: 18, lineHeight: 24 }}
-            className="mt-[2px] font-medium text-ink"
-          >
-            {muscleLabel(muscle, lang)}
-          </Text>
-        </View>
-        <BubblePressable
-          onPress={onClear}
-          radius="pill"
-          accessibilityRole="button"
-          accessibilityLabel={t('Clear selection')}
-          style={(state) => [
-            pressedStyle(state),
-            {
-              width: 44,
-              height: 44,
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginTop: -8,
-            },
-          ]}
+      <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+        <Text
+          maxFontSizeMultiplier={1.3}
+          style={{ ...uiFont(600), fontSize: 17, color: palette.ink }}
         >
-          <Icon name="x" size={16} color={palette.inkMuted} />
-        </BubblePressable>
-      </View>
-      <Text
-        maxFontSizeMultiplier={1.3}
-        style={{ fontSize: 34, lineHeight: 40 }}
-        className="mt-xs font-semibold tabular-nums text-acc"
-      >
-        {formatSets(sets)}
-        <Text style={{ fontSize: 15 }} className="font-medium text-ink-muted">
+          {`${muscleLabel(muscle, lang)} · `}
+          <Text style={{ ...numFont(700), color: palette.acc }}>{formatSets(sets)}</Text>
           {` ${t('sets')}`}
         </Text>
-      </Text>
-      <Text maxFontSizeMultiplier={1.3} className="mt-sm text-label tabular-nums text-ink">
-        {line}
-      </Text>
-      {target != null && target > 0 ? (
-        <View
-          className="mt-sm overflow-hidden rounded-pill"
-          style={{ height: 8, backgroundColor: glass.sunken }}
+        <Text
+          maxFontSizeMultiplier={1.3}
+          style={{ ...numFont(600), fontSize: 13, color: palette.inkMuted }}
         >
-          <View style={{ height: 8, width: `${fraction * 100}%`, backgroundColor: palette.acc }} />
-        </View>
-      ) : null}
-      <Text maxFontSizeMultiplier={1.3} className="mt-sm text-label text-ink-muted">
-        {note == null
-          ? t('No weekly target set for {cluster}', { cluster })
-          : note.kind === 'short'
-            ? t('{n} sets to your target', { n: note.left })
-            : note.over > 0
-              ? t('Target met · {n} over', { n: note.over })
-              : t('Target met')}
-      </Text>
+          {line}
+        </Text>
+      </View>
+      <BubblePressable
+        onPress={onClear}
+        radius="pill"
+        accessibilityRole="button"
+        accessibilityLabel={t('Clear the selection')}
+        style={(state) => [
+          pressedStyle(state),
+          {
+            height: 44,
+            paddingHorizontal: 16,
+            borderRadius: 22,
+            backgroundColor: chip,
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+        ]}
+      >
+        <Text
+          maxFontSizeMultiplier={1.3}
+          style={{ ...uiFont(500), fontSize: 14, color: palette.ink }}
+        >
+          {t('Clear')}
+        </Text>
+      </BubblePressable>
     </View>
   );
 }
 
-/** 0, 1–4, 5–9, 10–14, 15+ — the five fills the map is drawn in. */
-function Legend() {
+/** "Lighter means more", then None, 1–4, 5–9, 10–14, 15+ — the five fills. */
+function Legend({ averaged }: { averaged: boolean }) {
+  const t = useT();
   const steps = greenSteps();
   const keys: { label: string; fill: string }[] = [
-    { label: '0', fill: heat.empty },
+    { label: t('None'), fill: heat.empty },
     { label: '1–4', fill: steps[0] },
     { label: '5–9', fill: steps[1] },
     { label: '10–14', fill: steps[2] },
     { label: '15+', fill: steps[3] },
   ];
   return (
-    <View className="mx-lg mt-md flex-row flex-wrap items-center" style={{ gap: 10 }}>
-      {keys.map((key) => (
-        <View key={key.label} className="flex-row items-center" style={{ gap: 4 }}>
-          <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: key.fill }} />
-          <Text maxFontSizeMultiplier={1.3} className="text-micro tabular-nums text-ink-faint">
-            {key.label}
-          </Text>
-        </View>
-      ))}
+    <View className="mt-sm">
+      <Text maxFontSizeMultiplier={1.3} className="text-label text-ink-muted">
+        {averaged
+          ? t('Sets a week, on average. Lighter means more.')
+          : t('Sets in the week. Lighter means more.')}
+      </Text>
+      <View className="mt-xs flex-row flex-wrap items-center" style={{ gap: 12 }}>
+        {keys.map((key) => (
+          <View key={key.label} className="flex-row items-center" style={{ gap: 4 }}>
+            <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: key.fill }} />
+            <Text
+              maxFontSizeMultiplier={1.3}
+              style={{ ...numFont(600), fontSize: 12.5, color: palette.inkMuted }}
+            >
+              {key.label}
+            </Text>
+          </View>
+        ))}
+      </View>
     </View>
-  );
-}
-
-function PagerButton({
-  icon,
-  label,
-  disabled,
-  onPress,
-}: {
-  icon: 'chevron-left' | 'chevron-right';
-  label: string;
-  disabled: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <BubblePressable
-      onPress={() => {
-        if (disabled) return;
-        tap();
-        onPress();
-      }}
-      radius="pill"
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      style={(state) => [
-        pressedStyle(state),
-        {
-          width: 48,
-          height: 48,
-          alignItems: 'center',
-          justifyContent: 'center',
-          opacity: disabled ? 0.3 : 1,
-        },
-      ]}
-    >
-      <Icon name={icon} size={20} color={palette.ink} />
-    </BubblePressable>
   );
 }

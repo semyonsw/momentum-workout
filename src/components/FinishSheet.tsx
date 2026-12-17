@@ -363,7 +363,8 @@ export function FinishSheet({
                           selected ? 'font-semibold text-on-acc' : 'font-medium text-ink-muted'
                         }
                       >
-                        {efforts[choice]}
+                        {/* Selected = fill AND ✓, never the fill alone (4.1). */}
+                        {selected ? `${efforts[choice]} ✓` : efforts[choice]}
                       </Text>
                     </Pressable>
                   );
@@ -390,9 +391,10 @@ export function FinishSheet({
               onPress={onDismiss}
               accessibilityRole="button"
               accessibilityLabel={t('Keep training')}
-              className="mt-xs h-[48px] items-center justify-center"
+              style={{ backgroundColor: 'rgba(236,241,238,0.07)' }}
+              className="mt-sm h-[56px] items-center justify-center rounded-pill"
             >
-              <Text className="text-label font-medium text-ink-muted">{t('Keep training')}</Text>
+              <Text className="text-ui font-semibold text-ink">{t('Keep training')}</Text>
             </Pressable>
           </View>
         </ScrollView>
@@ -576,7 +578,7 @@ function SaveButton({ label, onPress }: { label: string; onPress: () => void }) 
         accessibilityRole="button"
         accessibilityLabel={label}
         style={{
-          height: 56,
+          height: 60,
           borderRadius: radius.pill,
           overflow: 'hidden',
           alignItems: 'center',

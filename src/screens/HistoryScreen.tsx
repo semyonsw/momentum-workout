@@ -1,42 +1,24 @@
 /**
- * HistoryScreen — every workout you have actually finished.
+ * HistoryScreen — every workout you have actually finished (4.1: the Log).
  *
  *   ┌──────────────────────────────────────────────┐
- *   │ HISTORY                                      │
- *   │ 12 workouts · 214 sets · 41 200 kg           │
- *   │ SETS PER CLUSTER          [4w][12w][ All ]   │
- *   │ pull    42  ██████████████████████           │
- *   │ push    31  ████████████████                 │
- *   │ core    18  █████████                        │
- *   │ legs     8  ████                             │
- *   │ cardio   0                                   │
- *   │ AUGUST                                       │
- *   │ ┌──────────────────────────────────────────┐ │
- *   │ │ #92  Pull + swimming     17 Aug · 74 min │ │
- *   │ │      6 exercises · 18 sets · 4 720 kg  ⌄ │ │
- *   │ │  ╭ ▦ Mon 17 Aug 2026          74 min ▾ ╮ │ │  ← the date well: opens
- *   │ │  ✎ Tap a set to correct it               │ │    "Move to another day"
- *   │ │  Weighted 90° pull-ups  +40 kg · 4 4 4 ✎ │ │  ← open
- *   │ │                             12 REPS TOTAL │ │
- *   │ │    1  ╭ 40 kg ╮ ╭ 4 reps ╮           ⌄   │ │
- *   │ │        −2  −0.5   40 KG   +0.5  +2       │ │  ← one row, correcting
- *   │ │        Reps    Remove set        Done    │ │
- *   │ │  + Add a set          Remove exercise    │ │
- *   │ │  Plank                   2:00 · 2:00   ✎ │ │
- *   │ │                                4:00 TOTAL │ │
- *   │ │  + Add an exercise                       │ │
- *   │ │  Edit name, start and length             │ │
- *   │ │  ╭ Pull + swimming                     ╮ │ │
- *   │ │  │ Started    17:00         ( − )( + ) │ │ │
- *   │ │  ╰ Took       74 min        ( − )( + ) ╯ │ │
- *   │ │  Workout number: 92                      │ │
- *   │ │                                          │ │  ← 24 dp
- *   │ │  ────────────────────────────────────    │ │
- *   │ │  Delete this workout                     │ │
- *   │ └──────────────────────────────────────────┘ │
- *   │ ┌──────────────────────────────────────────┐ │
- *   │ │ #91  Push                 15 Aug · 51 min│ │
- *   │ └──────────────────────────────────────────┘ │
+ *   │ History                                      │
+ *   │ 104 workouts · 1 840 sets · 612 000 kg       │
+ *   │ [ ✓ Log | Calendar | Progress ]              │  ← the shell's switch
+ *   │ ╭ This week                     14–20 Dec ╮  │
+ *   │ │ Workouts  Sets  Volume     Time         │  │  ← the week strip
+ *   │ ╰ 2         38    14 400 kg  2 h 02       ╯  │
+ *   │ ( Body weight  77.2 kg › )( Muscle map › )   │  ← labelled doors
+ *   │ ╭ Sets per muscle group                   ╮  │
+ *   │ │ (✓ 4 weeks)( 12 weeks )( All )          │  │
+ *   │ │ Pull   42 /40  ━━━━━━━━━━━━━━━━━━━━     │  │
+ *   │ ╰ Push   31      ━━━━━━━━━━━━             ╯  │
+ *   │ This week               2 workouts · 38 sets │
+ *   │ Pull day A  #104  [1 record]               › │
+ *   │ '26 #104 · Wed 16 Dec · 64 min · 20 sets · … │
+ *   │ ╭ (open) the date well, sets, edits …      ╮ │
+ *   │ Last week     7–13 Dec · 4 workouts · 72 sets│
+ *   │ …                                            │
  *   └──────────────────────────────────────────────┘
  *
  * Design decisions worth keeping:
@@ -44,12 +26,20 @@
  *  • A ROW OPENS IN PLACE. Tapping a workout expands it rather than pushing a
  *    detail screen. What you want from history is almost always one line — "what
  *    did I do last Tuesday" — and a route you have to come back from turns a
- *    glance into navigation. The exercise lines use the SAME shorthand as the
- *    exercise cards and the exercise-history screen, so a session reads the same
- *    everywhere it appears.
- *  • GROUPED BY MONTH, NOT PAGINATED. A training log is read backwards from today
- *    and the interesting unit is "this month". The month kicker is what carries the
- *    year, and only when it isn't the current one — a log full of "2026" is noise.
+ *    glance into navigation. The row ends in › (the family design's mark for "this
+ *    opens"), and the › turns down while it is open. The exercise lines use the
+ *    SAME shorthand as the exercise cards and the exercise-history screen, so a
+ *    session reads the same everywhere it appears.
+ *  • GROUPED BY WEEK (4.1), NOT PAGINATED. It was by month; training is planned in
+ *    weeks and every other count in the app is Monday to Sunday — see
+ *    `lib/historyWeeks.ts`. Each week's heading states its workouts and sets, and
+ *    names the two weeks people say by name ("This week", "Last week").
+ *  • THE WEEK STRIP IS A FACT, NOT A GOAL. Workouts, sets, volume and time for this
+ *    week, and the lifetime totals under the title. No streaks, no target to hit.
+ *  • THE RECORDS BADGE. A workout that beat a best says how many exercises did
+ *    (`recordsBySession` — `prTimeline`'s own rules), as the gradient badge the
+ *    design gives records. It is the one celebration on this screen, and it is a
+ *    count of facts rather than a medal for showing up.
  *  • A TYPO IS NOT A WORKOUT. Tapping an exercise line inside an open workout
  *    lists its logged sets, and one of them at a time can be corrected with the
  *    same ± chips the session uses. 40 kg typed where 4 was meant used to cost the
@@ -64,88 +54,61 @@
  *    it took — every one of them through `lib/workoutEdit.ts`, and every one of
  *    them regenerating the record rather than patching it.
  *
- *    THE DATE IS A WELL, AND IT PICKS A DAY (redesign #15). It used to be a
- *    `−`/`+` in the edit block, a day a tap — fine for "it ran past midnight",
- *    twenty taps for "I logged last week's session today", and invisible until
- *    the block was opened. Now the open workout's first line is the date as a
- *    tappable well, and it opens `DayPicker` in "Move to another day";
- *    `lib/pastWorkout.ts` turns the picked day into the shift the store already
- *    applies, so the clock time and every set move with it.
+ *    THE DATE IS A WELL, AND IT PICKS A DAY (redesign #15). The open workout's
+ *    first line is the date as a tappable well, and it opens `DayPicker` in "Move
+ *    to another day"; `lib/pastWorkout.ts` turns the picked day into the shift the
+ *    store already applies, so the clock time and every set move with it.
  *
  *    WHAT IS CORRECTABLE LOOKS IT. "Tap a set to correct it" under the date, a
- *    pencil on every exercise header (the visible twin of tapping the header),
- *    and the logged weight and count drawn as wells — a number in a well is a
- *    control everywhere in the app.
+ *    labelled `Edit` on every exercise header (the visible twin of tapping the
+ *    header — 4.1 replaced the icon-only pencil), and the logged weight and count
+ *    drawn as wells — a number in a well is a control everywhere in the app.
  *
  *    THE STRUCTURAL EDITS ARE WHERE THEIR SUBJECT IS. `+ Add a set` and `Remove
- *    exercise` appear under the exercise whose rows are open, because that is the
- *    exercise the user is looking at and the only one for which "one more" is
- *    unambiguous. The workout-level ones — name, date, length — are behind one
- *    row, shut by default: history is read far more often than it is corrected,
- *    and five controls between the reader and the sets would tax the common case
- *    to serve the rare one.
+ *    exercise` appear under the exercise whose rows are open; the workout-level
+ *    ones — name, start, length — are behind one row, shut by default: history is
+ *    read far more often than it is corrected.
  *
  *    Every number around the corrected row is REGENERATED, never patched: the
- *    store hands the new row list to `recomputeWorkout`, which reruns
- *    `summarizeSessionSets` and the volume maths that built the record in the first
- *    place. So the shorthand, the set count, the exercise total and the volume
- *    cannot drift from the rows they claim to describe.
+ *    store hands the new row list to `recomputeWorkout`, so the shorthand, the set
+ *    count, the exercise total and the volume cannot drift from their rows.
  *
  *    ONE ROW AT A TIME, AND VISIBLY. The set being corrected is the only one with
- *    an editor under it, and it stays on screen while it changes — this is the one
- *    place in the app where a number the user is looking at is already history, so
- *    it has to be obvious which row is being touched.
+ *    an editor under it, and it stays on screen while it changes.
  *  • DELETE IS INSIDE THE OPEN ROW, AND IT ASKS. History is the one thing in this
  *    app that must be true, so removing a piece of it is never a swipe away: you
- *    open the workout, read what it was, and then confirm.
+ *    open the workout, read what it was, and then confirm. The control is the
+ *    family's muted foot action; the coral is the confirm's alone (U19).
  *  • EVERY EXERCISE STATES ITS TOTAL. Under the per-set line — "+40 kg · 4 4 4"
- *    — sits the sum of those counts: 12 reps, or 4:00 of plank. It is the number
- *    you actually compare between sessions, and reading a row of per-set counts is
- *    the one piece of mental arithmetic this screen used to make you do. Only when
- *    there was more than one set, because the total of one set is the set.
- *  • AND NO SUMMARY MAY TAKE THE NAME'S HALF OF THE ROW. Seven held sets of
- *    fifteen seconds is a legal shorthand and it is wider than the row, so the
- *    name beside it collapsed to nothing — an exercise line with no exercise on
- *    it. The summary is clamped to five values before it is rendered
- *    (`lib/summaryClamp.ts`) with green dots after it, and opening the exercise —
- *    the tap that lists every set one per line anyway — is what shows the whole
- *    thing. The dots are inside the row's own Pressable: what they open is what
- *    the row opens.
- *  • EVERY WORKOUT IS NUMBERED, AND THE NUMBERING IS YOURS. `Workout 92` is an
- *    ordinal, not an id: one workout is pinned to a number you type and every other
- *    one counts from it, forwards and backwards. That is what makes a log that
- *    starts at session 91 — because ninety of them happened before this app
- *    existed — say so. See `workoutNumbers`.
- *  • THE TOTALS LINE IS A FACT, NOT A GOAL. No streaks, no badges, no weekly
- *    target. Three numbers that say how much training is in here.
- *  • SETS PER CLUSTER IS A COUNT, NOT A SCORE. `lib/muscles.ts` files every
- *    exercise under exactly one cluster and every set row carries its
- *    `exerciseId`; nothing had ever joined the two across history, so the one
- *    thing a lifter could not see was the one thing the data answers for free.
- *    It states counts and stops: no target, no ratio to hit, no cluster
- *    coloured as neglected, no "you should train legs". A cluster with zero sets
- *    shows zero, and that IS the feature — "legs 0" over twelve weeks is a fact,
- *    and what to do about it belongs to the person who did the training.
- *    The bar is the theme gradient, scaled to the largest cluster, and it is a
- *    comparison between the user's own numbers rather than against a goal.
- *  • AND WHEN A NUMBER CANNOT BE STOOD BEHIND, IT IS NOT SHOWN. Session volume
- *    needs a bodyweight to weigh a push-up or a −20 kg assisted pull-up, and the
- *    app is only told one if the user types it in `Settings → Body`. A workout
- *    logged without it carries `volumeIsPartial`, and both the header total and
- *    the row's own line drop their volume clause rather than print a figure that
- *    silently omits half the session. A missing clause is a gap somebody can ask
- *    about; a wrong total is one nobody can spot.
+ *    — sits the sum of those counts: 12 reps, or 4:00 of plank. Only when there
+ *    was more than one set, because the total of one set is the set.
+ *  • AND NO SUMMARY MAY TAKE THE NAME'S HALF OF THE ROW. The summary is clamped to
+ *    five values before it is rendered (`lib/summaryClamp.ts`) with green dots
+ *    after it, and opening the exercise is what shows the whole thing.
+ *  • EVERY WORKOUT IS NUMBERED, AND THE NUMBERING IS YOURS. `#92` is an ordinal,
+ *    not an id: one workout is pinned to a number you type and every other one
+ *    counts from it, forwards and backwards. See `workoutNumbers`.
+ *  • SETS PER MUSCLE GROUP IS A COUNT, NOT A SCORE. `lib/balance.ts` joins every
+ *    set to its exercise's cluster. It states counts and stops: no cluster
+ *    coloured as neglected, no "you should train legs". A zero IS the feature. The
+ *    bar is measured against the user's own weekly target where one exists, and
+ *    against the busiest group otherwise. 4.1 renamed it from "Sets per cluster"
+ *    and spelled the windows out ("4 weeks", not "4w"), as labelled chips.
+ *  • AND WHEN A NUMBER CANNOT BE STOOD BEHIND, IT IS NOT SHOWN. A workout logged
+ *    without a bodyweight carries `volumeIsPartial`, and every total that includes
+ *    it drops its volume clause rather than print a figure that silently omits
+ *    half the session.
  */
 
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, ScrollView, Text, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { KeyboardAwareScrollView } from '../components/KeyboardAware';
 import { Pressable } from '../components/Pressable';
 
+import { BodyDoor, DoorPill } from '../components/BodyDoor';
 import { ConfirmSheet } from '../components/ConfirmSheet';
-import { GlassSurface, Toast, type ToastAction } from '../components/glass';
-import { FADE_ON, RunningText } from '../components/RunningText';
+import { Toast, type ToastAction } from '../components/glass';
+import { ChoiceChips, RecordBadge, SectionHead, StatStrip } from '../components/HistoryBits';
 import { Icon } from '../components/Icon';
 import { pressedStyle, Reveal } from '../components/motion';
 import { NumberSheet } from '../components/NumberSheet';
@@ -155,6 +118,7 @@ import {
   FieldWell,
   Kicker,
   PrimaryButton,
+  ProgressBar,
   Separator,
   StepperRow,
   ValueWell,
@@ -171,13 +135,24 @@ import {
   type BalanceWindow,
   type ClusterCount,
 } from '../lib/balance';
+import { bodyweightAt } from '../lib/bodyweightLog';
 import { tap, undo } from '../lib/feedback';
+import { numFont, uiFont } from '../lib/fonts';
 import {
-  monthKey,
   yearNumbers,
   type CompletedExercise,
   type CompletedWorkout,
 } from '../lib/completedWorkout';
+import {
+  formatRowDate,
+  formatTrainedTime,
+  formatWeekRange,
+  groupByWeek,
+  recordsBySession,
+  recordsLabel,
+  thisWeekTotals,
+  type WeekGroup,
+} from '../lib/historyWeeks';
 import { clusterLabel } from '../lib/muscles';
 import { clampSummary } from '../lib/summaryClamp';
 import {
@@ -195,12 +170,12 @@ import {
 } from '../lib/units';
 import { historyTotals, type SetCorrection } from '../state/workoutHistoryStore';
 import { workingSetLabels } from '../lib/draft';
-import { useLanguage, usePlural, useT, type Translate } from '../hooks/useT';
+import { useLanguage, useT, type Translate } from '../hooks/useT';
 import { term, type Language } from '../lib/i18n';
-import { dayKey, formatMonth } from '../lib/days';
+import { dayKey } from '../lib/days';
 import { HISTORY_PAGE, monthsToRender, nearEnd, rowsIn } from '../lib/historyWindow';
 import { supersedesUndo } from '../lib/historyUndo';
-import { curve, gradientBar, palette, radius, tint } from '../theme/tokens';
+import { card, curve, palette, radius, tint } from '../theme/tokens';
 import { useSettings } from '../state/settingsStore';
 import {
   DURATION_LIMITS,
@@ -211,12 +186,6 @@ import {
 import type { Exercise, ID, SessionEffort, SetHistory, UnitSystem } from '../types/models';
 
 /**
- * How a session's effort reads on a history row.
- *
- * Lower case, because it is a clause in a sentence of facts and not a label:
- * `6 exercises · 18 sets · 4 720 kg · brutal`.
- */
-/**
  * The step on the `Started` row, in minutes.
  *
  * Fifteen, not one: nobody corrects the start of a finished workout to the minute,
@@ -225,23 +194,13 @@ import type { Exercise, ID, SessionEffort, SetHistory, UnitSystem } from '../typ
  */
 const TIME_STEP_MINUTES = 15;
 
-/** The second line of a session card — a step below muted. See HomeScreen. */
-const DETAIL_INK = palette.inkFaint;
+/** The chevron turns from › to ⌄ with a slight overshoot as the row opens. */
+const CHEVRON_EASE = [0.34, 1.3, 0.64, 1] as const;
 
 /*
- * The motion curves the design gives this screen: the range thumb and the
- * chevron land with a slight overshoot, the bars with a smaller one.
- */
-const THUMB_EASE = [0.34, 1.3, 0.64, 1] as const;
-const CHEVRON_EASE = THUMB_EASE;
-const BAR_RESIZE_EASE = [0.34, 1.2, 0.64, 1] as const;
-const BAR_GROW_EASE = [0.2, 0.8, 0.2, 1] as const;
-/** One segment of the `4w / 12w / All` switch, and the thumb that slides under it. */
-const RANGE_SEGMENT = 46;
-
-/*
- * A function rather than a constant, because the words are translated: a
- * module-level record would be frozen in whichever language the app started in.
+ * How a session's effort reads on a history row: lower case, because it is a
+ * clause in a sentence of facts and not a label. A function rather than a
+ * constant, because the words go through `t`.
  */
 function effortWords(t: Translate): Record<SessionEffort, string> {
   return {
@@ -256,22 +215,19 @@ export interface HistoryScreenProps {
   /**
    * The log could not be READ off disk — see `workoutHistoryStore.loadFailed`.
    *
-   * Changes the empty state and nothing else, which is the whole reason it is a
-   * prop: "you have not finished a workout yet" and "your workouts are on disk and
-   * I could not open them" are different facts, and one screen printing the first
-   * over the second is what makes an app look like it lost a year of training.
+   * Changes the empty state and nothing else: "you have not finished a workout
+   * yet" and "your workouts are on disk and I could not open them" are different
+   * facts, and printing the first over the second is what makes an app look like
+   * it lost a year of training.
    */
   loadFailed?: boolean;
   /** Every workout's ordinal, keyed by id — see `workoutNumbers`. */
   numbers: Record<ID, number>;
-  /** The library, for the muscles behind the cluster counts. */
+  /** The library, for the muscles behind the group counts. */
   exercisesById: Record<ID, Exercise>;
   /**
-   * A workout to open and scroll to, from a tap somewhere else in the app.
-   *
-   * Home's `RECENT` rows and the exercise-history session rows both hand over a
-   * workout id, and both used to have it thrown away — you landed at the top of
-   * this screen and hunted for the row you had just tapped. An id that no longer
+   * A workout to open and scroll to, from a tap somewhere else in the app (Home's
+   * recent rows, an exercise's session rows, a calendar day). An id that no longer
    * resolves opens nothing and is not an error: the workout may have been deleted
    * between the tap and the render.
    */
@@ -307,20 +263,20 @@ export interface HistoryScreenProps {
    */
   onRestoreWorkout?: (snapshot: CompletedWorkout) => void;
   /**
-   * Open the library picker to put an exercise INTO a finished workout.
-   *
-   * Optional because it is the one edit on this screen that needs navigation, and a
-   * caller with nowhere to push should render no row rather than a dead one.
+   * Open the library picker to put an exercise INTO a finished workout. Optional:
+   * a caller with nowhere to push renders no row rather than a dead one.
    */
   onAddExercise?: (workoutId: ID) => void;
   /** Pin this workout's number; everything else renumbers from it. */
   onSetNumber: (id: ID, number: number) => void;
-  /** The `Log | Graphs` switch, rendered under the header by whoever owns it. */
+  /** The `Log | Calendar | Progress` switch, rendered under the title by its owner. */
   toolbar?: ReactNode;
-  /** The scroll's foot: clear of the nav pill, since this is a root (4.0). */
+  /** The scroll's foot: clear of the nav, since this is a root (4.0). */
   footInset?: number;
-  /** W3: the muscle map, from the foot of the sets-per-cluster card. */
+  /** `Muscle map ›`, beside `Body weight ›`. Absent = no door. */
   onOpenMuscles?: () => void;
+  /** `Body weight ›` (4.1). Absent = no door. */
+  onOpenBody?: () => void;
 }
 
 export function HistoryScreen({
@@ -343,10 +299,11 @@ export function HistoryScreen({
   toolbar,
   footInset = 40,
   onOpenMuscles,
+  onOpenBody,
 }: HistoryScreenProps) {
   const t = useT();
   const lang = useLanguage();
-  const counted = usePlural();
+  const today = useToday();
   /** The open workout, the one being deleted, the one being renumbered. */
   const [openId, setOpenId] = useState<ID | null>(null);
   const [deleting, setDeleting] = useState<CompletedWorkout | null>(null);
@@ -358,61 +315,63 @@ export function HistoryScreen({
    * Where each workout row sits in the SCROLL CONTENT, captured on layout.
    *
    * `onLayout` reports a y relative to the immediate parent, so a row's position
-   * in the scroll is the sum of three: the month group's offset in the content,
-   * the card's offset inside that group (a Kicker sits above it), and the row's
-   * offset inside the card. Each level records its own, which is why there are
-   * three refs instead of one — and why none of them guesses a Kicker's height.
+   * in the scroll is the sum of two: the week group's offset in the content and
+   * the row's offset inside that group. Each level records its own, so none of
+   * them guesses a heading's height.
    *
    * Refs rather than state: written during layout, read by an effect. In state,
    * every row measuring itself would re-render the list.
    */
-  const monthOffsets = useRef<Record<string, number>>({});
-  const cardOffsets = useRef<Record<string, number>>({});
-  const rowOffsets = useRef<Record<ID, { monthKey: string; y: number }>>({});
+  const weekOffsets = useRef<Record<string, number>>({});
+  const rowOffsets = useRef<Record<ID, { week: string; y: number }>>({});
   /**
-   * The balance window. Four weeks by default: long enough that one missed
+   * The group-count window. Four weeks by default: long enough that one missed
    * session does not swing it, short enough that it is about now.
    */
   const [window, setWindow] = useState<BalanceWindow>('4w');
 
   /*
-   * The user's own weekly set targets, if they have set any. Read here rather than
-   * passed in for the same reason the bodyweight log is on the Progress screen: it
-   * is a setting, and threading it through `AppShell` would make the shell
-   * responsible for a number it has no opinion about.
+   * The user's own weekly set targets, and the bodyweight log the records read.
+   * Settings, read here rather than threaded through the shell, which has no
+   * opinion about either.
    */
   const weeklyTargets = useSettings((s) => s.weeklySetTargets);
+  const bodyweightLog = useSettings((s) => s.bodyweightLog);
 
   const totals = useMemo(() => historyTotals(workouts), [workouts]);
-  /* "1st of 2027" beside "#112" — derived from the same numbers, see `yearNumbers`. */
+  /* "'27 #1" beside "#112" — derived from the same numbers, see `yearNumbers`. */
   const years = useMemo(() => yearNumbers(workouts, numbers), [numbers, workouts]);
-  const months = useMemo(() => groupByMonth(workouts, lang), [lang, workouts]);
+  const weeks = useMemo(() => groupByWeek(workouts, today), [today, workouts]);
+  const week = useMemo(() => thisWeekTotals(workouts, today), [today, workouts]);
+  const records = useMemo(
+    () => recordsBySession(workouts, (at) => bodyweightAt(bodyweightLog, at)),
+    [bodyweightLog, workouts],
+  );
   const balance = useMemo(
     () => clusterBalance({ workouts, exercisesById, windowDays: balanceWindowDays(window) }),
     [workouts, exercisesById, window],
   );
-  /* Either sheet takes the screen; the list behind it dims and stops scrolling. */
+  /* A sheet takes the screen; the list behind it dims and stops scrolling. */
   const dimmed = deleting != null || numbering != null || moving != null;
 
   /*
    * HOW MUCH OF THE LOG IS MOUNTED — `lib/historyWindow.ts`. A page of workouts
-   * first, the next as the reader nears the bottom, and always as far back as
-   * the workout somebody asked to open.
+   * first, the next as the reader nears the bottom, and always as far back as the
+   * workout somebody asked to open. Its "months" are any groups; here, weeks.
    */
   const [rowBudget, setRowBudget] = useState(HISTORY_PAGE);
-  const monthSizes = useMemo(() => months.map((month) => month.workouts.length), [months]);
-  const focusMonth = focusWorkoutId
-    ? months.findIndex((month) => month.workouts.some((w) => w.id === focusWorkoutId))
+  const weekSizes = useMemo(() => weeks.map((w) => w.items.length), [weeks]);
+  const focusWeek = focusWorkoutId
+    ? weeks.findIndex((w) => w.items.some((item) => item.id === focusWorkoutId))
     : -1;
-  const shownMonths = monthsToRender(monthSizes, rowBudget, focusMonth);
-  const shown = months.slice(0, shownMonths);
-  const hasMore = shownMonths < months.length;
+  const shownWeeks = monthsToRender(weekSizes, rowBudget, focusWeek);
+  const shown = weeks.slice(0, shownWeeks);
+  const hasMore = shownWeeks < weeks.length;
 
   /*
    * ONE STABLE SET OF HANDLERS for every row, reading the latest props through a
-   * ref. Each row used to get five fresh closures per render, so opening one
-   * workout re-rendered every card in the log; with these the memoised rows
-   * redraw only when their own workout, number or open state changes.
+   * ref, so the memoised rows redraw only when their own workout, number or open
+   * state changes.
    */
   const latest = useRef({
     t,
@@ -438,9 +397,7 @@ export function HistoryScreen({
   };
 
   /*
-   * REMOVING FROM THE RECORD OFFERS AN UNDO, the session's rule. A set's ✕ and
-   * `Remove exercise` are one tap each, and the "way back" they had was `+ Add a
-   * set` — a default row, not the 82.5 × 6 that was there. The workout is
+   * REMOVING FROM THE RECORD OFFERS AN UNDO, the session's rule. The workout is
    * snapshotted before the edit and the toast's Undo writes the snapshot back.
    */
   const [toast, setToast] = useState<{ text: string; key: number; action: ToastAction } | null>(
@@ -530,21 +487,12 @@ export function HistoryScreen({
   /*
    * OPEN THE WORKOUT SOMEBODY TAPPED, and scroll it into view.
    *
-   * Two steps rather than one, because the row cannot be scrolled to until it has
-   * been measured and it is only measured once it is rendered. So the effect opens
-   * it immediately and asks for the scroll on the next frame, by which time the
-   * expanded row's `onLayout` has run and `rowOffsets` knows where it is.
-   *
-   * `onFocusHandled` IS CALLED FROM INSIDE THE FRAME, and that is not a detail.
-   * Calling it beside `setOpenId` clears the parent's id, which changes this
-   * effect's deps, which runs its CLEANUP — and the cleanup cancels the frame that
-   * has not fired yet. The row opened and never scrolled, which is the half of this
-   * feature that is hard to notice in a list short enough to fit on screen.
-   * Deferring the callback keeps the deps stable until the scroll has happened.
-   *
-   * An id that does not resolve is handled and forgotten rather than treated as an
-   * error: the workout may have been deleted between the tap and this render, and
-   * landing at the top of History is the right outcome for that.
+   * Two steps, because the row cannot be scrolled to until it has been measured
+   * and it is only measured once it is rendered: open now, scroll on the next
+   * frame. `onFocusHandled` is called from INSIDE the frame — calling it beside
+   * `setOpenId` clears the parent's id, which re-runs this effect's cleanup and
+   * cancels the frame before it scrolls. An id that does not resolve is handled
+   * and forgotten.
    */
   useEffect(() => {
     if (!focusWorkoutId) return;
@@ -554,55 +502,44 @@ export function HistoryScreen({
       return;
     }
     setOpenId(focusWorkoutId);
-    /* Keep it mounted once the id is cleared, too: the window is about to stop
-       reaching for it, and a row that unmounted on the next render is one the
-       scroll below can no longer find. */
-    const index = months.findIndex((month) => month.workouts.some((w) => w.id === focusWorkoutId));
-    if (index >= 0) setRowBudget((budget) => Math.max(budget, rowsIn(monthSizes, index + 1)));
+    /* Keep it mounted once the id is cleared, too. */
+    const index = weeks.findIndex((w) => w.items.some((item) => item.id === focusWorkoutId));
+    if (index >= 0) setRowBudget((budget) => Math.max(budget, rowsIn(weekSizes, index + 1)));
 
     const frame = requestAnimationFrame(() => {
       const row = rowOffsets.current[focusWorkoutId];
       if (row != null) {
-        const y =
-          (monthOffsets.current[row.monthKey] ?? 0) +
-          (cardOffsets.current[row.monthKey] ?? 0) +
-          row.y;
-        // −8 so the row is not flush against the header's hairline.
+        const y = (weekOffsets.current[row.week] ?? 0) + row.y;
+        // −8 so the row is not flush against the header.
         scrollRef.current?.scrollTo({ y: Math.max(0, y - 8), animated: true });
       }
-      // Only now: see above.
       onFocusHandled?.();
     });
     return () => cancelAnimationFrame(frame);
-    // `months`/`monthSizes` follow `workouts`, which is already a dependency.
+    // `weeks`/`weekSizes` follow `workouts`, which is already a dependency.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusWorkoutId, onFocusHandled, workouts]);
+
+  const lifetime =
+    totals.workouts > 0
+      ? [
+          totals.workouts === 1
+            ? t('1 workout')
+            : t('{count} workouts', { count: totals.workouts }),
+          t('{count} sets', { count: totals.sets }),
+          totals.volumeKg > 0 && !totals.volumeIsPartial
+            ? formatVolumeKg(totals.volumeKg, lang)
+            : null,
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : undefined;
 
   return (
     <View className="flex-1 bg-bg">
       <View className="flex-1" style={dimmed ? { opacity: 0.28 } : undefined}>
-        <ScreenHeader
-          kicker={t('Training history')}
-          subtitle={
-            totals.workouts > 0
-              ? `${t('{count} {workouts}', {
-                  count: totals.workouts,
-                  // `few` is Russian's own third form, so it is the Russian word.
-                  workouts: counted(totals.workouts, {
-                    one: t('workout'),
-                    few: 'тренировки',
-                    many: t('workouts'),
-                  }),
-                })} · ${t('{count} sets', { count: totals.sets })}${
-                  totals.volumeKg > 0 && !totals.volumeIsPartial
-                    ? ` · ${formatVolumeKg(totals.volumeKg, lang)}`
-                    : ''
-                }`
-              : undefined
-          }
-          bordered={false}
-        >
-          {toolbar}
+        <ScreenHeader kicker={t('History')} subtitle={lifetime} bordered={false}>
+          {toolbar ? <View className="mt-lg">{toolbar}</View> : null}
         </ScreenHeader>
 
         {workouts.length === 0 ? (
@@ -622,134 +559,90 @@ export function HistoryScreen({
                     const { contentOffset, layoutMeasurement, contentSize } = e.nativeEvent;
                     if (nearEnd(contentOffset.y, layoutMeasurement.height, contentSize.height)) {
                       setRowBudget((budget) =>
-                        Math.max(budget, rowsIn(monthSizes, shownMonths) + HISTORY_PAGE),
+                        Math.max(budget, rowsIn(weekSizes, shownWeeks) + HISTORY_PAGE),
                       );
                     }
                   }
                 : undefined
             }
           >
-            {/* ----------------------------------------------------------
-                SETS PER CLUSTER — above the months, because it is about the
-                shape of recent training rather than about one session. */}
-            {balance.totalSets > 0 ? (
-              <GlassSurface
-                tier="lit"
-                radius={radius.hero}
-                shadow="e2"
-                glow="hero"
-                flat
-                className="mx-lg"
-              >
-                <View className="p-[18px]">
-                  <View className="flex-row items-center" style={{ gap: 8 }}>
-                    <Text
-                      maxFontSizeMultiplier={1.3}
-                      numberOfLines={1}
-                      style={{ letterSpacing: 1.1 }}
-                      className="flex-1 text-micro font-semibold uppercase text-acc"
-                    >
-                      {t('Sets per cluster')}
-                    </Text>
-                    <RangeSwitch
-                      value={window}
-                      onChange={(next) => {
-                        tap();
-                        setWindow(next);
-                      }}
-                    />
-                  </View>
-                  <View className="mt-lg" style={{ gap: 12 }}>
-                    {balance.clusters.map((row, index) => (
-                      <ClusterRow
-                        key={row.cluster}
-                        row={row}
-                        index={index}
-                        maxSets={balance.maxSets}
-                        target={weeklyTargets[row.cluster]}
-                      />
-                    ))}
-                    {/* Only when there is something to say. Sets whose exercise has
-                        been deleted still happened, and a total that quietly omitted
-                        them would be worse than one that admits it cannot place
-                        them. */}
-                    {balance.unfiled > 0 ? (
-                      <View className="flex-row items-center">
-                        <Text className="flex-1 text-label text-ink-faint">
-                          {t('Exercise since deleted')}
-                        </Text>
-                        <Text className="text-label font-semibold tabular-nums text-ink-faint">
-                          {balance.unfiled}
-                        </Text>
-                      </View>
-                    ) : null}
-                  </View>
-                  {/* W3: the same count one level down, this week, on a body.
-                      Inside the card because it is this card's question asked
-                      per muscle. */}
+            <View className="px-[20px]" style={{ gap: 18 }}>
+              <StatStrip
+                title={t('This week')}
+                meta={formatWeekRange(week.from, week.to, today)}
+                stats={[
+                  { label: t('Workouts'), value: String(week.workouts) },
+                  { label: t('Sets'), value: String(week.sets) },
+                  {
+                    label: t('Volume'),
+                    value:
+                      week.volumeKg > 0 && !week.volumeIsPartial
+                        ? formatVolumeKg(week.volumeKg, lang)
+                        : '–',
+                  },
+                  { label: t('Time'), value: formatTrainedTime(week.minutes) },
+                ]}
+              />
+
+              {onOpenBody || onOpenMuscles ? (
+                <View className="flex-row" style={{ gap: 8 }}>
+                  {onOpenBody ? <BodyDoor compact onPress={onOpenBody} /> : null}
                   {onOpenMuscles ? (
-                    <Pressable
-                      onPress={onOpenMuscles}
-                      accessibilityRole="button"
-                      accessibilityLabel={t('Muscle map · this week')}
-                      style={pressedStyle}
-                      className="-mb-sm mt-md h-[44px] flex-row items-center"
-                    >
-                      <Text
-                        maxFontSizeMultiplier={1.3}
-                        className="flex-1 text-label font-medium text-acc"
-                      >
-                        {t('Muscle map · this week')}
-                      </Text>
-                      <Icon name="chevron-right" size={16} color={palette.acc} />
-                    </Pressable>
+                    <DoorPill label={t('Muscle map')} onPress={onOpenMuscles} />
                   ) : null}
                 </View>
-              </GlassSurface>
-            ) : null}
+              ) : null}
 
-            {shown.map((month) => (
-              <View
-                key={month.key}
-                onLayout={(e) => {
-                  monthOffsets.current[month.key] = e.nativeEvent.layout.y;
-                }}
-              >
-                <Kicker className="mx-lg mb-kicker-gap mt-kicker">{month.label}</Kicker>
+              {balance.totalSets > 0 ? (
+                <GroupCounts
+                  window={window}
+                  onWindow={setWindow}
+                  clusters={balance.clusters}
+                  maxSets={balance.maxSets}
+                  unfiled={balance.unfiled}
+                  targets={weeklyTargets}
+                />
+              ) : null}
+
+              {shown.map((group) => (
                 <View
+                  key={group.from}
                   onLayout={(e) => {
-                    cardOffsets.current[month.key] = e.nativeEvent.layout.y;
+                    weekOffsets.current[group.from] = e.nativeEvent.layout.y;
                   }}
                 >
-                  {/* One card per session, 8 apart — a session that opens grows
-                      its OWN pane, rather than pushing a seam through a shared
-                      one. */}
-                  <View className="mx-lg" style={{ gap: 8 }}>
-                    {month.workouts.map((workout) => (
-                      <View
-                        key={workout.id}
-                        onLayout={(e) => {
-                          rowOffsets.current[workout.id] = {
-                            monthKey: month.key,
-                            y: e.nativeEvent.layout.y,
-                          };
-                        }}
-                      >
-                        <HistoryRow
-                          workout={workout}
-                          number={numbers[workout.id]}
-                          yearNumber={years[workout.id]}
-                          isOpen={openId === workout.id}
-                          unitSystem={unitSystem}
-                          canAddExercise={onAddExercise != null}
-                          actions={actions}
-                        />
-                      </View>
-                    ))}
-                  </View>
+                  <WeekHead group={group} today={today} />
+                  {group.items.map((workout) => (
+                    <View
+                      key={workout.id}
+                      onLayout={(e) => {
+                        rowOffsets.current[workout.id] = {
+                          week: group.from,
+                          y: e.nativeEvent.layout.y,
+                        };
+                      }}
+                    >
+                      <HistoryRow
+                        workout={workout}
+                        number={numbers[workout.id]}
+                        yearNumber={years[workout.id]}
+                        recordCount={records[workout.id] ?? 0}
+                        isOpen={openId === workout.id}
+                        unitSystem={unitSystem}
+                        canAddExercise={onAddExercise != null}
+                        actions={actions}
+                      />
+                    </View>
+                  ))}
                 </View>
-              </View>
-            ))}
+              ))}
+
+              {!hasMore ? (
+                <Text maxFontSizeMultiplier={1.3} className="text-label text-ink-faint">
+                  {t('Open a workout to fix a set, move it to another day or delete it.')}
+                </Text>
+              ) : null}
+            </View>
           </KeyboardAwareScrollView>
         )}
       </View>
@@ -810,6 +703,139 @@ export function HistoryScreen({
   );
 }
 
+/** "This week · 2 workouts · 38 sets" / "30 Nov – 6 Dec · 3 workouts · 54 sets". */
+function WeekHead({ group, today }: { group: WeekGroup; today: string }) {
+  const t = useT();
+  const range = formatWeekRange(group.from, group.to, today);
+  const title =
+    group.relation === 'this' ? t('This week') : group.relation === 'last' ? t('Last week') : range;
+  const counts = [
+    group.workouts === 1 ? t('1 workout') : t('{count} workouts', { count: group.workouts }),
+    t('{count} sets', { count: group.sets }),
+  ].join(' · ');
+  return (
+    <SectionHead
+      title={title}
+      meta={group.relation === 'earlier' ? counts : `${range} · ${counts}`}
+    />
+  );
+}
+
+/**
+ * Sets per muscle group, over a window: one line per group, a bar, the totals.
+ * The window is three labelled chips (`4 weeks · 12 weeks · All`), selected =
+ * fill + ✓. See the file header for why a count and not a score.
+ */
+function GroupCounts({
+  window,
+  onWindow,
+  clusters,
+  maxSets,
+  unfiled,
+  targets,
+}: {
+  window: BalanceWindow;
+  onWindow: (next: BalanceWindow) => void;
+  clusters: readonly ClusterCount[];
+  maxSets: number;
+  unfiled: number;
+  targets: Partial<Record<ClusterCount['cluster'], number>>;
+}) {
+  const t = useT();
+  return (
+    <View
+      style={{
+        padding: 16,
+        borderRadius: radius.card,
+        borderWidth: 1,
+        borderColor: card.border,
+        backgroundColor: card.fill,
+      }}
+    >
+      <Text
+        accessibilityRole="header"
+        maxFontSizeMultiplier={1.3}
+        style={{ ...uiFont(600), fontSize: 15, color: palette.ink }}
+      >
+        {t('Sets per muscle group')}
+      </Text>
+      <View className="mt-md">
+        <ChoiceChips
+          options={BALANCE_WINDOWS.map((w) => ({ value: w.value, label: t(w.label) }))}
+          value={window}
+          onChange={onWindow}
+        />
+      </View>
+      <View className="mt-sm" style={{ gap: 12 }}>
+        {clusters.map((row) => (
+          <GroupRow key={row.cluster} row={row} maxSets={maxSets} target={targets[row.cluster]} />
+        ))}
+        {/* Sets whose exercise has since been deleted still happened. */}
+        {unfiled > 0 ? (
+          <View className="flex-row items-center">
+            <Text className="flex-1 text-label text-ink-faint">{t('Exercise since deleted')}</Text>
+            <Text style={numFont(600)} className="text-label text-ink-faint">
+              {unfiled}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * One group: name, `14 /16` (or `14`), a bar, what the sets added up to. The bar
+ * is measured against the user's target where there is one, else the busiest
+ * group; capped at full — the numerals already say an overshoot.
+ */
+function GroupRow({
+  row,
+  maxSets,
+  target,
+}: {
+  row: ClusterCount;
+  maxSets: number;
+  target?: number;
+}) {
+  const t = useT();
+  const lang = useLanguage();
+  const totals = describeClusterTotals(row.totals, (s) => formatDuration(s, lang), lang);
+  const fraction =
+    target != null && target > 0 ? row.sets / target : maxSets > 0 ? row.sets / maxSets : 0;
+  const label = clusterLabel(row.cluster, lang);
+  const valueText =
+    target != null
+      ? t('{n} of {target} sets', { n: row.sets, target })
+      : t('{count} sets', { count: row.sets });
+  return (
+    <View style={{ gap: 6 }}>
+      <View className="flex-row items-baseline" style={{ gap: 8 }}>
+        <Text
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.3}
+          style={{ ...uiFont(500), fontSize: 14.5, color: palette.inkSecondary, flex: 1 }}
+        >
+          {label}
+        </Text>
+        <Text
+          maxFontSizeMultiplier={1.3}
+          style={{ ...numFont(700), fontSize: 14.5, color: palette.ink }}
+        >
+          {row.sets}
+          {target != null ? (
+            <Text
+              style={{ ...numFont(600), fontSize: 13, color: palette.inkFaint }}
+            >{` /${target}`}</Text>
+          ) : null}
+        </Text>
+      </View>
+      <ProgressBar value={fraction} label={label} valueText={valueText} />
+      {totals ? <Text className="text-micro text-ink-faint">{totals}</Text> : null}
+    </View>
+  );
+}
+
 /** A logged set's weight and count wells: room for "102.5 KG" on a 360 dp phone. */
 const WELL_WIDTH = 92;
 
@@ -861,6 +887,7 @@ const HistoryRow = memo(function HistoryRow({
   workout,
   number,
   yearNumber,
+  recordCount,
   isOpen,
   unitSystem,
   canAddExercise,
@@ -869,6 +896,7 @@ const HistoryRow = memo(function HistoryRow({
   workout: CompletedWorkout;
   number?: number;
   yearNumber?: number;
+  recordCount: number;
   isOpen: boolean;
   unitSystem: UnitSystem;
   canAddExercise: boolean;
@@ -880,6 +908,7 @@ const HistoryRow = memo(function HistoryRow({
       workout={workout}
       number={number}
       yearNumber={yearNumber}
+      recordCount={recordCount}
       isOpen={isOpen}
       unitSystem={unitSystem}
       onEditSet={(setId, patch) => actions.editSet(id, setId, patch)}
@@ -900,6 +929,7 @@ function WorkoutRow({
   workout,
   number,
   yearNumber,
+  recordCount,
   isOpen,
   unitSystem,
   onPress,
@@ -918,6 +948,8 @@ function WorkoutRow({
   number?: number;
   /** Its place in its own calendar year — `yearNumbers`. Absent with `number`. */
   yearNumber?: number;
+  /** Exercises that set a record in it — the badge. */
+  recordCount: number;
   isOpen: boolean;
   unitSystem: UnitSystem;
   onPress: () => void;
@@ -942,7 +974,6 @@ function WorkoutRow({
 }) {
   const t = useT();
   const lang = useLanguage();
-  const counted = usePlural();
   const exerciseCount = workout.exercises.length;
   const numbered = number != null && number >= 1;
   const year = new Date(workout.startedAt).getFullYear();
@@ -974,56 +1005,43 @@ function WorkoutRow({
   }, [isOpen, turn]);
 
   /*
-   * ONE LINE OF FACTS under the title, the date first — the date and length used
-   * to be a right-hand column, and on a 360 dp phone that column is what squeezed
-   * the title to three letters. It RUNS instead of being cut.
-   *
-   * The clock times sit right after the date, `17 Aug · 18:05–19:20 · 74 min`,
-   * because "when did I train" is one question with a date half and a time half,
-   * and the length that follows them is the difference between the two.
+   * ONE LINE OF FACTS under the title, the date first — `Wed 16 Dec · 64 min ·
+   * 20 sets · 7 980 kg`, the design's line, then how it felt where the user said.
+   * The clock times and the exercises are inside the open row, where they are
+   * labelled. It RUNS instead of being cut.
    */
-  const span = formatTimeSpan(workout.startedAt, workout.endedAt);
   const detail = [
-    formatShortDate(workout.startedAt, lang),
-    span,
+    formatRowDate(workout.startedAt),
     t('{minutes} min', { minutes: workout.durationMinutes }),
-    t('{count} {exercises}', {
-      count: exerciseCount,
-      // `few` is Russian's own third form, so it is the Russian word.
-      exercises: counted(exerciseCount, {
-        one: t('exercise'),
-        few: 'упражнения',
-        many: t('exercises'),
-      }),
-    }),
     t('{count} sets', { count: workout.setCount }),
     workout.totalVolumeKg > 0 && !workout.volumeIsPartial
       ? formatVolumeKg(workout.totalVolumeKg, lang)
       : null,
-    /* HOW IT FELT, where the user said: one more fact on a line of facts, not a
-       badge — a brutal session is not a worse session. Absent on every workout
-       logged before the question existed, and on every one where it was skipped,
-       which are the same thing and read the same way. */
+    /* HOW IT FELT: one more fact, not a badge — a brutal session is not a worse one. */
     workout.effort ? effortWords(t)[workout.effort] : null,
   ]
     .filter(Boolean)
     .join(' · ');
 
   const turnRotate = useMemo(
-    () => turn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] }),
+    () => turn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '90deg'] }),
     [turn],
   );
   return (
     <View
-      style={{
-        borderRadius: radius.card,
-        overflow: 'hidden',
-        borderWidth: 1,
-        // The open session is lit at the edge, so it reads as the one being
-        // looked at in a column of eight identical cards.
-        borderColor: isOpen ? tint(0.26) : 'rgba(236,241,238,0.06)',
-        backgroundColor: isOpen ? 'rgba(236,241,238,0.07)' : 'rgba(236,241,238,0.045)',
-      }}
+      style={
+        isOpen
+          ? {
+              marginVertical: 6,
+              borderRadius: radius.card,
+              overflow: 'hidden',
+              borderWidth: 1,
+              // The open session is lit at the edge: the one being looked at.
+              borderColor: tint(0.26),
+              backgroundColor: card.fill,
+            }
+          : { borderBottomWidth: 1, borderBottomColor: palette.hairline }
+      }
     >
       <Pressable
         onPress={onPress}
@@ -1033,66 +1051,67 @@ function WorkoutRow({
           numbered ? `${t('Workout {number}', { number })},` : '',
           inYear != null ? `${t('number {number} of {year}', { number: inYear, year })},` : '',
           workout.title,
+          recordCount > 0 ? `${recordsLabel(recordCount)},` : '',
           formatShortDate(workout.startedAt, lang),
           t('from {start} to {end}', {
             start: formatTimeOfDay(workout.startedAt),
             end: formatTimeOfDay(workout.endedAt),
           }),
+          `(${formatTimeSpan(workout.startedAt, workout.endedAt)})`,
           t('{count} sets', { count: workout.setCount }),
           t('{minutes} minutes', { minutes: workout.durationMinutes }),
         ]
           .filter(Boolean)
           .join(' ')}
         style={pressedStyle}
-        className="min-h-[64px] flex-row items-center px-lg py-[14px]"
+        className={['min-h-[68px] flex-row items-center py-[10px]', isOpen ? 'px-lg' : ''].join(
+          ' ',
+        )}
       >
-        {/* The ordinal is its own left column so the numbers line up down the
-            list like a ledger, and so a long title can never push it off. The
-            gutter is reserved even when a workout has no number, because a row
-            that shifts left is harder to scan than one with a gap. The year's
-            count sits under it, small and dim: the lifetime number is the one
-            you scan for, "the 1st of '27" is the one you read once you are there. */}
-        <View className="w-[56px]">
-          <Text
-            maxFontSizeMultiplier={1.3}
-            style={{ fontSize: 14 }}
-            className="font-semibold tabular-nums text-acc"
-          >
-            {numbered ? `#${number}` : ''}
-          </Text>
-          {inYear != null ? (
+        <View className="flex-1 pr-md" style={{ minWidth: 0, gap: 4 }}>
+          {/* The name, then its ordinal dim beside it, then the records badge. */}
+          <View className="flex-row items-center" style={{ gap: 8 }}>
             <Text
-              maxFontSizeMultiplier={1.3}
               numberOfLines={1}
-              style={{ color: DETAIL_INK }}
-              className="text-micro tabular-nums"
+              maxFontSizeMultiplier={1.3}
+              style={{ ...uiFont(500), fontSize: 15, color: palette.ink, flexShrink: 1 }}
             >
-              {`'${String(year).slice(-2)} #${inYear}`}
+              {workout.title}
             </Text>
-          ) : null}
+            {numbered ? (
+              <Text
+                maxFontSizeMultiplier={1.3}
+                style={{ ...numFont(600), fontSize: 13, color: palette.inkFaint }}
+              >
+                {`#${number}`}
+              </Text>
+            ) : null}
+            {recordCount > 0 ? <RecordBadge label={recordsLabel(recordCount)} /> : null}
+          </View>
+          {/* The year's own count leads the facts, small: the lifetime number is
+              the one you scan for, "the 1st of '27" the one you read once there. */}
+          <View className="flex-row items-center" style={{ gap: 6, minWidth: 0 }}>
+            {inYear != null ? (
+              <Text
+                maxFontSizeMultiplier={1.3}
+                numberOfLines={1}
+                style={{ ...numFont(600), fontSize: 13, color: palette.inkFaint }}
+              >
+                {`'${String(year).slice(-2)} #${inYear}`}
+              </Text>
+            ) : null}
+            <Text
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.3}
+              style={{ ...numFont(600), fontSize: 13, color: palette.inkMuted, flexShrink: 1 }}
+            >
+              {detail}
+            </Text>
+          </View>
         </View>
 
-        <View className="flex-1 pr-md" style={{ minWidth: 0 }}>
-          <RunningText
-            text={workout.title}
-            fadeColor={FADE_ON.card}
-            className="text-task text-ink"
-          />
-          <RunningText
-            text={detail}
-            fadeColor={FADE_ON.card}
-            containerStyle={{ marginTop: 2 }}
-            style={{ fontSize: 13.5, lineHeight: 18, color: DETAIL_INK }}
-            className="tabular-nums"
-          />
-        </View>
-
-        <Animated.View
-          style={{
-            transform: [{ rotate: turnRotate }],
-          }}
-        >
-          <Icon name="chevron-down" size={18} color={palette.inkMuted} />
+        <Animated.View style={{ transform: [{ rotate: turnRotate }] }}>
+          <Icon name="chevron-right" size={16} color={palette.inkFaint} />
         </Animated.View>
       </Pressable>
 
@@ -1226,21 +1245,23 @@ function WorkoutRow({
                         ) : null}
                       </View>
                     </Pressable>
-                    {/* The pencil: the visible twin of tapping the header, which
-                      lists the sets so one can be corrected (redesign #15). */}
+                    {/* `Edit`, labelled (4.1 — it was an icon-only pencil): the
+                      visible twin of tapping the header, which lists the sets so
+                      one can be corrected. `Close` while they are listed. */}
                     <Pressable
                       onPress={toggleExercise}
                       accessibilityRole="button"
                       accessibilityState={{ expanded: listing }}
                       accessibilityLabel={t('Correct the sets of {name}', { name: exercise.name })}
                       style={pressedStyle}
-                      className="mr-xs h-hit w-[44px] items-center justify-center"
+                      className="mr-sm mt-[2px] h-hit justify-center rounded-pill bg-ink/[0.07] px-md"
                     >
-                      <Icon
-                        name="edit"
-                        size={16}
-                        color={listing ? palette.acc : palette.inkMuted}
-                      />
+                      <Text
+                        maxFontSizeMultiplier={1.3}
+                        style={{ ...uiFont(500), fontSize: 13.5, color: palette.ink }}
+                      >
+                        {listing ? t('Close') : t('Edit')}
+                      </Text>
                     </Pressable>
                   </View>
 
@@ -1458,281 +1479,23 @@ function WorkoutRow({
               </Pressable>
             )}
 
-            {/* No red, and not a swipe: see the file header. 24 dp and a
-              hairline away from the number above it (U20): the two were
-              stacked 44 dp rows, and a thumb reaching for the renumber
-              landed on delete. The gap says "a different kind of thing". */}
+            {/* Not a swipe: see the file header. 24 dp and a hairline away from
+              the number above it (U20) — a thumb reaching for the renumber must
+              not land on delete. The family's muted foot action,
+              labelled with what it loses; the coral is kept for the confirm (U19). */}
             <View className="mt-xl">
               <Separator inset={16} />
             </View>
-            <DangerFootAction
-              label={t('Delete this workout')}
-              accessibilityLabel={t('Delete the {title} workout', { title: workout.title })}
-              onPress={onDelete}
-              className="mx-md"
-            />
+            <View className="px-lg pt-sm">
+              <DangerFootAction
+                label={t('Delete this workout')}
+                accessibilityLabel={t('Delete the {title} workout', { title: workout.title })}
+                onPress={onDelete}
+              />
+            </View>
           </View>
         </Reveal>
       ) : null}
-    </View>
-  );
-}
-
-/**
- * `4w / 12w / All`, with one gradient thumb sliding under the choice.
- *
- * Not `Segmented`: that one stretches its segments across the row and lights the
- * selected one in place, and this sits in the card's header beside the kicker at
- * a fixed 46 per segment, which is what lets the thumb be a plain native-driven
- * translate — no measuring, no layout pass on a tap. The short labels are shown;
- * the long ones (`4 weeks`) are what is spoken.
- */
-function RangeSwitch({
-  value,
-  onChange,
-}: {
-  value: BalanceWindow;
-  onChange: (next: BalanceWindow) => void;
-}) {
-  const t = useT();
-  const index = Math.max(
-    0,
-    BALANCE_WINDOWS.findIndex((w) => w.value === value),
-  );
-  const x = useRef(new Animated.Value(index)).current;
-  useEffect(() => {
-    Animated.timing(x, {
-      toValue: index,
-      duration: 360,
-      easing: curve(THUMB_EASE),
-      useNativeDriver: true,
-    }).start();
-  }, [index, x]);
-  const short: Record<BalanceWindow, string> = { '4w': t('4w'), '12w': t('12w'), all: t('All') };
-
-  const slideX = useMemo(
-    () =>
-      x.interpolate({
-        inputRange: [0, 1],
-        outputRange: [0, RANGE_SEGMENT],
-      }),
-    [x],
-  );
-  return (
-    <View
-      accessibilityRole="radiogroup"
-      accessibilityLabel={t('How far back the cluster counts reach')}
-      style={{
-        flexDirection: 'row',
-        padding: 3,
-        borderRadius: radius.pill,
-        backgroundColor: 'rgba(6,8,7,0.35)',
-        borderWidth: 1,
-        borderColor: 'rgba(236,241,238,0.06)',
-      }}
-    >
-      <Animated.View
-        pointerEvents="none"
-        style={{
-          position: 'absolute',
-          top: 3,
-          bottom: 3,
-          left: 3,
-          width: RANGE_SEGMENT,
-          borderRadius: radius.pill,
-          overflow: 'hidden',
-          transform: [
-            {
-              translateX: slideX,
-            },
-          ],
-        }}
-      >
-        <LinearGradient
-          /* The design's thumb is the gradient's first two stops only: at
-             46 dp the third would be a sliver. 135deg, like every fill. */
-          colors={[palette.c1, palette.c2]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={{ flex: 1 }}
-        />
-      </Animated.View>
-      {BALANCE_WINDOWS.map((w) => {
-        const selected = w.value === value;
-        return (
-          <Pressable
-            key={w.value}
-            onPress={() => onChange(w.value)}
-            accessibilityRole="radio"
-            accessibilityState={{ selected }}
-            accessibilityLabel={t(w.label)}
-            style={pressedStyle}
-          >
-            <View
-              style={{
-                width: RANGE_SEGMENT,
-                height: 30,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Text
-                maxFontSizeMultiplier={1.3}
-                numberOfLines={1}
-                style={{ fontSize: 13.5, color: selected ? palette.onAcc : palette.inkMuted }}
-                className="font-semibold"
-              >
-                {short[w.value]}
-              </Text>
-            </View>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
-/**
- * One cluster: name, count, bar.
- *
- * The bar is scaled to the LARGEST cluster, not to a target — it compares the
- * user's own numbers to each other, which is the only comparison this screen is
- * willing to draw. A cluster with no sets gets an empty track and a plain `0`,
- * because the zero is the information.
- *
- * The count is `ink` even at zero: it is a fact, not a warning, and dimming it
- * would be the screen having an opinion.
- *
- * THE BAR MOVES TWICE, and they are two different motions on two nodes. On
- * mount it GROWS from its left edge (`scaleX`, 800 ms, 70 ms apart per row,
- * native-driven), which says "these were just counted". When the range changes
- * its WIDTH travels to the new share (640 ms, 50 ms apart) — a width, so
- * JS-driven, and on the inner node so the two drivers never share one.
- */
-function ClusterRow({
-  row,
-  index,
-  maxSets,
-  target,
-}: {
-  row: ClusterCount;
-  /** Its place in the list — the stagger of both motions. */
-  index: number;
-  maxSets: number;
-  /** The user's own weekly target for this cluster, or undefined. */
-  target?: number;
-}) {
-  const t = useT();
-  const lang = useLanguage();
-  const totals = describeClusterTotals(row.totals, (s) => formatDuration(s, lang), lang);
-  /*
-   * THE BAR IS MEASURED AGAINST THE TARGET WHERE THERE IS ONE, and against the
-   * busiest cluster otherwise.
-   *
-   * That is the whole difference the target makes. Without one, the bars are a
-   * comparison between clusters — "back got twice the work chest did" — which is
-   * `balance.ts`'s "a count, not a score" and stays exactly as it was. With one,
-   * the bar is progress toward a number the USER typed, which is the only kind of
-   * target this app is willing to draw. It is capped at full: a bar past 100% would
-   * need a second visual language for overshoot, and the numerals already say it.
-   */
-  const fraction =
-    target != null && target > 0
-      ? Math.min(1, row.sets / target)
-      : maxSets > 0
-        ? row.sets / maxSets
-        : 0;
-
-  const grow = useRef(new Animated.Value(0)).current;
-  const width = useRef(new Animated.Value(fraction)).current;
-  useEffect(() => {
-    Animated.timing(grow, {
-      toValue: 1,
-      duration: 800,
-      delay: 260 + index * 70,
-      easing: curve(BAR_GROW_EASE),
-      useNativeDriver: true,
-    }).start();
-    // Mount only: the grow is the arrival, not the range.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  useEffect(() => {
-    Animated.timing(width, {
-      toValue: fraction,
-      duration: 640,
-      delay: index * 50,
-      easing: curve(BAR_RESIZE_EASE),
-      useNativeDriver: false,
-    }).start();
-  }, [fraction, index, width]);
-
-  const fillWidth = useMemo(
-    () => width.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }),
-    [width],
-  );
-  return (
-    <View
-      className="flex-row items-center"
-      style={{ gap: 10 }}
-      accessibilityLabel={`${clusterLabel(row.cluster, lang)}, ${t('{count} sets', {
-        count: row.sets,
-      })}${target != null ? ` ${t('of {target}', { target })}` : ''}${totals ? `, ${totals}` : ''}`}
-    >
-      <Text
-        numberOfLines={1}
-        style={{ width: 64, fontSize: 14.5, lineHeight: 20, color: '#AEB9B3' }}
-      >
-        {clusterLabel(row.cluster, lang)}
-      </Text>
-
-      {/* `14 / 16` where a target exists, `14` where it does not. The target is
-          `ink-faint` because it is the thing the user typed, not the thing that
-          happened — the fact is the number in full ink beside it. */}
-      <View className="flex-row items-baseline justify-end" style={{ minWidth: 40 }}>
-        <Text
-          style={{ fontSize: 14.5, lineHeight: 20 }}
-          className="font-semibold tabular-nums text-ink"
-        >
-          {row.sets}
-        </Text>
-        {target != null ? (
-          <Text className="text-micro tabular-nums text-ink-faint">/{target}</Text>
-        ) : null}
-      </View>
-
-      {/* The bar, and what those sets added up to, on one line. */}
-      <View className="flex-1">
-        <View
-          style={{
-            height: 10,
-            borderRadius: radius.pill,
-            overflow: 'hidden',
-            backgroundColor: 'rgba(236,241,238,0.05)',
-          }}
-        >
-          <Animated.View
-            style={{
-              height: '100%',
-              transformOrigin: 'left',
-              transform: [{ scaleX: grow }],
-            }}
-          >
-            <Animated.View
-              style={{
-                height: '100%',
-                borderRadius: radius.pill,
-                overflow: 'hidden',
-                width: fillWidth,
-              }}
-            >
-              <LinearGradient {...gradientBar()} style={{ flex: 1 }} />
-            </Animated.View>
-          </Animated.View>
-        </View>
-        {totals ? (
-          <Text className="mt-[3px] text-micro tabular-nums text-ink-faint">{totals}</Text>
-        ) : null}
-      </View>
     </View>
   );
 }
@@ -2037,53 +1800,6 @@ function Empty({ loadFailed = false }: { loadFailed?: boolean }) {
 
 /* ------------------------------------------------------------------ */
 
-interface MonthGroup {
-  key: string;
-  label: string;
-  workouts: CompletedWorkout[];
-}
-
-/**
- * Workouts bucketed by month, newest month first.
- *
- * The input is already newest-first (the store keeps it that way), so insertion
- * order is the right order and nothing is re-sorted here.
- */
-function groupByMonth(
-  workouts: readonly CompletedWorkout[],
-  lang: Language,
-  now: Date = new Date(),
-): MonthGroup[] {
-  const groups = new Map<string, MonthGroup>();
-
-  for (const workout of workouts) {
-    const key = monthKey(workout.startedAt);
-    const existing = groups.get(key);
-    if (existing) {
-      existing.workouts.push(workout);
-      continue;
-    }
-    groups.set(key, {
-      key,
-      label: monthLabel(workout.startedAt, now, lang),
-      workouts: [workout],
-    });
-  }
-
-  return [...groups.values()];
-}
-
-/** "August", or "August 2025" once the year stops being obvious. */
-function monthLabel(iso: string, now: Date, lang: Language): string {
-  const date = new Date(iso);
-  // The nominative month, because this is a heading naming the month itself —
-  // `formatMonth` owns that table, and the genitive one is for dates.
-  const full = formatMonth(date.getFullYear(), date.getMonth(), lang);
-  if (date.getFullYear() !== now.getFullYear()) return full;
-  // Same year, so the year is noise: drop it off whatever `formatMonth` built.
-  return full.replace(` ${date.getFullYear()}`, '');
-}
-
 /**
  * "12 reps total" / "4:00 total" — every set of one exercise added up.
  *
@@ -2103,13 +1819,3 @@ function describeTotal(exercise: CompletedExercise, t: Translate, lang: Language
     what: `${totalCount} ${term('unit', countUnit === 'meters' ? 'm' : 'reps', lang)}`,
   });
 }
-
-/**
- * "4 720 kg" — space-grouped thousands, because five digits of session volume is
- * normal and `47200` is unreadable at Label size.
- *
- * Grouped by hand rather than with `toLocaleString`: number formatting through
- * Intl depends on which ICU the engine shipped with, and a volume figure that
- * silently loses its grouping on one build and not another is not worth the
- * dependency for one regex.
- */

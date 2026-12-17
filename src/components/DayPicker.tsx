@@ -1,11 +1,16 @@
 /**
  * DayPicker — a month of squares you tap one of.
  *
- *   ‹   September 2026   ›
- *    П  В  С  Ч  П  С  В
- *          1  2  3  4  5
- *    6  7  8  9 10 11 12
- *   13 14 15 16 17 18 19   ← 13 is today, 14 is picked
+ *   September 2026      [ ‹ August ] [ October › ]
+ *   Mon Tue Wed Thu Fri Sat Sun
+ *            1   2   3   4   5
+ *    6   7   8   9  10  11  12
+ *   13  14✓ 15  16  17  18  19   ← 13 is today (outlined), 14 is picked
+ *
+ * 4.1: THE MONTH BUTTONS SAY WHICH MONTH (the family design's rule: no icon-only
+ * buttons), and the picked day is FILLED AND TICKED — ink fill, a ✓ under the
+ * numeral — never colour alone. Today is an ink outline, so "picked" and "today"
+ * are two different looks even on the same square.
  *
  * ── WHY A GRID AND NOT ‹ TODAY › ──────────────────────────────────────────
  *
@@ -30,17 +35,17 @@
 
 import { useState } from 'react';
 import { Text, View } from 'react-native';
-import { Pressable } from './Pressable';
 
 import { Icon } from './Icon';
 import { BubblePressable } from './bubbles';
 import { pressedStyle } from './motion';
-import { dayKey, formatMonth, parseDay, weekdayIndex, weekdayInitials } from '../lib/days';
+import { dayKey, formatMonth, parseDay, weekdayIndex, weekdayLabels } from '../lib/days';
 import { tap } from '../lib/feedback';
-import type { Language } from '../lib/i18n';
+import { monthButtonLabel, shiftMonth, type MonthCursor } from '../lib/historyCalendar';
+import { uiFont } from '../lib/fonts';
 import { formatShortDate } from '../lib/units';
-import { useLanguage, useT } from '../hooks/useT';
-import { palette } from '../theme/tokens';
+import { useT } from '../hooks/useT';
+import { chip, onFill, palette } from '../theme/tokens';
 
 interface DayPickerProps {
   /** The day currently chosen, `YYYY-MM-DD`. */
@@ -51,19 +56,17 @@ interface DayPickerProps {
 }
 
 export function DayPicker({ value, onChange, latest }: DayPickerProps) {
-  const lang = useLanguage();
   const t = useT();
   const today = dayKey(new Date());
   const anchor = parseDay(value) ?? new Date();
-  const [cursor, setCursor] = useState({
+  const [cursor, setCursor] = useState<MonthCursor>({
     year: anchor.getFullYear(),
     month: anchor.getMonth(),
   });
 
   const step = (delta: number) => {
     tap();
-    const next = new Date(cursor.year, cursor.month + delta, 1);
-    setCursor({ year: next.getFullYear(), month: next.getMonth() });
+    setCursor((current) => shiftMonth(current, delta));
   };
 
   const daysInMonth = new Date(cursor.year, cursor.month + 1, 0).getDate();
@@ -78,41 +81,46 @@ export function DayPicker({ value, onChange, latest }: DayPickerProps) {
   const weeks: (string | null)[][] = [];
   for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
 
+  const before = shiftMonth(cursor, -1);
+  const after = shiftMonth(cursor, 1);
+  /* No stepping into a month that is wholly past `latest`. */
+  const canForward = latest == null || dayKey(new Date(after.year, after.month, 1)) <= latest;
+
   return (
     <View>
-      <View className="flex-row items-center justify-center">
-        <Pressable
+      <Text
+        accessibilityRole="header"
+        maxFontSizeMultiplier={1.3}
+        style={{ ...uiFont(600), fontSize: 17, color: palette.ink }}
+      >
+        {formatMonth(cursor.year, cursor.month)}
+      </Text>
+      <View className="mt-sm flex-row" style={{ gap: 8 }}>
+        <MonthButton
+          label={monthButtonLabel(before, cursor)}
+          direction="back"
           onPress={() => step(-1)}
-          hitSlop={12}
-          accessibilityRole="button"
-          accessibilityLabel={t('The month before')}
-          style={pressedStyle}
-          className="h-hit w-[32px] items-center justify-center"
-        >
-          <Icon name="chevron-left" size={18} color={palette.inkMuted} />
-        </Pressable>
-        <Text className="mx-lg text-body font-medium tabular-nums text-ink">
-          {formatMonth(cursor.year, cursor.month, lang)}
-        </Text>
-        <Pressable
-          onPress={() => step(1)}
-          hitSlop={12}
-          accessibilityRole="button"
-          accessibilityLabel={t('The month after')}
-          style={pressedStyle}
-          className="h-hit w-[32px] items-center justify-center"
-        >
-          <Icon name="chevron-right" size={18} color={palette.inkMuted} />
-        </Pressable>
+          accessibilityLabel={t('Show {month}', { month: formatMonth(before.year, before.month) })}
+        />
+        {canForward ? (
+          <MonthButton
+            label={monthButtonLabel(after, cursor)}
+            direction="forward"
+            onPress={() => step(1)}
+            accessibilityLabel={t('Show {month}', { month: formatMonth(after.year, after.month) })}
+          />
+        ) : null}
       </View>
 
-      <View className="mt-sm flex-row">
-        {weekdayInitials(lang).map((initial, index) => (
+      <View className="mt-md flex-row">
+        {weekdayLabels().map((label) => (
           <Text
-            key={`${initial}${index}`}
-            className="flex-1 text-center text-micro font-semibold text-ink-faint"
+            key={label}
+            maxFontSizeMultiplier={1.3}
+            style={{ ...uiFont(400), fontSize: 12.5, color: palette.inkMuted }}
+            className="flex-1 text-center"
           >
-            {initial}
+            {label}
           </Text>
         ))}
       </View>
@@ -127,7 +135,6 @@ export function DayPicker({ value, onChange, latest }: DayPickerProps) {
                 selected={day === value}
                 isToday={day === today}
                 disabled={day != null && latest != null && day > latest}
-                lang={lang}
                 onPress={() => {
                   if (!day) return;
                   tap();
@@ -147,12 +154,64 @@ export function DayPicker({ value, onChange, latest }: DayPickerProps) {
   );
 }
 
+/**
+ * `‹ November` / `January ›` — a labelled month step. The chevron sits on the
+ * side the month is on, beside the word, never instead of it. Exported because
+ * the training calendar steps its month the same way.
+ */
+export function MonthButton({
+  label,
+  direction,
+  onPress,
+  accessibilityLabel,
+}: {
+  label: string;
+  direction: 'back' | 'forward';
+  onPress: () => void;
+  accessibilityLabel?: string;
+}) {
+  return (
+    <BubblePressable
+      onPress={onPress}
+      radius="pill"
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+      style={(state) => [
+        pressedStyle(state),
+        {
+          height: 44,
+          borderRadius: 22,
+          backgroundColor: chip,
+          paddingLeft: direction === 'back' ? 10 : 16,
+          paddingRight: direction === 'back' ? 16 : 10,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 4,
+        },
+      ]}
+    >
+      {direction === 'back' ? (
+        <Icon name="chevron-left" size={16} color={palette.inkSecondary} />
+      ) : null}
+      <Text
+        numberOfLines={1}
+        maxFontSizeMultiplier={1.3}
+        style={{ ...uiFont(500), fontSize: 14, color: palette.ink }}
+      >
+        {label}
+      </Text>
+      {direction === 'forward' ? (
+        <Icon name="chevron-right" size={16} color={palette.inkSecondary} />
+      ) : null}
+    </BubblePressable>
+  );
+}
+
 function Cell({
   day,
   selected,
   isToday,
   disabled,
-  lang,
   onPress,
 }: {
   day: string | null;
@@ -160,22 +219,21 @@ function Cell({
   isToday: boolean;
   /** After `latest`: drawn so the month keeps its shape, but not offered. */
   disabled: boolean;
-  lang: Language;
   onPress: () => void;
 }) {
   if (day === null) return <View className="flex-1 p-[3px]" />;
   const number = Number(day.slice(8));
   const date = parseDay(day);
-  const spoken = date ? formatShortDate(date.toISOString(), lang) : day;
+  const spoken = date ? formatShortDate(date.toISOString()) : day;
 
   if (disabled) {
     return (
       <View
-        className="flex-1 p-[3px]"
+        className="flex-1 items-center p-[3px]"
         accessibilityLabel={spoken}
         accessibilityState={{ disabled: true }}
       >
-        <View className="aspect-square items-center justify-center rounded-[8px]">
+        <View className="h-[40px] w-[40px] items-center justify-center">
           <Text className="text-label tabular-nums text-ink-faint" style={{ opacity: 0.45 }}>
             {number}
           </Text>
@@ -187,32 +245,37 @@ function Cell({
   return (
     <BubblePressable
       onPress={onPress}
-      radius={8}
+      radius="pill"
       accessibilityRole="button"
       accessibilityState={{ selected }}
       accessibilityLabel={spoken}
       style={pressedStyle}
-      className="flex-1 p-[3px]"
+      className="flex-1 items-center p-[3px]"
     >
       <View
-        className={[
-          'aspect-square items-center justify-center rounded-[8px]',
-          selected ? 'bg-green' : isToday ? 'border border-green-dim' : '',
-        ].join(' ')}
+        style={{
+          width: 40,
+          height: 40,
+          borderRadius: 20,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: selected ? palette.ink : 'transparent',
+          borderWidth: isToday && !selected ? 2 : 0,
+          borderColor: palette.ink,
+        }}
       >
         <Text
-          className={[
-            'text-label tabular-nums',
-            selected
-              ? // On the c2 fill: `onAcc`, since ink vanishes on a light theme's c2.
-                'font-semibold text-on-acc'
-              : isToday
-                ? 'text-green-bright'
-                : 'text-ink-muted',
-          ].join(' ')}
+          style={{
+            ...uiFont(selected || isToday ? 700 : 500),
+            fontSize: 14,
+            lineHeight: 16,
+            color: selected ? onFill : palette.inkSecondary,
+            fontVariant: ['tabular-nums'],
+          }}
         >
           {number}
         </Text>
+        {selected ? <Icon name="check" size={11} color={onFill} /> : null}
       </View>
     </BubblePressable>
   );

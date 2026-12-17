@@ -86,6 +86,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, PanResponder, type View } from 'react-native';
 
 import { commit, undo } from '../lib/feedback';
+import { stepTarget } from '../lib/routineMoves';
 import {
   anchoredDragDy,
   autoScrollVelocity,
@@ -143,6 +144,12 @@ export interface DragReorder {
    * that carries a row there belongs to the row — see `components/ReorderRow.tsx`.
    */
   shiftFor: (id: string) => number;
+  /**
+   * `Move up` / `Move down` (4.1): put `id` one place over, through the same
+   * `move` a drop commits — so the labelled buttons and the drag are one reorder,
+   * not two. A no-op at either end (`lib/routineMoves.stepTarget`).
+   */
+  moveBy: (id: string, direction: -1 | 1) => void;
 }
 
 /**
@@ -427,6 +434,13 @@ export function useDragReorder(
     [ids, layouts, lifted, targetIndex],
   );
 
+  const moveBy = useCallback((id: string, direction: -1 | 1) => {
+    // Never while a row is in the air: the drag owns the order until it drops.
+    if (liftedRef.current) return;
+    const target = stepTarget(idsRef.current, id, direction);
+    if (target != null) moveRef.current(id, target);
+  }, []);
+
   return {
     lifted,
     dragY,
@@ -436,5 +450,6 @@ export function useDragReorder(
     lift,
     drop,
     shiftFor,
+    moveBy,
   };
 }

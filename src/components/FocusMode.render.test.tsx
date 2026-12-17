@@ -77,7 +77,7 @@ it('five fast + taps on the count go 8 → 13 in the store, through 9 → 10', (
   useActiveWorkout.getState().patchSet(target.entryId, target.setId, { count: 8 });
 
   const view = renderFocus();
-  const plus = view.getByLabelText('+1 reps');
+  const plus = view.getByLabelText('+ 1 rep');
   for (let i = 0; i < 5; i++) fireEvent.press(plus);
 
   expect(current().set.count).toBe(13);
@@ -91,8 +91,8 @@ it('fast weight taps all land, both directions', () => {
   useActiveWorkout.getState().patchSet(target.entryId, target.setId, { weightKg: 40 });
 
   const view = renderFocus();
-  const plus = view.getAllByLabelText(/^\+\d+(\.\d+)? kg$/)[0];
-  const minus = view.getAllByLabelText(/^−\d+(\.\d+)? kg$|^-\d+(\.\d+)? kg$/)[0];
+  const plus = view.getAllByLabelText(/^\+ \d+(\.\d+)? kg$/)[0];
+  const minus = view.getAllByLabelText(/^− \d+(\.\d+)? kg$|^- \d+(\.\d+)? kg$/)[0];
   for (let i = 0; i < 3; i++) fireEvent.press(plus);
   fireEvent.press(minus);
   const step = Number(plus.props.accessibilityLabel.replace(/[^\d.]/g, ''));
@@ -101,7 +101,7 @@ it('fast weight taps all land, both directions', () => {
 
 it('a double-tap on DONE logs one set', () => {
   const view = renderFocus();
-  const done = view.getByLabelText('done');
+  const done = view.getByLabelText('Done');
   fireEvent.press(done);
   fireEvent.press(done);
   act(() => jest.advanceTimersByTime(1000));

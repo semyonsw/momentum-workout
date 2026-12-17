@@ -1,30 +1,41 @@
 /**
- * AiReviewScreen — a suggestion, opened, with every number on it editable.
+ * AiReviewScreen — a suggestion from the AI coach, opened, every number on it
+ * editable before anything is written.
  *
- *   ‹  AI SUGGESTION · EDIT                5 exercises · 16 sets
- *   Push____________________________
- *   Push · chest
- *   [ WHY  You did 4 × 8 at 60 kg on bench in each of … ]
- *   EXERCISES
- *   ┌ Bench press                    CHANGED  ✕ ┐
- *   │ was 4 × 8 · 60 kg                          │
- *   │ [− SETS 4 +] [− REPS 6 +] [− KG 65 +]      │
- *   └────────────────────────────────────────────┘
- *   ┆ + Add an exercise ┆
- *                          ( Discard ) ( ✓ Apply changes )
+ *   ‹ Back
+ *   Suggested changes                    5 exercises · 16 sets
+ *   Routine name  [ Push                         ]
+ *   ╭ Why ─────────────────────────────────────╮
+ *   │ You did all 6 reps on every set …        │
+ *   ╰──────────────────────────────────────────╯
+ *   What stood out   [ 5 exercises ] [ 16 sets ] [ 3 changes ]
+ *   Suggested changes
+ *   ╭ Bench press                     Changed  ╮
+ *   │ Was   3 × 6 · 80 kg                      │
+ *   │ New   3 × 5 · 82.5 kg                    │
+ *   │ ( Skip )  ( Edit numbers )               │
+ *   ╰──────────────────────────────────────────╯
+ *   ┆ + Add an exercise ┆        ( Discard suggestion )
+ *   [        Apply all suggestions        ]   ← pinned, the one primary
  *
  * ── THE MODEL PROPOSES, THE USER DISPOSES ──────────────────────────────────
  *
- * A suggestion is a draft, and this is the screen that makes it the user's: the
- * sets, the reps and the weight of every row on the same ± the rest of the app
- * uses, a row taken out or put back, one added from the library, the name
- * retyped. A number that now differs from the routine turns green-bright — the
- * app's one colour for "more than before" — so what Apply will change is visible
- * without reading the whole list. Nothing is written until the button.
+ * A suggestion is a draft and this is the screen that makes it the user's:
+ * every row's sets, reps and weight, a row skipped or kept, one added from the
+ * library, the name retyped. Nothing is written until the pinned button, and
+ * it applies the whole suggestion at once — the same single, undoable write it
+ * always was (`aiActions.applyProposal`). There is no per-row Apply: a row you
+ * do not want is `Skip`ped, which is the same decision said the other way.
  *
- * Every edit is saved to the proposal as it is made (`aiStore.updateProposal`),
- * so backing out to the chat and coming back finds the numbers where they were
- * left. The arithmetic of each edit is `lib/ai/aiProposal.ts`.
+ * ── 4.1: WAS AND NEW, IN WORDS ─────────────────────────────────────────────
+ *
+ * Each row used to be three `− value +` wells under the name — nine glyph
+ * buttons per row, the old numbers in faint strikethrough. Now a row reads as
+ * a table, `Was` over `New`, and its numbers open under `Edit numbers` as
+ * worded steppers (`SettingsKit.LabelledStepper`), each number also a button
+ * that types an exact value. The arithmetic of every edit is still
+ * `lib/ai/aiProposal.ts`, and every edit is saved to the proposal as it is
+ * made, so leaving for the chat and coming back finds it where it was left.
  */
 
 import { useMemo, useState } from 'react';
@@ -33,13 +44,21 @@ import { StatusBar } from 'expo-status-bar';
 
 import { KeyboardAwareScrollView } from '../components/KeyboardAware';
 import { BubblePressable } from '../components/bubbles';
-import { DashedAdd } from '../components/primitives';
-import { FloatingPair, GlassSurface, Lamps } from '../components/glass';
+import { Card, DashedAdd } from '../components/primitives';
+import { Lamps } from '../components/glass';
 import { Icon } from '../components/Icon';
 import { pressedStyle } from '../components/motion';
-import { Kicker } from '../components/primitives';
 import { NumberSheet } from '../components/NumberSheet';
 import { ScreenHeader } from '../components/ScreenHeader';
+import {
+  GUTTER,
+  LabelledStepper,
+  PINNED_CTA_CLEARANCE,
+  PagePill,
+  PinnedCta,
+  SectionHeading,
+  SmallPill,
+} from '../components/SettingsKit';
 import { Sheet } from '../components/Sheet';
 import { formatReps, formatRow, movedOnly } from '../components/AiProposalCard';
 import { useT } from '../hooks/useT';
@@ -58,11 +77,11 @@ import {
   type RowField,
 } from '../lib/ai/aiProposal';
 import { tap } from '../lib/feedback';
-import { stepperFontSize } from '../lib/stepperFont';
+import { numFont, uiFont } from '../lib/fonts';
 import { useAi } from '../state/aiStore';
 import { useLibrary } from '../state/libraryStore';
 import { useWorkoutHistory } from '../state/workoutHistoryStore';
-import { glass, glassTier, palette, radius, textGlow, tint } from '../theme/tokens';
+import { card, field, palette, radius } from '../theme/tokens';
 
 export interface AiReviewScreenProps {
   proposalId: string;
@@ -79,11 +98,12 @@ export function AiReviewScreen({ proposalId, onBack, onAccept, onDiscard }: AiRe
   const lastWeights = useMemo(() => nextStartWeights(exercises, workouts), [exercises, workouts]);
   const [picking, setPicking] = useState(false);
   const [typing, setTyping] = useState<{ key: string; field: RowField } | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
 
   if (!stored) {
     return (
       <View className="flex-1 bg-bg">
-        <ScreenHeader kicker={t('AI suggestion')} onBack={onBack} bordered={false} />
+        <ScreenHeader kicker={t('AI suggestion')} onBack={onBack} />
       </View>
     );
   }
@@ -93,29 +113,35 @@ export function AiReviewScreen({ proposalId, onBack, onAccept, onDiscard }: AiRe
   const update = (next: ReviewProposal) => useAi.getState().updateProposal(proposalId, next);
   const taken = new Set(proposal.rows.map((row) => row.exerciseId).filter(Boolean));
   const typingRow = typing ? proposal.rows.find((r) => r.key === typing.key) : undefined;
+  const findings = [
+    { value: String(totals.exercises), label: t('Exercises') },
+    { value: String(totals.sets), label: t('Sets in total') },
+    ...(isNew ? [] : [{ value: String(totals.changes), label: t('Changes') }]),
+  ];
 
   return (
     <View className="flex-1 bg-bg">
       <StatusBar style="light" />
       <Lamps section="Workout" />
       <ScreenHeader
-        kicker={isNew ? t('AI suggestion · new routine') : t('AI suggestion · edit')}
-        kickerTone="green"
-        subtitle={t('{exercises} exercises · {sets} sets', {
+        kicker={isNew ? t('New routine') : t('Suggested changes')}
+        subtitle={t('From your AI coach · {exercises} exercises · {sets} sets', {
           exercises: totals.exercises,
           sets: totals.sets,
         })}
         onBack={onBack}
-        bordered={false}
       />
 
       <KeyboardAwareScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingBottom: 140 }}
+        contentContainerStyle={{ paddingBottom: PINNED_CTA_CLEARANCE }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <View className="mx-lg mt-sm border-b border-b-hairline pb-xs">
+        <View style={{ marginHorizontal: GUTTER, gap: 6 }}>
+          <Text style={{ ...uiFont(400), fontSize: 13, color: palette.inkMuted }}>
+            {t('Routine name')}
+          </Text>
           <TextInput
             value={proposal.name}
             onChangeText={(name) => update(renameProposal(proposal, name))}
@@ -124,66 +150,114 @@ export function AiReviewScreen({ proposalId, onBack, onAccept, onDiscard }: AiRe
             placeholder={t('Routine name')}
             placeholderTextColor={palette.inkFaint}
             style={{
-              fontSize: 30,
-              lineHeight: 36,
-              letterSpacing: -0.8,
-              fontWeight: '600',
+              height: 52,
+              paddingHorizontal: 16,
+              borderRadius: radius.row,
+              borderWidth: 1,
+              borderColor: palette.hairline,
+              backgroundColor: field,
+              ...uiFont(500),
+              fontSize: 17,
               color: palette.ink,
-              padding: 0,
             }}
           />
+          {proposal.focus ? (
+            <Text style={{ ...uiFont(400), fontSize: 13, color: palette.inkMuted }}>
+              {proposal.focus}
+            </Text>
+          ) : null}
         </View>
-        {proposal.focus ? (
-          <Text className="mx-lg mt-sm text-label text-ink-muted">{proposal.focus}</Text>
-        ) : null}
 
         {proposal.why ? (
-          <GlassSurface tier="well" radius={radius.row} flat className="mx-lg mt-lg">
-            <View className="p-lg">
-              <Kicker tone="green">{t('Why')}</Kicker>
-              <Text style={{ fontSize: 14, lineHeight: 20 }} className="mt-xs text-ink-muted">
-                {proposal.why}
-              </Text>
-            </View>
-          </GlassSurface>
+          <View style={{ marginHorizontal: GUTTER, marginTop: 16 }}>
+            <Card>
+              <View style={{ padding: 18, gap: 6 }}>
+                <Text style={{ ...uiFont(600), fontSize: 13, color: palette.greenBright }}>
+                  {t('Why')}
+                </Text>
+                <Text style={{ ...uiFont(400), fontSize: 15, lineHeight: 21, color: palette.ink }}>
+                  {proposal.why}
+                </Text>
+              </View>
+            </Card>
+          </View>
         ) : null}
 
-        <Kicker className="mx-lg mb-xs mt-xl">{t('Exercises')}</Kicker>
-        <Text className="mx-lg mb-md text-label text-ink-faint">
+        <SectionHeading>{t('What stood out')}</SectionHeading>
+        <View className="flex-row" style={{ marginHorizontal: GUTTER, gap: 10 }}>
+          {findings.map((finding) => (
+            <View
+              key={finding.label}
+              style={{
+                flex: 1,
+                padding: 14,
+                borderRadius: radius.card,
+                borderWidth: 1,
+                borderColor: card.border,
+                backgroundColor: card.fill,
+              }}
+            >
+              <Text style={{ ...numFont(700), fontSize: 24, lineHeight: 30, color: palette.ink }}>
+                {finding.value}
+              </Text>
+              <Text style={{ ...uiFont(500), fontSize: 14, color: palette.inkSecondary }}>
+                {finding.label}
+              </Text>
+            </View>
+          ))}
+        </View>
+
+        <SectionHeading>{isNew ? t('Exercises') : t('Suggested changes')}</SectionHeading>
+        <Text
+          style={{
+            ...uiFont(400),
+            fontSize: 13,
+            lineHeight: 18,
+            color: palette.inkMuted,
+            marginHorizontal: GUTTER,
+            marginBottom: 10,
+          }}
+        >
           {t(
             'A weight here is where the exercise starts. Once it has been logged, each session opens on what you last lifted.',
           )}
         </Text>
 
-        <View className="mx-lg" style={{ gap: 10 }}>
+        <View style={{ marginHorizontal: GUTTER, gap: 10 }}>
           {proposal.rows.map((row) => (
             <RowCard
               key={row.key}
               row={row}
               isNew={isNew}
+              editing={editing === row.key}
+              onEdit={() => setEditing(editing === row.key ? null : row.key)}
               onStep={(field, direction) => {
                 tap();
                 update(stepRow(proposal, row.key, field, direction));
               }}
               onType={(field) => setTyping({ key: row.key, field })}
-              onRemove={() => update(removeRow(proposal, row.key))}
-              onKeep={() => update(keepRow(proposal, row.key))}
+              onSkip={() => {
+                tap();
+                if (editing === row.key) setEditing(null);
+                update(removeRow(proposal, row.key));
+              }}
+              onKeep={() => {
+                tap();
+                update(keepRow(proposal, row.key));
+              }}
             />
           ))}
         </View>
 
-        <View className="mx-lg mt-md">
+        <View style={{ marginHorizontal: GUTTER, marginTop: 12 }}>
           <DashedAdd label={t('Add an exercise')} onPress={() => setPicking(true)} />
         </View>
+        <PagePill label={t('Discard suggestion')} onPress={onDiscard} />
       </KeyboardAwareScrollView>
 
-      <FloatingPair
-        secondary={{ label: t('Discard'), onPress: onDiscard }}
-        primary={{
-          label: isNew ? t('Add to routines') : t('Apply changes'),
-          icon: 'check',
-          onPress: onAccept,
-        }}
+      <PinnedCta
+        label={isNew ? t('Add to routines') : t('Apply all suggestions')}
+        onPress={onAccept}
       />
 
       {picking ? (
@@ -241,275 +315,208 @@ const FIELD_LABEL: Record<RowField, string> = { sets: 'Sets', reps: 'Reps', weig
 function RowCard({
   row,
   isNew,
+  editing,
+  onEdit,
   onStep,
   onType,
-  onRemove,
+  onSkip,
   onKeep,
 }: {
   row: ProposalRow;
   isNew: boolean;
+  editing: boolean;
+  onEdit: () => void;
   onStep: (field: RowField, direction: 1 | -1) => void;
   onType: (field: RowField) => void;
-  onRemove: () => void;
+  onSkip: () => void;
   onKeep: () => void;
 }) {
   const t = useT();
   const state = rowStatus(row);
   const kg = t('kg');
   const bw = t('BW');
-  const removed = state === 'removed';
+  const skipped = state === 'removed';
   // Moved and nothing else: its `was` would repeat its own numbers — `movedOnly`.
   const moved = movedOnly(row);
   const tag =
     row.exerciseId == null
-      ? t('new to library')
+      ? t('New to library')
       : isNew
         ? null
         : state === 'same'
           ? null
           : moved
-            ? t('moved')
-            : t(state);
+            ? t('Moved')
+            : state === 'removed'
+              ? t('Skipped')
+              : state === 'new'
+                ? t('Added')
+                : t('Changed');
+  const showWas = row.was != null && ((state === 'changed' && !moved) || skipped);
+  const differs = (a: number | undefined, b: number | undefined) => row.was != null && a !== b;
 
-  return (
-    <GlassSurface
-      tier="card"
-      radius={radius.row}
-      shadow={removed ? 'none' : 'e1'}
-      dashed={removed}
-      tint={removed ? glass.ghost : undefined}
-      flat
-    >
-      <View style={{ padding: 14 }}>
-        <View className="flex-row items-center">
-          <View className="flex-1 pr-sm">
-            <Text
-              numberOfLines={2}
-              style={{
-                fontSize: 16,
-                lineHeight: 22,
-                textDecorationLine: removed ? 'line-through' : 'none',
-              }}
-              className={['font-medium', removed ? 'text-ink-faint' : 'text-ink'].join(' ')}
-            >
-              {row.name}
-            </Text>
-            {row.was && ((state === 'changed' && !moved) || removed) ? (
-              <Text className="mt-[2px] text-[12.5px] tabular-nums text-ink-faint">
-                {t('was {value}', { value: formatRow(row.was, kg, bw) })}
-              </Text>
-            ) : null}
-          </View>
-          {tag ? (
-            <View
-              style={{
-                height: 20,
-                paddingHorizontal: 8,
-                justifyContent: 'center',
-                borderRadius: radius.pill,
-                borderWidth: 1,
-                borderColor: removed ? 'rgba(236,241,238,0.07)' : glass.greenEdge,
-                backgroundColor: removed ? 'rgba(236,241,238,0.04)' : tint(0.16),
-              }}
-            >
-              <Text
-                style={{ fontSize: 12.5, letterSpacing: 0.9 }}
-                className={[
-                  'font-semibold uppercase',
-                  removed ? 'text-ink-muted' : 'text-green-bright',
-                ].join(' ')}
-              >
-                {tag}
-              </Text>
-            </View>
-          ) : null}
-          {removed ? (
-            <BubblePressable
-              onPress={onKeep}
-              radius="pill"
-              hitSlop={6}
-              accessibilityRole="button"
-              accessibilityLabel={t('Keep')}
-              style={(s) => [
-                pressedStyle(s),
-                { height: 32, justifyContent: 'center', paddingLeft: 12 },
-              ]}
-            >
-              <Text className="text-label font-semibold text-green-bright">{t('Keep')}</Text>
-            </BubblePressable>
-          ) : (
-            <BubblePressable
-              onPress={onRemove}
-              radius="pill"
-              hitSlop={6}
-              accessibilityRole="button"
-              accessibilityLabel={t('Remove {name}', { name: row.name })}
-              style={(s) => [
-                pressedStyle(s),
-                {
-                  marginLeft: 8,
-                  height: 32,
-                  width: 32,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderRadius: radius.pill,
-                  backgroundColor: 'rgba(236,241,238,0.05)',
-                },
-              ]}
-            >
-              <Icon name="x" size={14} color={palette.inkMuted} />
-            </BubblePressable>
-          )}
-        </View>
-
-        {removed ? null : (
-          <View className="mt-md flex-row" style={{ gap: 8 }}>
-            <Stepper
-              label={t('Sets')}
-              value={String(row.sets)}
-              differs={row.was != null && row.sets !== row.was.sets}
-              onStep={(d) => onStep('sets', d)}
-              onType={() => onType('sets')}
-            />
-            <Stepper
-              label={t('Reps')}
-              value={formatReps(row)}
-              differs={
-                row.was != null &&
-                (row.reps !== row.was.reps || (row.repsMin ?? null) !== (row.was.repsMin ?? null))
-              }
-              locked={row.repsLocked}
-              onStep={(d) => onStep('reps', d)}
-              onType={() => onType('reps')}
-            />
-            <Stepper
-              label={t('Kg')}
-              value={row.weightKg > 0 ? String(row.weightKg) : bw}
-              differs={row.was != null && row.weightKg !== row.was.weightKg}
-              locked={row.weightLocked}
-              onStep={(d) => onStep('weightKg', d)}
-              onType={() => onType('weightKg')}
-            />
-          </View>
-        )}
-      </View>
-    </GlassSurface>
-  );
-}
-
-function Stepper({
-  label,
-  value,
-  differs,
-  locked = false,
-  onStep,
-  onType,
-}: {
-  label: string;
-  value: string;
-  differs: boolean;
-  /** The app owns this number (a ladder's reps, a bodyweight exercise's kg). */
-  locked?: boolean;
-  onStep: (direction: 1 | -1) => void;
-  onType: () => void;
-}) {
-  const t = useT();
   return (
     <View
       style={{
-        flex: 1,
-        borderRadius: 14,
-        paddingVertical: 8,
-        paddingHorizontal: 6,
-        borderWidth: 1,
-        borderColor: differs ? tint(0.28) : glassTier.well.border,
-        backgroundColor: differs ? tint(0.1) : glassTier.well.tint,
-        opacity: locked ? 0.45 : 1,
+        padding: 16,
+        gap: 10,
+        borderRadius: radius.card,
+        borderWidth: editing ? 1.5 : 1,
+        borderStyle: skipped ? 'dashed' : 'solid',
+        borderColor: editing ? palette.green : card.border,
+        backgroundColor: card.fill,
+        opacity: skipped ? 0.7 : 1,
       }}
     >
-      <Text
-        maxFontSizeMultiplier={1.3}
-        style={{ fontSize: 12.5, letterSpacing: 1 }}
-        className="text-center font-semibold uppercase text-ink-faint"
-      >
-        {label}
-      </Text>
-      <View className="mt-xs flex-row items-center justify-between">
-        <StepButton
-          sign="minus"
-          disabled={locked}
-          label={t('Less {label}', { label })}
-          onPress={() => onStep(-1)}
-        />
-        {/* A TAP types the exact value too: the hold had no visible twin, and a
-            number between two steppers is where a thumb goes to type one. */}
-        <BubblePressable
-          onPress={locked ? undefined : onType}
-          onLongPress={locked ? undefined : onType}
-          disabled={locked}
-          accessibilityRole="adjustable"
-          accessibilityLabel={`${label} ${value}`}
-          style={{ flex: 1, alignItems: 'center' }}
+      <View className="flex-row items-center" style={{ gap: 8 }}>
+        <Text
+          numberOfLines={2}
+          style={{
+            ...uiFont(600),
+            flex: 1,
+            fontSize: 17,
+            lineHeight: 22,
+            color: skipped ? palette.inkMuted : palette.ink,
+          }}
         >
+          {row.name}
+        </Text>
+        {tag ? (
           <Text
-            numberOfLines={1}
-            maxFontSizeMultiplier={1.3}
-            style={[
-              { fontSize: stepperFontSize(value), lineHeight: 22 },
-              differs ? textGlow.live : null,
-            ]}
-            className={[
-              'font-semibold tabular-nums',
-              differs ? 'text-green-bright' : 'text-ink',
-            ].join(' ')}
+            style={{
+              ...uiFont(600),
+              fontSize: 13,
+              color: skipped ? palette.inkMuted : palette.greenBright,
+            }}
           >
-            {value}
+            {tag}
           </Text>
-        </BubblePressable>
-        <StepButton
-          sign="plus"
-          disabled={locked}
-          label={t('More {label}', { label })}
-          onPress={() => onStep(1)}
-        />
+        ) : null}
       </View>
+
+      <View
+        style={{
+          borderRadius: radius.row,
+          backgroundColor: 'rgba(236,241,238,0.04)',
+          paddingHorizontal: 12,
+          paddingVertical: 4,
+        }}
+      >
+        {showWas && row.was ? (
+          <TableLine label={t('Was')} value={formatRow(row.was, kg, bw)} />
+        ) : null}
+        {skipped ? null : (
+          <TableLine
+            label={showWas ? t('New') : t('Plan')}
+            value={formatRow(row, kg, bw)}
+            accent={showWas || (!isNew && state === 'new')}
+            ruled={showWas}
+          />
+        )}
+      </View>
+
+      {skipped ? (
+        <View className="flex-row items-center justify-between">
+          <Text style={{ ...uiFont(500), fontSize: 14, color: palette.inkMuted }}>
+            {t('Left out when you apply')}
+          </Text>
+          <SmallPill label={t('Keep')} onPress={onKeep} />
+        </View>
+      ) : (
+        <View className="flex-row" style={{ gap: 8 }}>
+          <SmallPill
+            label={t('Skip')}
+            accessibilityLabel={t('Skip {name}', { name: row.name })}
+            onPress={onSkip}
+            grow
+          />
+          <SmallPill
+            label={editing ? t('Done editing') : t('Edit numbers')}
+            accessibilityLabel={`${editing ? t('Done editing') : t('Edit numbers')}: ${row.name}`}
+            onPress={onEdit}
+            grow
+          />
+        </View>
+      )}
+
+      {editing && !skipped ? (
+        <View style={{ borderTopWidth: 1, borderTopColor: palette.hairline }}>
+          <LabelledStepper
+            label={t('Sets')}
+            value={String(row.sets)}
+            lessLabel={t('1 fewer')}
+            moreLabel={t('1 more')}
+            highlight={differs(row.sets, row.was?.sets)}
+            onLess={() => onStep('sets', -1)}
+            onMore={() => onStep('sets', 1)}
+            onType={() => onType('sets')}
+          />
+          <LabelledStepper
+            label={t('Reps')}
+            value={formatReps(row)}
+            lessLabel={t('1 fewer')}
+            moreLabel={t('1 more')}
+            disabled={row.repsLocked}
+            note={row.repsLocked ? t('Set by the exercise') : undefined}
+            highlight={
+              row.was != null &&
+              (row.reps !== row.was.reps || (row.repsMin ?? null) !== (row.was.repsMin ?? null))
+            }
+            onLess={() => onStep('reps', -1)}
+            onMore={() => onStep('reps', 1)}
+            onType={() => onType('reps')}
+          />
+          <LabelledStepper
+            label={t('Weight')}
+            value={row.weightKg > 0 ? `${row.weightKg} ${kg}` : bw}
+            lessLabel={t('{amount} less', { amount: `2.5 ${kg}` })}
+            moreLabel={t('{amount} more', { amount: `2.5 ${kg}` })}
+            disabled={row.weightLocked}
+            note={row.weightLocked ? t('Set by the exercise') : undefined}
+            highlight={differs(row.weightKg, row.was?.weightKg)}
+            onLess={() => onStep('weightKg', -1)}
+            onMore={() => onStep('weightKg', 1)}
+            onType={() => onType('weightKg')}
+          />
+        </View>
+      ) : null}
     </View>
   );
 }
 
-function StepButton({
-  sign,
-  disabled,
+/** One line of a row's Was / New table. */
+function TableLine({
   label,
-  onPress,
+  value,
+  accent = false,
+  ruled = false,
 }: {
-  sign: 'plus' | 'minus';
-  disabled: boolean;
   label: string;
-  onPress: () => void;
+  value: string;
+  accent?: boolean;
+  ruled?: boolean;
 }) {
-  const plus = sign === 'plus';
   return (
-    <BubblePressable
-      onPress={onPress}
-      disabled={disabled}
-      radius="pill"
-      hitSlop={6}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={(s) => [
-        pressedStyle(s),
-        {
-          height: 30,
-          width: 30,
-          alignItems: 'center',
-          justifyContent: 'center',
-          borderRadius: radius.pill,
-          backgroundColor: plus ? tint(0.16) : 'rgba(236,241,238,0.06)',
-        },
-      ]}
+    <View
+      className="flex-row items-center justify-between"
+      style={{
+        minHeight: 32,
+        gap: 10,
+        borderTopWidth: ruled ? 1 : 0,
+        borderTopColor: palette.hairline,
+      }}
     >
-      <Icon name={sign} size={14} color={plus ? palette.greenBright : palette.inkMuted} />
-    </BubblePressable>
+      <Text style={{ ...uiFont(400), fontSize: 14, color: palette.inkMuted }}>{label}</Text>
+      <Text
+        numberOfLines={1}
+        style={{
+          ...numFont(accent ? 700 : 600),
+          fontSize: 14,
+          color: accent ? palette.greenBright : palette.inkSecondary,
+        }}
+      >
+        {value}
+      </Text>
+    </View>
   );
 }

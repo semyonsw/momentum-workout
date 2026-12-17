@@ -74,9 +74,12 @@ import {
 } from '../lib/units';
 import type { RestTimerApi } from '../hooks/useRestTimer';
 import { useMotionScale } from '../hooks/useMotionScale';
-import { curve, motion, palette, radius, tint } from '../theme/tokens';
+import { LinearGradient } from 'expo-linear-gradient';
+import { numFont, uiFont } from '../lib/fonts';
+import { restNote } from '../lib/sessionCopy';
+import { useSettings } from '../state/settingsStore';
+import { chip, curve, gradientFill, motion, onFill, palette, radius } from '../theme/tokens';
 import { FocusNudge } from './FocusNudge';
-import { Icon } from './Icon';
 import { SecondPulse, Stagger, usePressScale } from './motion';
 import { RollingNumber } from './RollingNumber';
 import { RunningText } from './RunningText';
@@ -155,6 +158,7 @@ export function FocusRest({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [arrive]);
 
+  const beepSeconds = useSettings((st) => st.beepSeconds);
   const clockColor = isPaused ? palette.inkMuted : finalTen ? palette.greenBright : palette.ink;
   /* Memoized, both: this re-renders on every second of the rest, and a fresh
      interpolation or style is a fresh prop for the native node or the memoized
@@ -169,7 +173,7 @@ export function FocusRest({
     [arrive],
   );
   const clockStyle = useMemo(
-    () => ({ fontSize: 88, letterSpacing: -3, fontWeight: '600' as const, color: clockColor }),
+    () => ({ ...numFont(800), fontSize: 100, letterSpacing: -3, color: clockColor }),
     [clockColor],
   );
 
@@ -185,7 +189,7 @@ export function FocusRest({
           >
             <RollingNumber
               value={formatCountdown(remaining)}
-              lineHeight={96}
+              lineHeight={108}
               duration={320}
               accessibilityLabel={
                 isPaused
@@ -202,14 +206,22 @@ export function FocusRest({
             >
               {restLabel(source, isPaused, t)}
             </Text>
+            <Text
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.3}
+              style={{ ...uiFont(400), fontSize: 15, color: palette.inkSecondary, marginTop: 2 }}
+            >
+              {t('of {clock}', { clock: formatCountdown(totalSeconds) })}
+            </Text>
           </RestRing>
         </SecondPulse>
 
-        {/* Under the ring, 48 high: minus before plus, the order every other ±
-            in the app uses, and `Skip` lit because it is the one that ends it. */}
-        <View className="mt-[20px] flex-row items-center" style={{ gap: 10 }}>
+        {/* Under the ring, 72 high and every one a word (4.1): minus before plus,
+            the order every other ± in the app uses, and `Skip rest` filled
+            because it is the one that ends it. `Pause` sits under them. */}
+        <View className="mt-[20px] flex-row self-stretch px-lg" style={{ gap: 10 }}>
           <RestControl
-            label={`−${stepSeconds}`}
+            label={`−${t('{seconds} s', { seconds: stepSeconds })}`}
             onPress={() => add(-stepSeconds)}
             accessibilityLabel={t('Shorten {what} by {seconds} seconds', {
               what: restLabel(source, false, t),
@@ -217,7 +229,7 @@ export function FocusRest({
             })}
           />
           <RestControl
-            label={`+${stepSeconds}`}
+            label={`+${t('{seconds} s', { seconds: stepSeconds })}`}
             onPress={() => add(stepSeconds)}
             accessibilityLabel={t('Lengthen {what} by {seconds} seconds', {
               what: restLabel(source, false, t),
@@ -225,12 +237,28 @@ export function FocusRest({
             })}
           />
           <RestControl
-            icon={isPaused ? 'play' : 'pause'}
+            label={t('Skip rest')}
+            lit
+            flex={1.4}
+            onPress={skip}
+            accessibilityLabel={t('Skip rest')}
+          />
+        </View>
+        <View className="mt-[10px]">
+          <RestControl
+            label={isPaused ? t('Resume') : t('Pause')}
+            height={56}
+            flex={0}
             onPress={isPaused ? resume : pause}
             accessibilityLabel={isPaused ? t('Resume rest') : t('Pause rest')}
           />
-          <RestControl label={t('Skip')} lit onPress={skip} accessibilityLabel={t('Skip rest')} />
         </View>
+        <Text
+          maxFontSizeMultiplier={1.3}
+          style={{ ...uiFont(400), fontSize: 14, color: palette.inkMuted, marginTop: 10 }}
+        >
+          {t(restNote(beepSeconds))}
+        </Text>
       </Animated.View>
 
       {/* The clock is at the top and the work is at the bottom, with the free
@@ -410,14 +438,16 @@ function RestRing({
  */
 function RestControl({
   label,
-  icon,
   lit = false,
+  flex = 1,
+  height = 72,
   onPress,
   accessibilityLabel,
 }: {
-  label?: string;
-  icon?: 'play' | 'pause';
+  label: string;
   lit?: boolean;
+  flex?: number;
+  height?: number;
   onPress: () => void;
   accessibilityLabel: string;
 }) {
@@ -427,34 +457,40 @@ function RestControl({
       onPress={onPress}
       onPressIn={press.onPressIn}
       onPressOut={press.onPressOut}
-      hitSlop={6}
+      hitSlop={4}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      style={flex > 0 ? { flex } : undefined}
     >
       <Animated.View
         style={{
-          height: 48,
-          minWidth: 48,
-          paddingHorizontal: icon ? 0 : lit ? 22 : 20,
-          borderRadius: 9999,
+          height,
+          paddingHorizontal: 22,
+          borderRadius: 22,
+          overflow: 'hidden',
           alignItems: 'center',
           justifyContent: 'center',
-          borderWidth: 1,
-          borderColor: lit ? tint(0.3) : palette.hairline,
-          backgroundColor: lit ? tint(0.12) : 'rgba(236,241,238,0.03)',
+          backgroundColor: lit ? undefined : chip,
           transform: press.style.transform,
         }}
       >
-        {icon ? <Icon name={icon} size={18} color={palette.ink} /> : null}
-        {label ? (
-          <Text
-            maxFontSizeMultiplier={1.3}
-            style={{ fontSize: 15, color: lit ? palette.greenBright : palette.inkMuted }}
-            className={lit ? 'font-semibold tabular-nums' : 'font-medium tabular-nums'}
-          >
-            {label}
-          </Text>
+        {lit ? (
+          <LinearGradient
+            {...gradientFill()}
+            style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+          />
         ) : null}
+        <Text
+          maxFontSizeMultiplier={1.2}
+          numberOfLines={1}
+          style={{
+            ...(lit ? uiFont(700) : numFont(700)),
+            fontSize: 18,
+            color: lit ? onFill : palette.ink,
+          }}
+        >
+          {label}
+        </Text>
       </Animated.View>
     </Pressable>
   );
@@ -515,12 +551,25 @@ function UpNextCard({
           numberOfLines={1}
           className="flex-1 text-micro font-semibold uppercase text-green-bright"
         >
-          {isNewExercise ? `${t('Up next')} · ${t('new machine')}` : t('Up next')}
+          {isNewExercise ? `${t('Next')} · ${t('new machine')}` : t('Next')}
         </Text>
         {onPress ? (
-          <Text maxFontSizeMultiplier={1.3} className="ml-md text-title text-ink-faint">
-            {isOpen ? '×' : '±'}
-          </Text>
+          <View
+            style={{
+              height: 44,
+              paddingHorizontal: 16,
+              borderRadius: 9999,
+              backgroundColor: chip,
+              justifyContent: 'center',
+            }}
+          >
+            <Text
+              maxFontSizeMultiplier={1.3}
+              style={{ ...uiFont(600), fontSize: 15, color: palette.ink }}
+            >
+              {isOpen ? t('Close') : t('Change')}
+            </Text>
+          </View>
         ) : null}
       </View>
       <RunningText

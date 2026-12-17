@@ -1,81 +1,76 @@
 /**
- * SequenceScreen — the order you train in, if you train in one.
+ * SequenceScreen — "Routine order": the order you train in, if you train in one.
  *
  *   ┌──────────────────────────────────────────────┐
- *   │ ‹  TRAINING SEQUENCE        [ + Add a step ] │
- *   │ ┌──────────────────────────────────────────┐ │
- *   │ │ Use this sequence                  [ o ] │ │
- *   │ └──────────────────────────────────────────┘ │
- *   │ THE ORDER · 3 STEPS                          │
- *   │ ┌──────────────────────────────────────────┐ │
- *   │ │ ⋮⋮ (1) Push              [Make next]  ✕  │ │
- *   │ │        5 exercises · 15 sets             │ │
- *   │ │ ⋮⋮ (2) Pull + swimming      NEXT      ✕  │ │
- *   │ │ ⋮⋮ (3) Push              [Make next]  ✕  │ │
- *   │ │        make it different                 │ │
- *   │ └──────────────────────────────────────────┘ │
- *   │            Start the sequence over           │
+ *   │ ( ‹ Back )                                   │
+ *   │ Routine order                                │
+ *   │ ╭ Use this order                  ( ✓ On ) ╮ │
+ *   │ │ Home shows the next routine from this list.│
+ *   │ THE ORDER                 4 steps, then back │
+ *   │ ⋮⋮ (1) Push day A                 ( ✓ Next up )│
+ *   │    ( Move up ) ( Move down ) ( Remove )  Open ›│
+ *   │ ⋮⋮ (2) Pull day A                ( Make next ) │
+ *   │    Same routine as step 1.  Make a separate copy│
+ *   │ ( + Add a step )  ( Start again from step 1 ) │
+ *   │ ╭────────────── ✓ Save order ──────────────╮ │  ← pinned
  *   └──────────────────────────────────────────────┘
  *
  * OFF AND EMPTY BY DEFAULT. This screen exists for the person who does follow a
  * fixed order — push, pull, push, boxing — and it stays out of the way of the
- * person who decides in the changing room. Nothing here is required to use the
- * app: with the toggle off, the home screen simply lists every routine.
+ * person who decides in the changing room. With it off, Home simply lists every
+ * routine.
  *
  * The decisions worth keeping:
  *
  *  • A STEP IS A ROUTINE, AND REPEATS ARE THE POINT. `push → pull → push` is
- *    three steps, two of them the same routine. So steps are added from a list of
- *    routines and identified by position, never deduplicated.
- *  • THE ORDER IS A QUEUE, NOT A CALENDAR. `NEXT` marks the step whose turn it is,
- *    and it advances when a workout from that step is finished — never when the
- *    week does. `Make next` moves the mark by hand, which is what "actually, I
- *    did pull yesterday" needs.
- *  • TAPPING A ROW OPENS ITS ROUTINE, AND ONLY `Make next` MOVES THE MARK
- *    (redesign #18). The whole row used to move the mark, silently — the biggest
- *    target on the screen did the least expected thing, and opening the routine
- *    was a small text link underneath. A row is a routine; tapping it opens it,
- *    as it does in the Routines list.
- *  • A REPEATED ROUTINE IS STILL ONE ROUTINE, until you say otherwise. That is
- *    right for `push → pull → push` and wrong for a twelve-step loop with three
- *    back days in it, which is the whole reason somebody builds a long loop: the
- *    three back days are variations on a theme, not the same six exercises three
- *    times. `Make it different` gives THIS step its own copy of the routine and
- *    leaves every other step pointing at the original, so the next thing the user
- *    does — swapping two exercises in the editor it opens — changes one step of
- *    the loop and not three. It only appears on a step whose routine is repeated,
- *    because a step that is already unique has nothing to be separated from.
- *  • THE GRIP DRAGS, AS IT DOES IN THE ROUTINE EDITOR. This used to be ⌃ / ⌄
- *    per row, on the grounds that a short list opened rarely did not need a
- *    gesture. The row now carries a number, a name, a sub-line and `Make next`,
- *    and two 30 dp arrows beside all that left the name a word and a half; the
- *    ⋮⋮ grip is one mark, it is the reorder vocabulary the rest of the app
- *    already uses (`hooks/useDragReorder.ts`), and screen readers keep the
- *    one-place moves as accessibility actions on it. The store still moves one
- *    place at a time — a drag is a run of those (`lib/sequenceSteps.ts`).
- *  • `+ Add a step` IS ONE BUTTON, opening a sheet of routines. It used to be the
- *    whole routine list, printed under the order, forever — a second list as long
- *    as the first for an action taken once per step. It sits in the header, not
- *    under the last step, so a long loop never pushes it off the screen.
+ *    three steps, two of them the same routine, identified by position and never
+ *    deduplicated.
+ *  • THE ORDER IS A QUEUE, NOT A CALENDAR. `Next up` marks the step whose turn it
+ *    is and advances when a workout from it is finished; `Make next` moves the
+ *    mark by hand ("actually, I did pull yesterday").
+ *  • EVERY ACTION IS A LABELLED BUTTON (4.1). The row used to open its routine on
+ *    a tap of its body, reorder by a hold on a ⋮⋮ grip and remove by a bare ✕.
+ *    Now each step has a second row of words: `Move up`, `Move down`, `Remove`,
+ *    `Open ›`. The grip's hold-and-slide stays as a shortcut for a long move —
+ *    the same `useDragReorder` as the routine editor — but nothing needs it. The
+ *    store still moves one place at a time; a drag is a run of those
+ *    (`lib/sequenceSteps.ts`), and a button is exactly one.
+ *  • A REPEATED ROUTINE IS STILL ONE ROUTINE, until you say otherwise. `Make a
+ *    separate copy` (4.0's lowercase "make it different") gives THIS step its own
+ *    copy and leaves every other step on the original, and the line says which
+ *    step it repeats, so the reason for the button is on screen beside it.
+ *  • `Add a step` IS ONE BUTTON under the list, opening a sheet of routines. The
+ *    header no longer carries it: the family design gives a screen one primary
+ *    action at the bottom, and here that is `Save order`.
+ *  • `Save order` SAVES NOTHING NEW. Every change on this screen is written as it
+ *    is made (the props go straight to the store), as before; the pinned button
+ *    is the screen's "done", and it goes back. REJECTED: a draft held here and
+ *    committed on Save — Back would then have to ask about discarding, and a
+ *    queue edited in the changing room is edited to be used now.
  */
 
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { Pressable } from '../components/Pressable';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BubblePressable } from '../components/bubbles';
 import { Icon } from '../components/Icon';
-import { ReorderRow } from '../components/ReorderRow';
+import { Pressable } from '../components/Pressable';
+import { ReorderRow, RowPill } from '../components/ReorderRow';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { Sheet, SheetCancel } from '../components/Sheet';
 import { pressedStyle } from '../components/motion';
-import { AddRow, Kicker, ListCard, Separator, TextButton, Toggle } from '../components/primitives';
+import { Card, GradientFill, PrimaryButton, Separator } from '../components/primitives';
 import { useDragAutoScroll } from '../hooks/useDragAutoScroll';
 import { useDragReorder, type CardLayout } from '../hooks/useDragReorder';
-import { commit, tap, undo } from '../lib/feedback';
-import { stepIndexOf, stepKey, swapsToMove } from '../lib/sequenceSteps';
 import { usePlural, useT } from '../hooks/useT';
+import { commit, tap, undo } from '../lib/feedback';
+import { numFont, uiFont } from '../lib/fonts';
+import { moveAvailability } from '../lib/routineMoves';
+import { stepIndexOf, stepKey, swapsToMove } from '../lib/sequenceSteps';
 import { useLeaveGuard } from '../navigation/leaveGuard';
-import { palette, tint } from '../theme/tokens';
+import { chip, ctaSlot, onFill, palette } from '../theme/tokens';
 import type { ID, Routine, TrainingSequence } from '../types/models';
 
 interface SequenceScreenProps {
@@ -88,17 +83,12 @@ interface SequenceScreenProps {
   onRemoveStep: (index: number) => void;
   onMoveStep: (index: number, direction: -1 | 1) => void;
   onSetCursor: (index: number) => void;
-  /**
-   * Open a step's routine in the editor. A TAP ON THE ROW does this (#18) — it is
-   * the way to change what a step contains, and the one thing a row should do.
-   */
+  /** Open a step's routine in the editor — the step's `Open ›`. */
   onEditStep: (routineId: ID) => void;
   /**
-   * Give this step its own copy of its routine, and open it.
-   *
-   * By INDEX, not by routine id, because that is what makes it one step: the same
-   * routine at steps 2 and 7 is two steps, and varying the first must leave the
-   * second exactly where it was.
+   * Give this step its own copy of its routine, and open it. By INDEX, not by
+   * routine id: the same routine at steps 2 and 7 is two steps, and varying the
+   * first must leave the second exactly where it was.
    */
   onVaryStep: (index: number) => void;
 }
@@ -116,24 +106,16 @@ export function SequenceScreen({
   onVaryStep,
 }: SequenceScreenProps) {
   const t = useT();
-  const countedSteps = usePlural();
+  const counted = usePlural();
+  const insets = useSafeAreaInsets();
   const byId = new Map(routines.map((r) => [r.id, r]));
   const steps = sequence.routineIds;
   /** The add-a-step sheet. */
   const [adding, setAdding] = useState(false);
-  /*
-   * "3 шага" — one phrase, used by the switch's value and by the list's kicker.
-   * `few` is Russian's own third form, so it is the Russian word.
-   */
   const stepCount = t('{count} {steps}', {
     count: steps.length,
-    steps: countedSteps(steps.length, { one: t('step'), few: 'шага', many: t('steps') }),
+    steps: counted(steps.length, { one: t('step'), many: t('steps') }),
   });
-  /** How many steps point at each routine — what decides `Make it different`. */
-  const uses = steps.reduce<Record<ID, number>>((count, id) => {
-    count[id] = (count[id] ?? 0) + 1;
-    return count;
-  }, {});
 
   /* THE DRAG — `useDragReorder`, keyed by position (`lib/sequenceSteps.ts`). */
   const rowLayouts = useRef<Record<string, CardLayout>>({});
@@ -156,21 +138,15 @@ export function SequenceScreen({
   const liftedIndex = lifted ? stepIndexOf(lifted) : -1;
   const liftedName =
     liftedIndex >= 0 ? (byId.get(steps[liftedIndex])?.name ?? t('Deleted routine')) : '';
-  /*
-   * `+ Add a step` lives in the header once the order has steps. It was the
-   * card's last row, which in a twelve-step loop is below the fold — the add
-   * button at the foot of a long list, the one place the owner keeps finding
-   * it and the last place anybody looks. The header's one pill is always on
-   * screen; while a row is lifted that pill is `Drop`, so the two never meet.
-   */
-  const canAddFromHeader = routines.length > 0 && steps.length > 0;
   /* Back while a row is in the air puts it down, as `Drop` does. */
   useLeaveGuard(lifted != null, drop);
+
+  const ctaBottom = insets.bottom + ctaSlot.bottomPushed;
 
   return (
     <View className="flex-1 bg-bg">
       <ScreenHeader
-        kicker={lifted ? `${t('Moving')} · ${liftedName}` : t('Training sequence')}
+        kicker={lifted ? `${t('Moving')} · ${liftedName}` : t('Routine order')}
         kickerTone={lifted ? 'green' : 'faint'}
         subtitle={
           lifted
@@ -178,177 +154,242 @@ export function SequenceScreen({
                 at: targetIndex + 1,
                 of: steps.length,
               })
-            : steps.length === 0
-              ? t('Off · no steps yet')
-              : sequence.isActive
-                ? `${t('On')} · ${stepCount}`
-                : `${t('Off')} · ${stepCount}`
+            : undefined
         }
         onBack={lifted ? undefined : onBack}
-        action={
-          lifted
-            ? { label: t('Drop'), onPress: drop }
-            : canAddFromHeader
-              ? { label: t('Add a step'), icon: 'plus', onPress: () => setAdding(true) }
-              : undefined
-        }
+        action={lifted ? { label: t('Drop'), onPress: drop } : undefined}
       />
 
       <View ref={dragScroll.viewportRef} collapsable={false} style={{ flex: 1 }}>
         <ScrollView
           ref={dragScroll.scrollRef}
           className="flex-1"
-          contentContainerStyle={{ paddingTop: 24, paddingBottom: 40 }}
+          contentContainerStyle={{
+            paddingTop: 4,
+            paddingHorizontal: 20,
+            paddingBottom: ctaBottom + ctaSlot.height + 32,
+          }}
           showsVerticalScrollIndicator={false}
           scrollEnabled={!lifted}
           onScroll={dragScroll.onScroll}
           scrollEventThrottle={16}
           onContentSizeChange={dragScroll.onContentSizeChange}
         >
-          <ListCard className="mx-lg">
-            {/* `min-h`, not `h-row`: the helper wraps to two lines in Russian, and a
-              fixed 56 drew it over the separator below. `SwitchRow`'s rule. */}
-            <View className="min-h-[56px] flex-row items-center px-lg py-md">
-              <View className="flex-1 pr-md">
-                <Text className="text-body font-medium text-ink">{t('Use this sequence')}</Text>
-                <Text className="mt-[2px] text-label text-ink-faint">
+          <Card>
+            <View
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 }}
+              className="pl-lg"
+            >
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ ...uiFont(600), fontSize: 15, lineHeight: 20, color: palette.ink }}>
+                  {t('Use this order')}
+                </Text>
+                <Text
+                  style={{
+                    ...uiFont(400),
+                    fontSize: 13,
+                    lineHeight: 18,
+                    marginTop: 2,
+                    color: palette.inkMuted,
+                  }}
+                >
                   {steps.length === 0
                     ? t('Add at least one step to turn it on')
-                    : t('Suggests the next routine on the home screen')}
+                    : t('Home shows the next routine from this list.')}
                 </Text>
               </View>
-              <Toggle
+              <OnOffPill
                 value={sequence.isActive}
+                label={t('Use this order')}
                 onChange={(value) => {
                   tap();
                   onSetActive(value);
                 }}
-                accessibilityLabel={t('Use this sequence')}
               />
             </View>
-          </ListCard>
+          </Card>
 
-          {routines.length > 0 || steps.length > 0 ? (
-            <>
-              {steps.length > 0 ? (
-                <Kicker className="mx-lg mb-sm mt-xl">
-                  {t('The order')} · {stepCount}
-                </Kicker>
-              ) : null}
-              {/* The drag surface, around the card rather than on it — `ListCard`
-                drops props it does not know. It claims a touch only while a row
-                is lifted. */}
-              <View
-                ref={listRef}
-                collapsable={false}
-                {...panHandlers}
-                className={steps.length > 0 ? '' : 'mt-xl'}
+          {steps.length > 0 ? (
+            <View
+              style={{
+                marginTop: 18,
+                marginBottom: 2,
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'baseline',
+              }}
+            >
+              <Text
+                accessibilityRole="header"
+                style={{ ...uiFont(600), fontSize: 17, lineHeight: 22, color: palette.ink }}
               >
-                <ListCard className="mx-lg" clip={!lifted}>
-                  {steps.map((routineId, index) => {
-                    const routine = byId.get(routineId);
-                    const key = stepKey(index);
-                    return (
-                      <ReorderRow
-                        key={`${routineId}-${index}`}
-                        lifted={lifted === key}
-                        dragging={lifted != null}
-                        dragY={dragY}
-                        shift={shiftFor(key)}
-                        onLayout={(e) => {
-                          const { y, height } = e.nativeEvent.layout;
-                          rowLayouts.current[key] = { y, height };
-                        }}
-                      >
-                        {index > 0 ? <Separator inset={40} /> : null}
-                        <StepRow
-                          position={index + 1}
-                          name={routine?.name ?? t('Deleted routine')}
-                          detail={
-                            routine
-                              ? t('{exercises} exercises · {sets} sets', {
-                                  exercises: routine.items.length,
-                                  sets: routine.items.reduce((n, item) => n + item.targetSets, 0),
-                                })
-                              : undefined
-                          }
-                          isNext={index === sequence.cursor}
-                          isLifted={lifted === key}
-                          dimmed={lifted != null && lifted !== key}
-                          /* Both need a routine that still exists: a step whose
-                           routine was deleted has nothing to open or copy. */
-                          onOpen={routine ? () => onEditStep(routineId) : undefined}
-                          onVary={
-                            routine && (uses[routineId] ?? 0) > 1
-                              ? () => onVaryStep(index)
-                              : undefined
-                          }
-                          /* One step has nowhere to go. */
-                          onLift={steps.length > 1 ? () => lift(key) : undefined}
-                          canMoveUp={index > 0}
-                          canMoveDown={index < steps.length - 1}
-                          onMoveOne={(direction) => {
-                            commit();
-                            onMoveStep(index, direction);
-                          }}
-                          onMakeNext={() => {
-                            tap();
-                            onSetCursor(index);
-                          }}
-                          onRemove={() => {
-                            undo();
-                            onRemoveStep(index);
-                          }}
-                        />
-                      </ReorderRow>
-                    );
-                  })}
-
-                  {/* Only in an EMPTY card, where it is the card's whole content.
-                      Once there are steps the add is the header's pill, so it
-                      stays in reach however long the loop gets. */}
-                  {lifted || routines.length === 0 || steps.length > 0 ? null : (
-                    <AddRow label={t('Add a step')} onPress={() => setAdding(true)} />
-                  )}
-                </ListCard>
-              </View>
-            </>
+                {t('The order')}
+              </Text>
+              <Text style={{ ...uiFont(400), fontSize: 13, color: palette.inkMuted }}>
+                {steps.length > 1 ? t('{steps}, then back to 1', { steps: stepCount }) : stepCount}
+              </Text>
+            </View>
           ) : null}
 
+          {/* The drag surface. It claims a touch only while a row is lifted. */}
+          <View ref={listRef} collapsable={false} {...panHandlers}>
+            {steps.map((routineId, index) => {
+              const routine = byId.get(routineId);
+              const key = stepKey(index);
+              const firstUse = steps.indexOf(routineId);
+              const { canMoveUp, canMoveDown } = moveAvailability(index, steps.length);
+              return (
+                <ReorderRow
+                  key={`${routineId}-${index}`}
+                  lifted={lifted === key}
+                  dragging={lifted != null}
+                  dragY={dragY}
+                  shift={shiftFor(key)}
+                  onLayout={(e) => {
+                    const { y, height } = e.nativeEvent.layout;
+                    rowLayouts.current[key] = { y, height };
+                  }}
+                >
+                  <StepRow
+                    position={index + 1}
+                    name={routine?.name ?? t('Deleted routine')}
+                    detail={
+                      routine
+                        ? t('{exercises} exercises · {sets} sets', {
+                            exercises: routine.items.length,
+                            sets: routine.items.reduce((n, item) => n + item.targetSets, 0),
+                          })
+                        : undefined
+                    }
+                    isNext={index === sequence.cursor}
+                    isLifted={lifted === key}
+                    dimmed={lifted != null && lifted !== key}
+                    /* Both need a routine that still exists: a step whose routine
+                       was deleted has nothing to open or copy. */
+                    onOpen={routine ? () => onEditStep(routineId) : undefined}
+                    /* The copy is offered on the REPEAT, which names the step it
+                       repeats; the first use is the original. */
+                    repeatOf={routine && firstUse < index ? firstUse + 1 : null}
+                    onVary={() => {
+                      commit();
+                      onVaryStep(index);
+                    }}
+                    onLift={steps.length > 1 ? () => lift(key) : undefined}
+                    onMoveUp={
+                      canMoveUp
+                        ? () => {
+                            commit();
+                            onMoveStep(index, -1);
+                          }
+                        : null
+                    }
+                    onMoveDown={
+                      canMoveDown
+                        ? () => {
+                            commit();
+                            onMoveStep(index, 1);
+                          }
+                        : null
+                    }
+                    onMakeNext={() => {
+                      tap();
+                      onSetCursor(index);
+                    }}
+                    onRemove={() => {
+                      undo();
+                      onRemoveStep(index);
+                    }}
+                  />
+                </ReorderRow>
+              );
+            })}
+          </View>
+
           {routines.length === 0 ? (
-            <Text className="mx-lg mt-xl text-body text-ink-muted">
-              {t(
-                'There are no routines to put in a sequence yet. Make one in Routines, at the foot of the workout screen, first.',
-              )}
+            <Text
+              style={{
+                ...uiFont(400),
+                fontSize: 15,
+                lineHeight: 21,
+                marginTop: 18,
+                color: palette.inkMuted,
+              }}
+            >
+              {t('There are no routines to put in order yet. Make one in Routines first.')}
             </Text>
           ) : null}
 
           {/* Gone while a step is up, but still taking its room: unmounting it
               shrank the content, and a list scrolled to its end was clamped back
               by the platform — the list jumping under the lifted step. */}
-          {steps.length > 1 && sequence.cursor > 0 ? (
-            <View
-              className="mx-lg mt-xl"
-              pointerEvents={lifted ? 'none' : 'auto'}
-              style={lifted ? { opacity: 0 } : undefined}
-              accessibilityElementsHidden={lifted != null}
-              importantForAccessibility={lifted ? 'no-hide-descendants' : 'auto'}
-            >
-              <TextButton
-                label={t('Start the sequence over')}
-                onPress={() => {
-                  undo();
-                  onSetCursor(0);
-                }}
-              />
-            </View>
-          ) : null}
+          <View
+            style={[
+              { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 18 },
+              lifted ? { opacity: 0 } : null,
+            ]}
+            pointerEvents={lifted ? 'none' : 'auto'}
+            accessibilityElementsHidden={lifted != null}
+            importantForAccessibility={lifted ? 'no-hide-descendants' : 'auto'}
+          >
+            {routines.length > 0 ? (
+              <View>
+                <PrimaryButton
+                  label={t('Add a step')}
+                  icon="plus"
+                  variant="secondary"
+                  onPress={() => setAdding(true)}
+                />
+              </View>
+            ) : null}
+            {steps.length > 1 && sequence.cursor > 0 ? (
+              <View style={{ flexGrow: 1 }}>
+                <PrimaryButton
+                  label={t('Start again from step 1')}
+                  variant="secondary"
+                  onPress={() => {
+                    undo();
+                    onSetCursor(0);
+                  }}
+                />
+              </View>
+            ) : null}
+          </View>
         </ScrollView>
       </View>
 
+      {/* THE ONE PRIMARY ACTION, pinned. Edits are already written (see the file
+          header), so it is the screen's "done". Hidden while a step is in the air:
+          the header's `Drop` is the only way out of a drag. */}
+      {lifted ? null : (
+        <>
+          <LinearGradient
+            pointerEvents="none"
+            colors={['rgba(6,8,7,0)', palette.bg, palette.bg]}
+            locations={[0, 0.3, 1]}
+            style={{
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: ctaBottom + ctaSlot.height + 26,
+            }}
+          />
+          <View
+            style={{
+              position: 'absolute',
+              left: ctaSlot.side,
+              right: ctaSlot.side,
+              bottom: ctaBottom,
+            }}
+          >
+            <PrimaryButton label={t('Save order')} icon="check" onPress={onBack} />
+          </View>
+        </>
+      )}
+
       {adding ? (
         <Sheet title={t('Add a step')} onDismiss={() => setAdding(false)}>
-          <ListCard>
+          <Card>
             {routines.map((routine, index) => (
               <View key={routine.id}>
                 {index > 0 ? <Separator inset={40} /> : null}
@@ -359,7 +400,7 @@ export function SequenceScreen({
                     setAdding(false);
                   }}
                   accessibilityRole="button"
-                  accessibilityLabel={t('Add {name} to the sequence', { name: routine.name })}
+                  accessibilityLabel={t('Add {name} to the order', { name: routine.name })}
                   style={pressedStyle}
                   className="h-row flex-row items-center px-lg"
                 >
@@ -370,7 +411,7 @@ export function SequenceScreen({
                 </Pressable>
               </View>
             ))}
-          </ListCard>
+          </Card>
           <SheetCancel label={t('Cancel')} onDismiss={() => setAdding(false)} />
         </Sheet>
       ) : null}
@@ -381,12 +422,64 @@ export function SequenceScreen({
 /* ------------------------------------------------------------------ */
 
 /**
- * One step: grip, number, routine, then `NEXT` or `Make next`, then ✕.
+ * The switch as words: `✓ On` on an ink fill, or `Off` in an outline. A knob
+ * position is the one state a glance across the room cannot read; a word can.
+ */
+function OnOffPill({
+  value,
+  label,
+  onChange,
+}: {
+  value: boolean;
+  label: string;
+  onChange: (value: boolean) => void;
+}) {
+  const t = useT();
+  return (
+    <BubblePressable
+      onPress={() => onChange(!value)}
+      hitSlop={4}
+      accessibilityRole="switch"
+      accessibilityState={{ checked: value }}
+      accessibilityLabel={label}
+      style={(state) => [
+        pressedStyle(state),
+        {
+          height: 44,
+          borderRadius: 22,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 6,
+          paddingLeft: value ? 12 : 16,
+          paddingRight: 16,
+          backgroundColor: value ? palette.ink : undefined,
+          borderWidth: value ? 0 : 1,
+          borderColor: 'rgba(236,241,238,0.16)',
+        },
+      ]}
+    >
+      {value ? <Icon name="check" size={16} color={onFill} /> : null}
+      <Text
+        style={{
+          ...uiFont(value ? 600 : 500),
+          fontSize: 14,
+          lineHeight: 18,
+          color: value ? onFill : palette.inkSecondary,
+        }}
+      >
+        {value ? t('On') : t('Off')}
+      </Text>
+    </BubblePressable>
+  );
+}
+
+/**
+ * One step: grip, number, routine, then `✓ Next up` or `Make next`; under it the
+ * row's labelled controls; under those, on a repeat, the copy offer.
  *
- * The row's body opens the routine; `Make next` is a target of its own, labelled,
- * because it is the one control here that changes the queue. `NEXT` is a tag in
- * the accent's soft tint — the same "this is the one to do" the accent means
- * everywhere — and not a button: it is already next.
+ * `Next up` is a tag, ink-filled with a ✓ — it is already next, so it is not a
+ * button. The number badge carries the gradient on the same step, so the mark is
+ * a fill, a word and a tick rather than a colour.
  */
 function StepRow({
   position,
@@ -396,11 +489,11 @@ function StepRow({
   isLifted,
   dimmed,
   onOpen,
+  repeatOf,
   onVary,
   onLift,
-  canMoveUp,
-  canMoveDown,
-  onMoveOne,
+  onMoveUp,
+  onMoveDown,
   onMakeNext,
   onRemove,
 }: {
@@ -415,44 +508,43 @@ function StepRow({
   dimmed: boolean;
   /** Open this step's routine. Absent when the routine is gone. */
   onOpen?: () => void;
-  /** Split this step off onto its own copy. Absent unless the routine repeats. */
-  onVary?: () => void;
+  /** The step number this one repeats, or null when it is the first (or only) use. */
+  repeatOf: number | null;
+  onVary: () => void;
   /** Lift the row for a drag. Absent on a one-step list. */
   onLift?: () => void;
-  canMoveUp: boolean;
-  canMoveDown: boolean;
-  /** One place up or down — the grip's screen-reader actions. */
-  onMoveOne: (direction: -1 | 1) => void;
+  /** Null at the end the step cannot move past. */
+  onMoveUp: (() => void) | null;
+  onMoveDown: (() => void) | null;
   onMakeNext: () => void;
   onRemove: () => void;
 }) {
   const t = useT();
-  const moveActions = [
-    ...(canMoveUp ? [{ name: 'moveUp', label: t('Move {name} up', { name }) }] : []),
-    ...(canMoveDown ? [{ name: 'moveDown', label: t('Move {name} down', { name }) }] : []),
-  ];
+  const calm = !dimmed && !isLifted;
 
   return (
     <View
-      className={isLifted ? 'rounded-surface border border-green-dim bg-surface-alt' : ''}
-      style={dimmed ? { opacity: 0.5 } : undefined}
+      style={[
+        {
+          paddingVertical: 8,
+          borderBottomWidth: 1,
+          borderBottomColor: palette.hairline,
+          backgroundColor: isLifted ? palette.bg : undefined,
+        },
+        dimmed ? { opacity: 0.5 } : null,
+      ]}
     >
-      <View className="min-h-[64px] flex-row items-center pr-xs">
-        {/* THE GRIP: the visible twin of the row's hold. 44 wide, its own hit
-            area, and it lifts sooner than the row does — a press on a grip has
-            only one meaning. */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 10 }}>
+        {/* THE GRIP: hold and slide, a shortcut for a long move. The buttons
+            below do the same one place at a time. */}
         <Pressable
           onLongPress={onLift}
           delayLongPress={150}
           disabled={!onLift}
-          accessibilityRole="adjustable"
-          accessibilityLabel={t('Reorder {name}', { name })}
+          accessibilityRole="button"
+          accessibilityLabel={t('Drag {name}', { name })}
           accessibilityHint={onLift ? t('Long press, then slide to reorder') : undefined}
-          accessibilityActions={moveActions}
-          onAccessibilityAction={(event) =>
-            onMoveOne(event.nativeEvent.actionName === 'moveUp' ? -1 : 1)
-          }
-          className="h-row-lg w-[44px] items-center justify-center"
+          style={{ width: 28, height: 44, alignItems: 'center', justifyContent: 'center' }}
         >
           <Icon
             name="grip"
@@ -461,110 +553,158 @@ function StepRow({
           />
         </Pressable>
 
-        <Pressable
-          onPress={
-            onOpen
-              ? () => {
-                  tap();
-                  onOpen();
-                }
-              : undefined
-          }
-          onLongPress={onLift}
-          delayLongPress={280}
-          disabled={!onOpen && !onLift}
-          accessibilityRole="button"
+        <View
+          style={{
+            width: 32,
+            height: 32,
+            borderRadius: 16,
+            alignItems: 'center',
+            justifyContent: 'center',
+            overflow: 'hidden',
+            backgroundColor: isNext ? undefined : chip,
+          }}
+        >
+          {isNext ? <GradientFill /> : null}
+          <Text
+            style={{
+              ...numFont(700),
+              fontSize: 15,
+              color: isNext ? onFill : palette.inkSecondary,
+            }}
+          >
+            {position}
+          </Text>
+        </View>
+
+        <View
+          style={{ flex: 1, minWidth: 0 }}
+          accessible
           accessibilityLabel={[
             t('Step {position}', { position }),
             name,
             detail ?? '',
-            isNext ? t('next') : '',
+            isNext ? t('Next up') : '',
           ]
             .filter(Boolean)
             .join(', ')}
-          accessibilityHint={onOpen ? t('Opens the routine') : undefined}
-          style={pressedStyle}
-          className="min-h-[64px] flex-1 flex-row items-center py-sm"
         >
-          <View className="h-[28px] w-[28px] items-center justify-center rounded-pill border border-hairline">
-            <Text className="text-label font-semibold tabular-nums text-ink-muted">{position}</Text>
-          </View>
-          <View className="ml-md flex-1" style={{ minWidth: 0 }}>
+          <Text
+            numberOfLines={1}
+            style={{
+              ...uiFont(600),
+              fontSize: 15,
+              lineHeight: 20,
+              color: isLifted ? palette.greenBright : palette.ink,
+            }}
+          >
+            {name}
+          </Text>
+          {detail ? (
             <Text
               numberOfLines={1}
-              className={[
-                'text-body font-medium',
-                isLifted ? 'text-green-bright' : 'text-ink',
-              ].join(' ')}
+              style={{
+                ...uiFont(400),
+                fontSize: 13,
+                lineHeight: 18,
+                marginTop: 2,
+                color: palette.inkMuted,
+              }}
             >
-              {name}
+              {detail}
             </Text>
-            {detail ? (
-              <Text numberOfLines={1} className="mt-[2px] text-label tabular-nums text-ink-faint">
-                {detail}
-              </Text>
-            ) : null}
-          </View>
-        </Pressable>
+          ) : null}
+        </View>
 
         {isNext ? (
           <View
-            className="ml-sm rounded-pill px-md py-xs"
-            style={{ backgroundColor: tint(0.14) }}
+            style={{
+              height: 32,
+              borderRadius: 16,
+              paddingLeft: 10,
+              paddingRight: 12,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 4,
+              backgroundColor: palette.ink,
+            }}
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
           >
-            {/* The catalogue's lower-case `next` (the old kicker's word), capitalised
-                here: `Next` is already the questionnaire's "Далее". */}
-            <Text className="text-label font-semibold capitalize text-green-bright">
-              {t('next')}
-            </Text>
+            <Icon name="check" size={14} color={onFill} />
+            <Text style={{ ...uiFont(600), fontSize: 13, color: onFill }}>{t('Next up')}</Text>
           </View>
         ) : (
-          <Pressable
+          <RowPill
+            label={t('Make next')}
+            spoken={t('Make {name} the next step', { name })}
             onPress={onMakeNext}
-            hitSlop={{ top: 4, bottom: 4 }}
-            accessibilityRole="button"
-            accessibilityLabel={t('Make {name} the next step', { name })}
-            style={pressedStyle}
-            className="ml-sm h-[36px] items-center justify-center rounded-pill border border-hairline bg-surface-alt px-md"
-          >
-            <Text className="text-label font-semibold text-ink">{t('Make next')}</Text>
-          </Pressable>
+          />
         )}
-
-        <Pressable
-          onPress={onRemove}
-          accessibilityRole="button"
-          accessibilityLabel={t('Remove {name} from the sequence', { name })}
-          className="h-row-lg w-[44px] items-center justify-center"
-        >
-          <Icon name="x" size={15} color={palette.inkMuted} />
-        </Pressable>
       </View>
 
-      {/* `make it different` keeps its own line: a sixth target in the row above
-          would leave the name a word and a half. Indented to the name's column
-          so it reads as belonging to this step. */}
-      {onVary && !dimmed && !isLifted ? (
-        <View className="-mt-sm flex-row items-center pl-[76px]">
-          <Pressable
-            onPress={() => {
-              commit();
-              onVary();
-            }}
-            hitSlop={8}
+      {calm ? (
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 6,
+            marginTop: 4,
+          }}
+        >
+          <RowPill label={t('Move up')} spoken={t('Move {name} up', { name })} onPress={onMoveUp} />
+          <RowPill
+            label={t('Move down')}
+            spoken={t('Move {name} down', { name })}
+            onPress={onMoveDown}
+          />
+          <RowPill
+            label={t('Remove')}
+            spoken={t('Remove {name} from the order', { name })}
+            onPress={onRemove}
+            tone="danger"
+          />
+          <View style={{ flex: 1 }} />
+          {onOpen ? (
+            <BubblePressable
+              onPress={() => {
+                tap();
+                onOpen();
+              }}
+              hitSlop={4}
+              accessibilityRole="button"
+              accessibilityLabel={t('Open {name}', { name })}
+              style={(state) => [
+                pressedStyle(state),
+                { height: 44, flexDirection: 'row', alignItems: 'center', gap: 2 },
+              ]}
+            >
+              <Text style={{ ...uiFont(600), fontSize: 14, color: palette.ink }}>{t('Open')}</Text>
+              <Icon name="chevron-right" size={16} color={palette.inkFaint} />
+            </BubblePressable>
+          ) : null}
+        </View>
+      ) : null}
+
+      {calm && repeatOf != null ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+          <Text style={{ ...uiFont(400), fontSize: 13, color: palette.inkMuted }}>
+            {t('Same routine as step {position}.', { position: repeatOf })}
+          </Text>
+          <BubblePressable
+            onPress={onVary}
+            hitSlop={4}
             accessibilityRole="button"
             accessibilityLabel={t(
               'Give this step its own copy of {name}, so it can hold different exercises',
               { name },
             )}
-            className="h-hit justify-center"
+            style={(state) => [pressedStyle(state), { height: 44, justifyContent: 'center' }]}
           >
-            <Text className="text-label font-medium text-green-bright">
-              {t('make it different')}
+            <Text style={{ ...uiFont(600), fontSize: 14 }} className="text-acc">
+              {t('Make a separate copy')}
             </Text>
-          </Pressable>
+          </BubblePressable>
         </View>
       ) : null}
     </View>

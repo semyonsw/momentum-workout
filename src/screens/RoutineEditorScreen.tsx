@@ -2,154 +2,121 @@
  * RoutineEditorScreen — the template, and the order you do it in.
  *
  *   ┌──────────────────────────────────────────────┐
- *   │ ‹  EDIT ROUTINE                           ⚄  │
- *   │ ROUTINE NAME                                 │
+ *   │ ( ‹ Back )                ( ⚄ Roll )(Options)│  ← die: a NEW random routine only
+ *   │ Edit routine                                 │
+ *   │ Routine name                                 │  ← a visible label, always
  *   │ ╭ Pull + swimming|                         ╮ │
- *   │ EXERCISES · 6                                │
- *   │ ┌──────────────────────────────────────────┐ │
- *   │ │ +  Add exercise                          │ │  ← first, always in reach
- *   │ │ ≡  Weighted 90° pull-ups           ⌄  ✕  │ │
- *   │ │    4 × 4–6 · rest 3:00                   │ │
- *   │ │      Sets                  4    ( − )( + )│ │  ← open
- *   │ │      Reps                  6    ( − )( + )│ │
- *   │ │      Down to                4   ( − )( + )│ │
- *   │ │      Rest                  3:00 ( − )( + )│ │
- *   │ │      This movement, in every routine      │ │
- *   │ │      Follow the setting instead           │ │
- *   │ │      Open its history                     │ │
- *   │ │ ≡  Wide pull-ups machine           ›  ✕  │ │
- *   │ └──────────────────────────────────────────┘ │
- *   │            Delete routine                    │
- *   │                                  ( ✓ Save )  │  ← the floating slot
+ *   │ Exercises · 6               Done in this order│
+ *   │ ╭──────────────────────────────────────────╮ │  ← the open one: green outline
+ *   │ │ 1 · Bench press                 ( Done ) │ │
+ *   │ │ Sets  (−1) 4 (+1)   Most reps (−1) 8 (+1)│ │
+ *   │ │ Fewest reps … 6     Rest (−15s) 2:30 (+15s)│
+ *   │ │ This rest is used for bench press in …   │ │
+ *   │ │ ( Use default rest )  ( History › )      │ │
+ *   │ │ ( Move up )( Move down )      ( Remove ) │ │
+ *   │ ╰──────────────────────────────────────────╯ │
+ *   │ 2 · Incline dumbbell press        Edit ›     │
+ *   │ ( Move up )( Move down )          ( Remove ) │
+ *   │ ( + Add exercise )                           │
+ *   │ ( Duplicate routine )  ( Delete routine )    │
+ *   │ ╭──────────── ✓ Save routine ─────────────╮  │  ← pinned, full width
  *   └──────────────────────────────────────────────┘
  *
  * ── THE PLAN IS EDITABLE, AND IT EXPANDS IN PLACE ───────────────────────────
  *
  * For two releases it was not. `appendToRoutine` wrote `targetSets: 4`, this
  * screen rendered `4 × 8–10 · rest 2:00` as a summary line, and no control
- * anywhere changed any of it — so every plan in the app was four sets forever,
- * and `+ Add set` mid-session fixed it for one session and forgot. Tapping a row
- * now opens the four numbers under it.
+ * anywhere changed any of it — so every plan in the app was four sets forever.
+ * `Edit ›` on a row now opens the numbers in place.
  *
  * IN PLACE, not a pushed screen — the same decision `HistoryScreen` makes about a
  * workout, for the same reason. What you want from a routine row is one number
  * changed, and a route you have to come back from turns a nudge into navigation.
- * The chevron flips from › to ⌄ to say so. `Open its history` keeps the path that
- * tapping the row used to take, one level down where it belongs: it is the thing
- * you do occasionally, not the thing you came here for.
+ * `History ›` keeps the path that tapping the row used to take, one level down.
  *
- * ± CHIPS, NO KEYBOARD, same as `QuickAdjust` and Settings. Sets and reps step by
- * one, a hold or a round steps by fifteen seconds, and rest steps by fifteen —
- * every number here is nudged from one that was already close. `Down to` is the
- * optional low end of a rep range: nudging it to or past the target switches it
- * off, so one chip both opens and closes the range and there is no second control
- * for a thing that is either on or off.
+ * LABELLED STEPPERS, NO KEYBOARD (4.1). Each number is a tile — its name above,
+ * `−1 · value · +1` under it — and the buttons SAY their step (`−1`, `−15s`)
+ * rather than drawing a bare − and +: a glyph is a button you have to be told
+ * about, and the step is the one thing the glyph never said. `Fewest reps` is the
+ * optional low end of a rep range ("Down to" until 4.1): nudging it to or past the
+ * target switches it off, so one stepper both opens and closes the range, and the
+ * top number reads `Most reps` while a range is on and plain `Reps` while it is
+ * not.
  *
- * A LADDER TAKES THE REP ROWS' PLACE. An exercise running one (`lib/repLadder.ts`)
- * derives every set's reps from a single max, so `Reps` and `Down to` under it
- * would be controls that quietly do nothing — this screen's whole lesson. The panel
- * states the ladder instead — `16 + 10 + 8 + 8 + 6`, for this item's set count —
- * and `Sets` re-shapes it live, because how many sets a routine plans is still the
- * routine's business.
+ * A LADDER TAKES THE REP TILES' PLACE. An exercise running one (`lib/repLadder.ts`)
+ * derives every set's reps from a single max, so rep steppers under it would be
+ * controls that quietly do nothing. The card states the ladder instead —
+ * `16 + 10 + 8 + 8 + 6` — and `Sets` re-shapes it live. A `MAX` target removes
+ * the same tiles, by the opposite argument.
  *
- * REST NAMES ITS SOURCE, and that is the point of the row rather than a detail of
- * it. `rest · setting` and a rest this movement owns are two different facts, and
- * telling them apart is exactly what was impossible before: a bare "3:00" could
- * be the user's own setting or a number the shipped routine carried, and when it
- * was the latter the Settings control silently did nothing. An exercise that is
- * following the setting follows it LIVE — `completeSet` re-reads it every time it
- * starts a rest — so `Follow the setting instead` is not "copy the current value",
- * it is "stop overriding", and the row says which state it is in.
+ * REST NAMES ITS SOURCE, AND IT EDITS THE EXERCISE. Rest is one number on the
+ * movement (`lib/rest.ts`), committed immediately through `onPatchExercise` —
+ * which is why the card says "This rest is used for bench press in every
+ * routine" — or it follows the Settings value LIVE, which the card also says.
+ * `Use default rest` is "stop overriding", not "copy the current value", so it
+ * only appears while there is an override to stop.
  *
- * THIS ROW EDITS THE EXERCISE, NOT THE ITEM, and it commits immediately. Rest used
- * to be stored per routine row, which meant the same pull-up could rest 3:00 in
- * one routine and 2:00 in another, neither of them a fact about pull-ups, and
- * editing the exercise afterwards changed neither. It is one number on the
- * movement now (`lib/rest.ts`), which is also why the hint says so: nudging it
- * here changes that exercise everywhere it appears. Everything else on this panel
- * belongs to the routine and waits for `Save`; this one has nothing in the draft
- * to wait for.
+ * `Remove` ON EVERY ROW takes the exercise out of the routine. It asks first and
+ * commits immediately (`onCommit`): adding from the picker already writes straight
+ * to the store, and a removal that backing out could undo would be the only edit
+ * here that lies about what it did. The exercise stays in the library.
  *
- * ✕ ON EVERY ROW TAKES THE EXERCISE OUT OF THE ROUTINE. It asks first, and it is
- * committed immediately rather than on `Save`: everything else that changes this
- * list — adding an exercise from the picker — already writes straight to the
- * store, and a removal that could be lost by backing out would be the only edit
- * here that lies about what it did. Only the exercise's place in THIS routine
- * goes; the exercise itself stays in the library, with its whole history.
+ * ── REORDER: `Move up` / `Move down`, AND THE HOLD AS A SHORTCUT ────────────
  *
- * Rows are 64 (not 56) to fit two lines and still clear the handle. Sets, rep
- * range and rest collapse to ONE summary line so six exercises stay scannable
- * in a glance; tapping the row is what opens them, and only one is open at a
- * time. A routine editor that shows every field inline is a form, and nobody
- * scrolls a form in a gym.
+ * 4.0 reordered only by holding a row's grip and sliding (`hooks/useDragReorder`,
+ * shared with the session); the only other way in was a screen reader's actions.
+ * Every row now carries labelled `Move up` / `Move down` (`components/ReorderRow`
+ * `MoveButtons`, through the hook's `moveBy` — the same commit a drop makes), and
+ * the end a row cannot move past is drawn disabled rather than hidden.
  *
- * ── REORDER IS LONG PRESS, THEN SLIDE ───────────────────────────────────────
- *
- * The same gesture as the session's exercise cards, and now literally the same
- * code: `hooks/useDragReorder.ts`. It was not, for two releases — this screen
- * lifted a row and then asked the user to TAP where it should go, while the logging
- * screen dragged. Two muscle memories for one job, decided by which screen you
- * happened to be on, and the tap version was the worse one: it made moving an
- * exercise two deliberate acts instead of one continuous motion.
- *
- * It is still a MODE rather than a gesture in flight. The long press lifts the row
- * and leaves it lifted, so a finger that slips does not drop the row somewhere
- * nobody chose, and `Drop` in the header is always a way out. While a row is up:
- * the list dims to half and loses its chevrons, because nothing in it is tappable;
- * the ScrollView stops taking the thumb, so the two gestures cannot fight (it
- * scrolls ITSELF while the row is held at the top or bottom edge, so a long
- * routine can still be reordered end to end); and the header
- * reads the position the row would land in, because the list does not shuffle
- * underneath the finger to show it.
- *
- * The lifted row has NO SHADOW: the app's one elevation belongs to the rest timer.
- * It is marked with a `green-dim` hairline instead. What it DOES need is for the card around
- * it to stop clipping (`ListCard clip={false}`), or it is sliced off at the top and
- * bottom of the list the moment it moves.
+ * The hold on a row's name stays, as the fast path for a long move. It is still a
+ * MODE: the long press lifts the row and leaves it lifted, `Drop` in the header is
+ * always a way out, the list dims and stops taking taps, the scroll stops taking
+ * the thumb (and scrolls ITSELF at the edges), and the header reads the position
+ * the row would land in. Everything above and below the list keeps its ROOM while
+ * a row is up, because content changing size under a lifted row moved the list a
+ * slot away beneath the finger.
  *
  * ── THE DRAFT IS COMMITTED BEFORE THIS SCREEN NAVIGATES AWAY ────────────────
  *
- * The name and the order live in local state and used to be written to the store
- * only on `Save`. That is a clean rule right up to the point where this screen
- * sends the user somewhere else and comes back: `+ Add exercise` pushes the
- * library, the library writes the picked exercise STRAIGHT to the store
- * (`appendToRoutine`), and this screen is unmounted and rebuilt from props in the
- * meantime. So a name you had just typed silently reverted to "New routine" while
- * the exercise you added survived — half the edit kept, half thrown away, which is
- * indistinguishable from a bug because it is one.
+ * The name, the order and the numbers live in local state and are written on
+ * `Save routine`. But `Add exercise` pushes the library, the library writes the
+ * picked exercise STRAIGHT to the store, and this screen is rebuilt from props in
+ * the meantime — so a name you had just typed silently reverted while the
+ * exercise you added survived. Every callback that navigates therefore hands the
+ * working draft up (`{ name, items }`) so it can be committed first.
  *
- * Every callback that navigates therefore hands the working draft up
- * (`{ name, items }`) so it can be committed first. `Save` still exists and still
- * means "I'm done here"; it just is no longer the only thing standing between a
- * typed name and losing it.
+ * ── ONE PRIMARY, PINNED (4.1) ───────────────────────────────────────────────
+ *
+ * `Save routine` is the full-width 60 dp gradient pill at the foot, in the same
+ * place on every pushed screen (`ctaSlot`). It was a right-aligned floating pill
+ * that said `Save`. `Duplicate routine` and `Delete routine` are labelled 48 dp
+ * pills above it in the scroll — the delete in the danger tint, because muted
+ * foot text read as a sentence rather than a button.
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Text, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BubblePressable } from '../components/bubbles';
 import { KeyboardAwareScrollView } from '../components/KeyboardAware';
 import { ConfirmSheet } from '../components/ConfirmSheet';
-import { FloatingAction } from '../components/glass';
 import { useLeaveGuard } from '../navigation/leaveGuard';
 import { RandomRoutineSheet } from '../components/RandomRoutineSheet';
-import { ReorderRow } from '../components/ReorderRow';
+import { MoveButtons, ReorderRow, RowPill } from '../components/ReorderRow';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { ShuffleReel } from '../components/ShuffleReel';
-import { DragHandle, Icon } from '../components/Icon';
-import {
-  AddRow,
-  DangerFootAction,
-  FieldWell,
-  Kicker,
-  ListCard,
-  Separator,
-  TextButton,
-} from '../components/primitives';
+import { Icon } from '../components/Icon';
+import { pressedStyle } from '../components/motion';
+import { FieldWell, PrimaryButton } from '../components/primitives';
 import { useDragAutoScroll } from '../hooks/useDragAutoScroll';
 import { useDragReorder, type CardLayout } from '../hooks/useDragReorder';
 import { useLanguage, useT, type Translate } from '../hooks/useT';
 import type { Language } from '../lib/i18n';
 import { editorBack, editorCommitSlot, editorGuardsBack } from '../lib/editorLeave';
+import { uiFont, numFont } from '../lib/fonts';
 import { tap, undo } from '../lib/feedback';
 import { countsToMax, maxLabel } from '../lib/maxReps';
 import {
@@ -168,6 +135,7 @@ import {
 } from '../lib/routinePlan';
 import { REST_LIMITS, bumpExerciseRest, clearExerciseRest, resolveRest } from '../lib/rest';
 import { moveToIndex } from '../lib/reorder';
+import { moveAvailability } from '../lib/routineMoves';
 import {
   describeLadder,
   isAwaitingMax,
@@ -176,7 +144,7 @@ import {
   ladderTotal,
 } from '../lib/repLadder';
 import { countUnitLabel, formatClock, formatDuration } from '../lib/units';
-import { palette, pushedSlot } from '../theme/tokens';
+import { card, chip, ctaSlot, palette, radius } from '../theme/tokens';
 import type { Exercise, ID, Routine, RoutineItem } from '../types/models';
 
 interface RoutineEditorScreenProps {
@@ -287,7 +255,7 @@ export function RoutineEditorScreen({
   onDelete,
   onDuplicate,
 }: RoutineEditorScreenProps) {
-  /** Working name and order. Committed only on Save — this screen is a draft. */
+  /** Working name and order. Committed on `Save routine` — this screen is a draft. */
   const [name, setName] = useState(routine.name);
   const [items, setItems] = useState<RoutineItem[]>(() =>
     [...routine.items].sort((a, b) => a.order - b.order),
@@ -370,12 +338,14 @@ export function RoutineEditorScreen({
 
   /* A routine longer than the screen scrolls itself while a row is held at an edge. */
   const dragScroll = useDragAutoScroll();
-  const { lifted, dragY, targetIndex, panHandlers, listRef, lift, drop, shiftFor } = useDragReorder(
-    itemIds,
-    rowLayouts,
-    commitMove,
-    dragScroll.autoScroll,
-  );
+  const { lifted, dragY, targetIndex, panHandlers, listRef, lift, drop, shiftFor, moveBy } =
+    useDragReorder(itemIds, rowLayouts, commitMove, dragScroll.autoScroll);
+
+  /** `Move up` / `Move down`: one place, through the drop's own commit. */
+  const moveItem = (itemId: ID, direction: -1 | 1) => {
+    tap();
+    moveBy(itemId, direction);
+  };
   const liftedExercise = lifted
     ? (exercisesById[items.find((i) => i.id === lifted)?.exerciseId ?? ''] ?? null)
     : null;
@@ -449,11 +419,10 @@ export function RoutineEditorScreen({
   };
 
   /*
-   * BACK ASKS, ONCE THERE IS SOMETHING TO LOSE. The draft still waits for `Save`
-   * — backing out is how an edit is cancelled — but it used to go without a word,
-   * and five sets nudged from four were gone on a ‹ meant as "done". Asked only
-   * when `routineDraftChanged` says so: backing out of an untouched routine is
-   * one press, as it always was.
+   * BACK ASKS, ONCE THERE IS SOMETHING TO LOSE. The draft still waits for `Save
+   * routine` — backing out is how an edit is cancelled — but it used to go without
+   * a word. Asked only when `routineDraftChanged` says so: backing out of an
+   * untouched routine is one press, as it always was.
    */
   const dirty = routineDraftChanged(routine, { name, items });
   const handleBack = () => {
@@ -470,6 +439,17 @@ export function RoutineEditorScreen({
   useLeaveGuard(interceptBack, () => setConfirmingLeave(true));
 
   const dimmed = removing != null || confirmingDelete || confirmingLeave;
+  const insets = useSafeAreaInsets();
+  /* The scroll's foot clears the pinned pill: its slot, the pill, and air. */
+  const footClearance = ctaSlot.bottomPushed + ctaSlot.height + 24 + insets.bottom;
+  /* Rows that resolve to an exercise, numbered as they are drawn. */
+  const shown = items.filter((item) => exercisesById[item.exerciseId]);
+  /* Everything around the list keeps its room while a row is up — see the header. */
+  const inertWhileLifted = {
+    pointerEvents: lifted ? ('none' as const) : ('auto' as const),
+    accessibilityElementsHidden: lifted != null,
+    importantForAccessibility: lifted ? ('no-hide-descendants' as const) : ('auto' as const),
+  };
 
   return (
     <View className="flex-1 bg-bg">
@@ -495,29 +475,27 @@ export function RoutineEditorScreen({
           }
           onBack={lifted ? undefined : handleBack}
           /* The die is a NEW routine's only (redesign #16): on one that already
-             exists, a stray tap replaced weeks of hand-shaping, and `Random…`
-             under `Add routine` is where a rolled routine starts now. It also goes
-             while a row is in the air: rebuilding the list under a finger that is
-             dragging one of its rows is the one state this screen cannot be in. */
+             exists, a stray tap replaced weeks of hand-shaping. It also goes while
+             a row is in the air. `⚄ Roll`, labelled; its hold has the visible
+             `Options` twin. */
           iconAction={
             lifted || !isNew
               ? undefined
               : {
                   icon: 'dice',
-                  label: t('Roll a random routine. Long press to choose what goes in it.'),
+                  label: t('Roll'),
                   active: rolling != null,
                   onPress: () => roll(randomSpec),
                   onLongPress: () => {
                     tap();
                     setAsking(true);
                   },
-                  /* The hold's mark (U11): the same sheet, by a tap. */
                   onOptions: () => setAsking(true),
                   optionsLabel: t('Random routine options'),
                 }
           }
           /* `Drop` only: it ends a mode the header is announcing, and is not a
-             commit. `Save` is the floating pill at the foot (U5). */
+             commit. `Save routine` is the pinned pill at the foot. */
           action={lifted ? { label: t('Drop'), onPress: drop } : undefined}
         />
 
@@ -526,56 +504,47 @@ export function RoutineEditorScreen({
             ref={dragScroll.scrollRef}
             style={{ flex: 1 }}
             keyboardShouldPersistTaps="never"
-            // Clears the floating Save.
-            contentContainerStyle={{ paddingTop: 24, paddingBottom: pushedSlot.clearance }}
+            contentContainerStyle={{
+              paddingTop: 8,
+              paddingHorizontal: 20,
+              paddingBottom: footClearance,
+            }}
             showsVerticalScrollIndicator={false}
             scrollEnabled={!lifted && !dimmed}
             onScroll={dragScroll.onScroll}
             scrollEventThrottle={16}
             onContentSizeChange={dragScroll.onContentSizeChange}
           >
-            {/* The name field steps back while reordering — one thing at a time —
-                but it keeps its SPACE. It used to unmount, which moved the whole
-                list up under a finger that had just lifted a row: the row stayed
-                put (the hook anchors it) and the list slid a slot away beneath
-                it, so a drop without moving moved the exercise. Dimmed and inert
-                instead, like the rows that are not in the air. */}
-            <View
-              pointerEvents={lifted ? 'none' : 'auto'}
-              style={lifted ? { opacity: 0.5 } : undefined}
-            >
-              <Kicker className="mx-lg mb-sm">{t('Routine name')}</Kicker>
-              <View className="mx-lg">
-                <FieldWell
-                  value={name}
-                  placeholder={t('Routine name')}
-                  onChangeText={setName}
-                  selectAllOnFocus={isNew}
-                  /* Not while the die is spinning: a keyboard arriving over the
-                     reel hides the thing the user is watching. */
-                  autoFocus={isNew && rolling == null}
-                  accessibilityLabel={t('Routine name')}
-                />
-              </View>
+            {/* The name field steps back while reordering but keeps its SPACE:
+                unmounting it slid the list a slot away under a lifted row. */}
+            <View {...inertWhileLifted} style={lifted ? { opacity: 0.5 } : undefined}>
+              <FieldLabel>{t('Routine name')}</FieldLabel>
+              <FieldWell
+                value={name}
+                placeholder={t('Routine name')}
+                onChangeText={setName}
+                selectAllOnFocus={isNew}
+                /* Not while the die is spinning: a keyboard arriving over the
+                   reel hides the thing the user is watching. */
+                autoFocus={isNew && rolling == null}
+                accessibilityLabel={t('Routine name')}
+              />
             </View>
 
             {rollFailed ? (
-              <Text className="mx-lg mt-md text-label text-ink-faint">
+              <Text
+                style={{ ...uiFont(400), fontSize: 13, marginTop: 12, color: palette.inkFaint }}
+              >
                 {t('Nothing to roll — the library is empty.')}
               </Text>
             ) : null}
 
-            {/* While the reel spins it stands IN PLACE OF the list, and everything
-              under it goes with it.
-
-              Both halves matter. Leaving the old list on screen under a spinning
-              reel states two routines at once, one of which is a second away from
-              being untrue. And leaving `+ Add exercise` and `Delete routine`
-              reachable means a tap can commit the PRE-ROLL draft and navigate
-              away while the reel is still counting down to overwrite it — the
-              roll then lands on a screen that has gone. */}
+            {/* While the reel spins it stands IN PLACE OF the list and everything
+                under it: two routines on screen at once is one too many, and a
+                reachable `Add exercise` could commit the pre-roll draft and
+                navigate away while the reel counts down to overwrite it. */}
             {rolling ? (
-              <View className="mx-lg mt-xl">
+              <View style={{ marginTop: 24 }}>
                 <ShuffleReel
                   key={rolling.exercises.map((e) => e.id).join('-')}
                   pool={drawablePool(library, randomSpec.clusters).map((e) => e.name)}
@@ -586,83 +555,99 @@ export function RoutineEditorScreen({
                   }}
                 />
               </View>
-            ) : null}
-
-            {rolling ? null : (
-              <Kicker className="mx-lg mb-sm mt-xl">
-                {t('Exercises')} · {items.length}
-              </Kicker>
+            ) : (
+              <View
+                style={{
+                  marginTop: 24,
+                  marginBottom: 6,
+                  flexDirection: 'row',
+                  alignItems: 'baseline',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <Text
+                  accessibilityRole="header"
+                  style={{ ...uiFont(600), fontSize: 17, lineHeight: 22, color: palette.ink }}
+                >
+                  {t('Exercises · {count}', { count: shown.length })}
+                </Text>
+                {shown.length > 1 ? (
+                  <Text style={{ ...uiFont(400), fontSize: 13, color: palette.inkMuted }}>
+                    {t('Done in this order')}
+                  </Text>
+                ) : null}
+              </View>
             )}
 
-            {/* The drag surface — its own View around the card rather than the card
-              itself, because `ListCard` takes props it understands and would drop
-              these on the floor. It claims a touch only while a row is lifted, so
-              every tap, every chip and the scroll itself are untouched until then.
-              `clip={false}` only while one is up: see the file header. */}
+            {/* The drag surface. It claims a touch only while a row is lifted, so
+                every tap and the scroll itself are untouched until then. Hidden
+                (not unmounted) while the die spins, so the rows keep the measured
+                offsets the drag reads. */}
             <View
               ref={listRef}
               collapsable={false}
               {...panHandlers}
               style={rolling ? HIDDEN_WHILE_ROLLING : undefined}
             >
-              <ListCard className="mx-lg" clip={!lifted}>
-                {/* FIRST, NOT LAST. At the foot of an eight-exercise routine it was
-                    off-screen, so adding one meant scrolling past every row first.
-                    And it keeps its ROOM while a row is up — dimmed and inert like
-                    the name field above — because unmounting it would slide every
-                    row a slot up under the finger that just lifted one. */}
-                <View
-                  pointerEvents={lifted ? 'none' : 'auto'}
-                  style={lifted ? { opacity: 0.5 } : undefined}
-                  accessibilityElementsHidden={lifted != null}
-                  importantForAccessibility={lifted ? 'no-hide-descendants' : 'auto'}
-                >
-                  <AddRow label={t('Add exercise')} onPress={() => onAddExercise(draft())} />
-                </View>
-
-                {items.map((item, index) => {
-                  const exercise = exercisesById[item.exerciseId];
-                  if (!exercise) return null;
-                  const isLifted = item.id === lifted;
-
-                  return (
-                    <ReorderRow
-                      key={item.id}
-                      lifted={isLifted}
-                      dragging={lifted != null}
-                      dragY={dragY}
-                      // The rows above and below open the gap while the finger is
-                      // still over it, so you can see which two exercises you are
-                      // dropping between before you let go.
-                      shift={shiftFor(item.id)}
-                      onLayout={(e) => {
-                        const { y, height } = e.nativeEvent.layout;
-                        rowLayouts.current[item.id] = { y, height };
+              {shown.map((item, index) => {
+                const exercise = exercisesById[item.exerciseId];
+                if (!exercise) return null;
+                const isLifted = item.id === lifted;
+                const isOpen = openId === item.id && !lifted;
+                const { canMoveUp, canMoveDown } = moveAvailability(index, shown.length);
+                const summary = summarizeItem(item, exercise, defaultRestSeconds, t, lang);
+                const toggle = () => {
+                  tap();
+                  setOpenId((current) => (current === item.id ? null : item.id));
+                };
+                const controls = (
+                  <MoveButtons
+                    name={exercise.name}
+                    onMoveUp={canMoveUp ? () => moveItem(item.id, -1) : null}
+                    onMoveDown={canMoveDown ? () => moveItem(item.id, 1) : null}
+                  >
+                    <RowPill
+                      label={t('Remove')}
+                      spoken={t('Remove {name} from this routine', { name: exercise.name })}
+                      tone="danger"
+                      onPress={() => {
+                        tap();
+                        setRemoving(item);
                       }}
-                    >
-                      {/* Hairlines inset 40 — past the handle, so the rule starts
-                    where the text does; full width under the add row. */}
-                      <Separator inset={index === 0 ? 0 : 40} />
-                      <RoutineRow
-                        exercise={exercise}
-                        dimmed={lifted != null && !isLifted}
-                        isLifted={isLifted}
-                        isOpen={openId === item.id}
-                        summary={summarizeItem(item, exercise, defaultRestSeconds, t, lang)}
-                        onPress={() => {
-                          tap();
-                          setOpenId((current) => (current === item.id ? null : item.id));
-                        }}
-                        // One exercise cannot be reordered, and the gesture would only
-                        // ever end where it started.
-                        onLongPress={items.length > 1 ? () => handleLift(item) : undefined}
-                        onRemove={() => {
-                          tap();
-                          setRemoving(item);
-                        }}
-                      />
+                    />
+                  </MoveButtons>
+                );
 
-                      {openId === item.id && !lifted ? (
+                return (
+                  <ReorderRow
+                    key={item.id}
+                    lifted={isLifted}
+                    dragging={lifted != null}
+                    dragY={dragY}
+                    // The rows above and below open the gap while the finger is
+                    // still over it, so you can see where it will land.
+                    shift={shiftFor(item.id)}
+                    onLayout={(e) => {
+                      const { y, height } = e.nativeEvent.layout;
+                      rowLayouts.current[item.id] = { y, height };
+                    }}
+                  >
+                    <ItemBlock
+                      open={isOpen}
+                      isLifted={isLifted}
+                      dimmed={lifted != null && !isLifted}
+                    >
+                      <ItemHead
+                        title={`${index + 1} · ${exercise.name}`}
+                        summary={summary}
+                        open={isOpen}
+                        isLifted={isLifted}
+                        showToggle={lifted == null}
+                        onToggle={toggle}
+                        // A one-row list has nowhere for a drag to end.
+                        onLongPress={shown.length > 1 ? () => handleLift(item) : undefined}
+                      />
+                      {isOpen ? (
                         <ItemEditor
                           item={item}
                           exercise={exercise}
@@ -672,55 +657,78 @@ export function RoutineEditorScreen({
                           onOpenHistory={() => onOpenItem(item, draft())}
                         />
                       ) : null}
-                    </ReorderRow>
-                  );
-                })}
-              </ListCard>
+                      {lifted == null ? controls : null}
+                    </ItemBlock>
+                  </ReorderRow>
+                );
+              })}
             </View>
 
-            {/* Gone while a row is up, but still taking its room: unmounting it
-                shrank the content, and a list scrolled to its end was clamped
-                back by the platform — the list jumping under the lifted row. */}
+            {/* Below the list, and still taking its room while a row is up:
+                unmounting it shrank the content, and a list scrolled to its end
+                was clamped back by the platform — the list jumping under the row. */}
             {rolling ? null : (
               <View
-                className="mx-lg mt-xl"
-                pointerEvents={lifted ? 'none' : 'auto'}
-                style={lifted ? { opacity: 0 } : undefined}
-                accessibilityElementsHidden={lifted != null}
-                importantForAccessibility={lifted ? 'no-hide-descendants' : 'auto'}
+                {...inertWhileLifted}
+                style={[{ marginTop: 20, gap: 12 }, lifted ? { opacity: 0 } : null]}
               >
-                {/* Above `Delete`, and separated from it by its own row: the two are
-                  opposite in every way except that they both live at the bottom of
-                  the screen, and a mis-tap between them is not symmetrical. */}
-                {onDuplicate && items.length > 0 ? (
-                  <View className="mb-lg">
-                    <TextButton
-                      label={t('Duplicate this routine')}
-                      onPress={() => onDuplicate(draft())}
+                <PrimaryButton
+                  label={t('Add exercise')}
+                  icon="plus"
+                  variant="secondary"
+                  onPress={() => onAddExercise(draft())}
+                />
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  {onDuplicate && items.length > 0 ? (
+                    <View style={{ flex: 1 }}>
+                      <PrimaryButton
+                        label={t('Duplicate routine')}
+                        variant="secondary"
+                        onPress={() => onDuplicate(draft())}
+                      />
+                    </View>
+                  ) : null}
+                  <View style={{ flex: 1 }}>
+                    <PrimaryButton
+                      label={t('Delete routine')}
+                      variant="danger"
+                      onPress={() => setConfirmingDelete(true)}
                     />
                   </View>
-                ) : null}
-                <DangerFootAction
-                  label={t('Delete routine')}
-                  onPress={() => setConfirmingDelete(true)}
-                />
+                </View>
               </View>
             )}
           </KeyboardAwareScrollView>
         </View>
       </View>
 
-      {/* THE COMMIT, in the floating slot like every other one (U5). It was
-          `[ Save ]` in the header's top-right, the one corner this app keeps
-          for destinations. Gone while a row is in the air or a sheet is up —
-          `lib/editorLeave.ts`. At 28: a pushed screen has no nav pill under it. */}
+      {/* THE ONE PRIMARY, pinned in the same place on every pushed screen. Gone
+          while a row is in the air or a sheet is up — `lib/editorLeave.ts`. */}
       {editorCommitSlot({ busy, canCommit: true }) === 'hidden' ? null : (
-        <FloatingAction
-          label={t('Save')}
-          icon="check"
-          bottom={pushedSlot.bottom}
-          onPress={() => onSave(draft())}
-        />
+        <>
+          <LinearGradient
+            pointerEvents="none"
+            colors={['rgba(6,8,7,0)', palette.bg]}
+            locations={[0, 0.3]}
+            style={{
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: ctaSlot.bottomPushed + ctaSlot.height + 26 + insets.bottom,
+            }}
+          />
+          <View
+            style={{
+              position: 'absolute',
+              left: ctaSlot.side,
+              right: ctaSlot.side,
+              bottom: ctaSlot.bottomPushed + insets.bottom,
+            }}
+          >
+            <PrimaryButton label={t('Save routine')} icon="check" onPress={() => onSave(draft())} />
+          </View>
+        </>
       )}
 
       {asking ? (
@@ -786,107 +794,176 @@ export function RoutineEditorScreen({
 
 /* ------------------------------------------------------------------ */
 
-function RoutineRow({
-  exercise,
-  dimmed,
-  isLifted,
-  isOpen,
-  summary,
-  onPress,
-  onLongPress,
-  onRemove,
-}: {
-  exercise: Exercise;
-  /** Another row is in the air, so this one is not the subject right now. */
-  dimmed: boolean;
-  /** THIS row is in the air: it follows the finger and marks itself. */
-  isLifted: boolean;
-  isOpen: boolean;
-  /** Built by the screen, which is the only place that knows the live setting. */
-  summary: string;
-  onPress: () => void;
-  /** Absent on a one-row list — there is nowhere for a drag to end. */
-  onLongPress?: () => void;
-  onRemove?: () => void;
-}) {
-  const t = useT();
+/** The 13 px muted label above a field — every input has one (4.1). */
+function FieldLabel({ children }: { children: ReactNode }) {
+  return (
+    <Text
+      style={{
+        ...uiFont(400),
+        fontSize: 13,
+        lineHeight: 18,
+        marginBottom: 6,
+        color: palette.inkMuted,
+      }}
+    >
+      {children}
+    </Text>
+  );
+}
 
+/**
+ * One exercise's block. Collapsed it is a row on a hairline; open it is a card
+ * with a 1.5 px c2 outline — "this is the one you are editing" said by an edge,
+ * and by the `Done` that replaced `Edit ›`, never by colour alone. The lifted row
+ * is marked with a `green-dim` edge and no shadow (the app's one elevation is the
+ * rest timer's).
+ */
+function ItemBlock({
+  open,
+  isLifted,
+  dimmed,
+  children,
+}: {
+  open: boolean;
+  isLifted: boolean;
+  dimmed: boolean;
+  children: ReactNode;
+}) {
+  const boxed = open || isLifted;
   return (
     <View
-      className={[
-        'flex-row items-center',
-        // `surface-alt` on a `green-dim` hairline while it is up — the same
-        // treatment the session's lifted card gets, and no shadow.
-        isLifted ? 'rounded-surface border border-green-dim bg-surface-alt' : '',
-      ].join(' ')}
-      style={dimmed ? { opacity: 0.5 } : undefined}
+      style={[
+        boxed
+          ? {
+              marginVertical: 6,
+              padding: 14,
+              borderRadius: radius.card,
+              backgroundColor: isLifted ? palette.surfaceAlt : card.fill,
+              borderWidth: 1.5,
+              borderColor: isLifted ? palette.greenDim : palette.green,
+            }
+          : { paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: palette.hairline },
+        dimmed ? { opacity: 0.5 } : null,
+      ]}
     >
-      <Pressable
-        onPress={onPress}
-        onLongPress={onLongPress}
-        delayLongPress={280}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: isOpen }}
-        accessibilityLabel={`${exercise.name}, ${summary}`}
-        accessibilityHint={onLongPress ? t('Long press, then slide to reorder') : undefined}
-        className="h-row-lg flex-1 flex-row items-center pl-md"
-      >
-        <DragHandle color={isLifted ? palette.greenBright : palette.inkFaint} />
-
-        <View className="ml-md flex-1">
-          <Text
-            numberOfLines={1}
-            className={['text-body font-medium', isLifted ? 'text-green-bright' : 'text-ink'].join(
-              ' ',
-            )}
-          >
-            {exercise.name}
-          </Text>
-          <Text numberOfLines={1} className="mt-[2px] text-label tabular-nums text-ink-faint">
-            {summary}
-          </Text>
-        </View>
-
-        {/* Chevrons vanish while reordering: nothing here opens right now. */}
-        {dimmed ? null : (
-          <View className="ml-md">
-            <Icon
-              name={isOpen ? 'chevron-down' : 'chevron-right'}
-              size={18}
-              color={palette.inkFaint}
-            />
-          </View>
-        )}
-      </Pressable>
-
-      {/* Its own hit area, 44 wide: removing an exercise must not be reachable by
-          a thumb aiming at the row. */}
-      {onRemove ? (
-        <Pressable
-          onPress={onRemove}
-          hitSlop={6}
-          accessibilityRole="button"
-          accessibilityLabel={t('Remove {name} from this routine', { name: exercise.name })}
-          className="h-row-lg w-[44px] items-center justify-center"
-        >
-          <Icon name="x" size={15} color={palette.inkMuted} />
-        </Pressable>
-      ) : (
-        <View className="w-lg" />
-      )}
+      {children}
     </View>
   );
 }
 
 /**
- * The four numbers, open under the row.
- *
- * `surface-alt` on a hairline, the same treatment `HistoryScreen` gives an
- * expanded workout and `QuickAdjust` gives an open set row — an inline editor is
- * always the layer just above the list it belongs to, never a card of its own.
- *
- * Every chip goes through a pure function in `lib/routinePlan`. This component
- * knows how to draw a stepper and nothing about what a legal target is.
+ * The name and the one-line summary, then `Edit ›` (or `Done` while open). The
+ * name area toggles too, and HOLDING it lifts the row for a drag — the shortcut
+ * beside the labelled `Move up` / `Move down` under it.
+ */
+function ItemHead({
+  title,
+  summary,
+  open,
+  isLifted,
+  showToggle,
+  onToggle,
+  onLongPress,
+}: {
+  title: string;
+  summary: string;
+  open: boolean;
+  isLifted: boolean;
+  showToggle: boolean;
+  onToggle: () => void;
+  onLongPress?: () => void;
+}) {
+  const t = useT();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <BubblePressable
+        onPress={onToggle}
+        onLongPress={onLongPress}
+        delayLongPress={280}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`${title}, ${summary}`}
+        accessibilityHint={onLongPress ? t('Long press, then slide to reorder') : undefined}
+        style={{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center' }}
+      >
+        <Text
+          numberOfLines={2}
+          style={{
+            ...uiFont(open ? 600 : 500),
+            fontSize: open ? 16 : 15,
+            lineHeight: 21,
+            color: isLifted ? palette.greenBright : palette.ink,
+          }}
+        >
+          {title}
+        </Text>
+        <Text
+          numberOfLines={1}
+          style={{
+            ...uiFont(400),
+            fontSize: 13,
+            lineHeight: 18,
+            marginTop: 2,
+            color: palette.inkMuted,
+          }}
+        >
+          {summary}
+        </Text>
+      </BubblePressable>
+
+      {showToggle ? (
+        open ? (
+          <BubblePressable
+            onPress={onToggle}
+            accessibilityRole="button"
+            accessibilityLabel={t('Done')}
+            style={(state) => [
+              pressedStyle(state),
+              {
+                height: 44,
+                paddingHorizontal: 16,
+                borderRadius: 22,
+                justifyContent: 'center',
+                backgroundColor: chip,
+              },
+            ]}
+          >
+            <Text style={{ ...uiFont(600), fontSize: 14, lineHeight: 18, color: palette.ink }}>
+              {t('Done')}
+            </Text>
+          </BubblePressable>
+        ) : (
+          <BubblePressable
+            onPress={onToggle}
+            accessibilityRole="button"
+            accessibilityLabel={t('Edit {name}', { name: title })}
+            style={(state) => [
+              pressedStyle(state),
+              {
+                height: 44,
+                paddingLeft: 12,
+                paddingRight: 2,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 2,
+              },
+            ]}
+          >
+            <Text style={{ ...uiFont(600), fontSize: 14, lineHeight: 18, color: palette.ink }}>
+              {t('Edit')}
+            </Text>
+            <Icon name="chevron-right" size={16} color={palette.inkFaint} />
+          </BubblePressable>
+        )
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * The numbers, open in the card. Every stepper goes through a pure function in
+ * `lib/routinePlan` (or `lib/rest` for the rest, which edits the EXERCISE); this
+ * component knows how to draw a tile and nothing about what a legal target is.
  */
 function ItemEditor({
   item,
@@ -900,10 +977,7 @@ function ItemEditor({
   exercise: Exercise;
   settingsRestSeconds: number;
   onPatch: (fn: (item: RoutineItem) => RoutineItem) => void;
-  /**
-   * Edit the EXERCISE this row points at. Only rest uses it, and it lands in the
-   * library immediately rather than in the routine draft — see the file header.
-   */
+  /** Edit the EXERCISE this row points at — rest only, committed on the spot. */
   onPatchExercise: (fn: (exercise: Exercise) => Exercise) => void;
   onOpenHistory: () => void;
 }) {
@@ -914,250 +988,237 @@ function ItemEditor({
   const countDelta = targetCountStep(countUnit);
   const rest = resolveRest(exercise, settingsRestSeconds);
   const target = item.targetRepsMax ?? item.targetRepsMin ?? 0;
-  /*
-   * A ladder replaces the rep controls rather than sitting beside them: it decides
-   * every set's reps from one max, so a `Reps` stepper under it would be a control
-   * that quietly does nothing — the exact failure this screen's rest row exists to
-   * undo. What the routine still owns is `Sets`, and the ladder re-shapes itself
-   * around whatever that says, live, one row below.
-   */
   const ladder = ladderOf(exercise);
   const ladderPlan = ladder ? ladderTargets(ladder, item.targetSets) : null;
-  /*
-   * A `MAX` target removes the same controls the ladder replaces, by the opposite
-   * argument: there is no per-set number, so a `Reps` stepper here would be a
-   * control that changes a figure nothing reads. What the routine still owns is
-   * `Sets` — how many times you go to failure is a plan.
-   */
   const toMax = countsToMax(exercise);
-
+  const ranged = item.targetRepsMin != null;
   /*
-   * A hold or a round reads as a clock, a distance as metres, reps as a number.
-   * `formatDuration` rather than `formatClock`: this is a PLAN ("3 min"), not a
-   * countdown somebody is watching ("3:00") — the same distinction the rest row
-   * below makes in the other direction.
+   * A hold or a round reads as a duration ("3 min" — a plan, not a countdown),
+   * metres with their unit, reps as the bare number its tile already names.
    */
   const showCount = timed
     ? formatDuration(target, lang)
-    : `${target} ${countUnitLabel(countUnit, lang)}`;
+    : countUnit === 'reps'
+      ? String(target)
+      : `${target} ${countUnitLabel(countUnit, lang)}`;
+  const countStepText = timed ? `${countDelta}s` : String(countDelta);
+  const restStep = REST_LIMITS.step;
 
   return (
-    <View className="border-t border-t-hairline bg-surface-alt">
-      <ItemStepper
-        label={timed ? (countUnit === 'rounds' ? t('Rounds') : t('Holds')) : t('Sets')}
-        value={String(item.targetSets)}
-        onDecrease={() => onPatch((i) => bumpTargetSets(i, -1))}
-        onIncrease={() => onPatch((i) => bumpTargetSets(i, 1))}
-      />
-      {toMax ? (
-        <>
-          <Separator inset={40} />
-          <View className="min-h-[56px] justify-center py-sm pl-xxl pr-lg">
-            <View className="flex-row items-center">
-              <Text className="flex-1 pr-md text-label font-medium text-ink">{t('Reps')}</Text>
-              <Text className="text-body font-semibold text-ink">
-                {maxLabel(lang).toUpperCase()}
-              </Text>
-            </View>
-            <Text className="mt-[2px] text-micro text-ink-faint">
-              {t('As many as you can — set in the exercise, not in the plan')}
-            </Text>
-          </View>
-        </>
-      ) : ladderPlan ? (
-        <>
-          <Separator inset={40} />
-          {/* Stated, not offered. The max is a fact about the lifter and lives on
-              the EXERCISE — one pull-up max, not one per routine that contains
-              pull-ups — so it is set in the exercise editor, which `Open its
-              history` at the bottom of this panel leads to. */}
-          <View className="min-h-[56px] py-sm pl-xxl pr-lg">
-            <View className="flex-row items-center">
-              <Text className="flex-1 pr-md text-label font-medium text-ink">{t('Ladder')}</Text>
-              <Text className="text-body font-semibold tabular-nums text-ink">
-                {isAwaitingMax(ladder) ? t('MAX, then the ladder') : describeLadder(ladderPlan)}
-              </Text>
-            </View>
-            {/* Waiting for its max: there is no plan yet, only the test. */}
-            <Text className="mt-[2px] text-micro text-ink-faint">
-              {isAwaitingMax(ladder)
-                ? t('Your max is found in the next workout: set 1 is all-out')
-                : t('Max {max} · {total} reps · one rep is added every session you meet it', {
-                    max: ladderPlan[0],
-                    total: ladderTotal(ladderPlan),
-                  })}
-            </Text>
-          </View>
-        </>
-      ) : (
-        <>
-          <Separator inset={40} />
-          <ItemStepper
-            label={timed ? t('Each one') : t('Reps')}
+    <View style={{ marginTop: 10, gap: 12 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 12, columnGap: 12 }}>
+        <StepTile
+          label={timed ? (countUnit === 'rounds' ? t('Rounds') : t('Holds')) : t('Sets')}
+          value={String(item.targetSets)}
+          step="1"
+          onDecrease={() => onPatch((i) => bumpTargetSets(i, -1))}
+          onIncrease={() => onPatch((i) => bumpTargetSets(i, 1))}
+        />
+        {toMax || ladderPlan ? null : (
+          <StepTile
+            label={timed ? t('Each one') : ranged ? t('Most reps') : t('Reps')}
             value={showCount}
+            step={countStepText}
             onDecrease={() => onPatch((i) => bumpTargetCount(i, countUnit, -countDelta))}
             onIncrease={() => onPatch((i) => bumpTargetCount(i, countUnit, countDelta))}
           />
+        )}
+        {/* The low end of a rep range, and only where a range means something. */}
+        {toMax || ladderPlan || timed ? null : (
+          <StepTile
+            label={t('Fewest reps')}
+            value={ranged ? String(item.targetRepsMin) : t('Off')}
+            step="1"
+            onDecrease={() => onPatch((i) => bumpTargetMin(i, countUnit, -1))}
+            onIncrease={() => onPatch((i) => bumpTargetMin(i, countUnit, 1))}
+          />
+        )}
+        <StepTile
+          label={t('Rest')}
+          value={rest.seconds > 0 ? formatClock(rest.seconds) : t('None')}
+          step={`${restStep}s`}
+          inherited={rest.source !== 'exercise'}
+          onDecrease={() => onPatchExercise((e) => bumpExerciseRest(e, -restStep, rest.seconds))}
+          onIncrease={() => onPatchExercise((e) => bumpExerciseRest(e, restStep, rest.seconds))}
+        />
+      </View>
 
-          {/* The low end of the rep range, and only where a range means something: a
-              plan of "3 × 1:45–2:00 plank" is a number nobody holds to. */}
-          {timed ? null : (
-            <>
-              <Separator inset={40} />
-              <ItemStepper
-                label={t('Down to')}
-                hint={item.targetRepsMin == null ? t('Off — the plan is one number') : undefined}
-                value={item.targetRepsMin == null ? '—' : String(item.targetRepsMin)}
-                onDecrease={() => onPatch((i) => bumpTargetMin(i, countUnit, -1))}
-                onIncrease={() => onPatch((i) => bumpTargetMin(i, countUnit, 1))}
-              />
-            </>
-          )}
-        </>
-      )}
-
-      <Separator inset={40} />
-      {/*
-        Rest names its source, and it writes to the EXERCISE — see the file header
-        for both. `3:00` alone cannot tell the user's own setting from a number the
-        routine carried, and that ambiguity is what made the Settings control look
-        broken.
-      */}
-      <ItemStepper
-        label={t('Rest')}
-        hint={
-          rest.source === 'exercise'
-            ? t('This movement, in every routine that has it')
-            : t('Following your setting — it moves when you change it')
-        }
-        value={rest.seconds > 0 ? formatClock(rest.seconds) : t('None')}
-        tone={rest.source === 'exercise' ? 'own' : 'inherited'}
-        onDecrease={() =>
-          onPatchExercise((e) => bumpExerciseRest(e, -REST_LIMITS.step, rest.seconds))
-        }
-        onIncrease={() =>
-          onPatchExercise((e) => bumpExerciseRest(e, REST_LIMITS.step, rest.seconds))
-        }
-      />
-
-      {rest.source === 'exercise' ? (
-        <>
-          <Separator inset={40} />
-          <Pressable
-            onPress={() => onPatchExercise(clearExerciseRest)}
-            accessibilityRole="button"
-            accessibilityLabel={t("Follow the rest setting instead of this exercise's own")}
-            className="h-hit justify-center pl-xxl pr-lg"
-          >
-            <Text className="text-label font-medium text-ink-muted">
-              {t('Follow the setting instead')}
-            </Text>
-          </Pressable>
-        </>
+      {toMax ? (
+        <Fact
+          label={t('Reps')}
+          value={maxLabel(lang).toUpperCase()}
+          hint={t('As many as you can — set in the exercise, not in the plan')}
+        />
+      ) : ladderPlan ? (
+        /* Stated, not offered: the max is a fact about the lifter and lives on
+           the exercise, which `History ›` leads to. */
+        <Fact
+          label={t('Fewer reps each set')}
+          value={isAwaitingMax(ladder) ? t('MAX, then the ladder') : describeLadder(ladderPlan)}
+          hint={
+            isAwaitingMax(ladder)
+              ? t('Your max is found in the next workout: set 1 is all-out')
+              : t('Max {max} · {total} reps · one rep is added every session you meet it', {
+                  max: ladderPlan[0],
+                  total: ladderTotal(ladderPlan),
+                })
+          }
+        />
       ) : null}
 
-      <Separator inset={40} />
-      {/* Where tapping the row used to go, one level down: it is what you do
-          occasionally, not what you came here for. */}
-      <Pressable
-        onPress={onOpenHistory}
-        accessibilityRole="button"
-        accessibilityLabel={t('Open the history for {name}', { name: exercise.name })}
-        className="h-hit flex-row items-center pl-xxl pr-lg"
-      >
-        <Text className="flex-1 text-label font-medium text-ink-muted">
-          {t('Open its history')}
-        </Text>
-        <Icon name="chevron-right" size={16} color={palette.inkFaint} />
-      </Pressable>
+      {/* Rest names its source — and says that it is the EXERCISE's. */}
+      <Text style={{ ...uiFont(400), fontSize: 13, lineHeight: 18, color: palette.inkMuted }}>
+        {rest.source === 'exercise'
+          ? t('This rest is used for {name} in every routine.', { name: exercise.name })
+          : t('This rest follows your setting and moves when you change it.')}
+      </Text>
+
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {rest.source === 'exercise' ? (
+          <RowPill
+            label={t('Use default rest')}
+            spoken={t("Follow the rest setting instead of this exercise's own")}
+            onPress={() => onPatchExercise(clearExerciseRest)}
+          />
+        ) : null}
+        <BubblePressable
+          onPress={onOpenHistory}
+          accessibilityRole="button"
+          accessibilityLabel={t('Open the history for {name}', { name: exercise.name })}
+          style={(state) => [
+            pressedStyle(state),
+            {
+              height: 44,
+              paddingLeft: 14,
+              paddingRight: 10,
+              borderRadius: 22,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 2,
+              backgroundColor: chip,
+            },
+          ]}
+        >
+          <Text style={{ ...uiFont(500), fontSize: 14, lineHeight: 18, color: palette.ink }}>
+            {t('History')}
+          </Text>
+          <Icon name="chevron-right" size={16} color={palette.inkFaint} />
+        </BubblePressable>
+      </View>
     </View>
   );
 }
 
 /**
- * One number with a `−` and a `+`, indented past the drag handle.
- *
- * Deliberately the same shape as `SettingsScreen`'s `StepperRow` — label, then the
- * value in one vertical line, then two 36 dp chips inside 44 dp of hit area. Not
- * shared with it, because that one is bound to `NumericSetting` and this one is
- * bound to a `RoutineItem`; the two would meet in a component taking six props to
- * describe which store it is editing.
- *
- * `tone` is the one thing this row has that Settings' does not: a value the user
- * set for THIS exercise reads in full ink, a value inherited from Settings reads
- * muted. Same green scale, no second hue — inherited is quieter, not coloured.
+ * One number as a tile: its name, then `−step · value · +step`. The buttons say
+ * their step in words-and-digits (`−1`, `−15s`) — no bare glyph. `inherited`
+ * (a rest that follows Settings) draws the value in `inkFaint`: quieter, not a
+ * second hue, and the note under the grid says why.
  */
-function ItemStepper({
+function StepTile({
   label,
-  hint,
   value,
-  tone = 'own',
+  step,
+  inherited = false,
   onDecrease,
   onIncrease,
 }: {
   label: string;
-  hint?: string;
   value: string;
-  tone?: 'own' | 'inherited';
+  step: string;
+  inherited?: boolean;
   onDecrease: () => void;
   onIncrease: () => void;
 }) {
   const t = useT();
-
   return (
-    <View className="min-h-[56px] flex-row items-center py-sm pl-xxl pr-sm">
-      <View className="flex-1 pr-md">
-        <Text className="text-label font-medium text-ink">{label}</Text>
-        {hint ? <Text className="mt-[2px] text-micro text-ink-faint">{hint}</Text> : null}
-      </View>
-
-      <Text
-        className={[
-          'mr-sm text-body font-semibold tabular-nums',
-          tone === 'own' ? 'text-ink' : 'text-ink-faint',
-        ].join(' ')}
-      >
-        {value}
+    <View style={{ flexBasis: '46%', flexGrow: 1, gap: 6 }}>
+      <Text style={{ ...uiFont(400), fontSize: 13, lineHeight: 18, color: palette.inkMuted }}>
+        {label}
       </Text>
-
-      <StepChip icon="minus" label={t('Decrease {label}', { label })} onPress={onDecrease} />
-      <View className="w-xs" />
-      <StepChip icon="plus" label={t('Increase {label}', { label })} onPress={onIncrease} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        <StepButton
+          text={`−${step}`}
+          spoken={t('Decrease {label}', { label })}
+          onPress={onDecrease}
+        />
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.7}
+          style={{
+            ...numFont(700),
+            flex: 1,
+            textAlign: 'center',
+            fontSize: 19,
+            color: inherited ? palette.inkFaint : palette.ink,
+          }}
+        >
+          {value}
+        </Text>
+        <StepButton
+          text={`+${step}`}
+          spoken={t('Increase {label}', { label })}
+          onPress={onIncrease}
+        />
+      </View>
     </View>
   );
 }
 
-function StepChip({
-  icon,
-  label,
+function StepButton({
+  text,
+  spoken,
   onPress,
 }: {
-  icon: 'plus' | 'minus';
-  label: string;
+  text: string;
+  spoken: string;
   onPress: () => void;
 }) {
   return (
-    <Pressable
+    <BubblePressable
       onPress={onPress}
-      hitSlop={4}
+      hitSlop={2}
       accessibilityRole="button"
-      accessibilityLabel={label}
-      className="h-[36px] w-[36px] items-center justify-center rounded-pill border border-hairline bg-surface"
+      accessibilityLabel={spoken}
+      style={(state) => [
+        pressedStyle(state),
+        {
+          height: 44,
+          minWidth: 48,
+          paddingHorizontal: 6,
+          borderRadius: radius.row,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: chip,
+        },
+      ]}
     >
-      <Icon name={icon} size={14} color={palette.ink} />
-    </Pressable>
+      <Text style={{ ...numFont(600), fontSize: 14, color: palette.ink }}>{text}</Text>
+    </BubblePressable>
+  );
+}
+
+/** A number the routine does not own, stated rather than offered. */
+function Fact({ label, value, hint }: { label: string; value: string; hint: string }) {
+  return (
+    <View style={{ gap: 2 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 12 }}>
+        <Text style={{ ...uiFont(500), flex: 1, fontSize: 14, color: palette.ink }}>{label}</Text>
+        <Text style={{ ...numFont(700), fontSize: 16, color: palette.ink }}>{value}</Text>
+      </View>
+      <Text style={{ ...uiFont(400), fontSize: 13, lineHeight: 18, color: palette.inkFaint }}>
+        {hint}
+      </Text>
+    </View>
   );
 }
 
 /**
- * "4 × 4–6 · rest 3:00 · each side" — everything a routine row needs to say.
- *
- * One line, in the order you need it: how much work, then how long you wait,
- * then the one caveat that changes how you do it.
+ * "4 × 6–8 · Rest 2:30 · each side" — everything a routine row needs to say.
  *
  * Rest goes through `resolveRest`, the same function the session calls when it
- * starts one, so the summary and the countdown agree by construction — and it
- * reads the EXERCISE, because that is where a rest lives now (`lib/rest.ts`).
+ * starts one, so the summary and the countdown agree by construction.
  */
 function summarizeItem(
   item: RoutineItem,
@@ -1170,16 +1231,12 @@ function summarizeItem(
 
   const ladder = ladderOf(exercise);
   if (ladder) {
-    // A ladder states every set, because that is what it is: five numbers, not a
-    // count times a target. Same line the session's card shows.
     parts.push(
       isAwaitingMax(ladder)
         ? t('MAX, then the ladder')
         : describeLadder(ladderTargets(ladder, item.targetSets)),
     );
   } else if (countsToMax(exercise)) {
-    // The item's own rep numbers still exist in the data and mean nothing here:
-    // the exercise has said it has no target. `4 × MAX`, same as the card.
     parts.push(`${item.targetSets} × ${maxLabel(lang).toUpperCase()}`);
   } else if (exercise.countUnit === 'seconds' || exercise.countUnit === 'rounds') {
     parts.push(`${item.targetSets} × ${formatDuration(item.targetRepsMax ?? 0, lang)}`);
@@ -1189,15 +1246,12 @@ function summarizeItem(
     parts.push(`${item.targetSets} × ${range}`);
   }
 
-  // Rest is a clock ("3:00") — it is a stopwatch value you watch tick down.
-  // A target duration is prose ("3 min") — it is a plan, not a countdown.
+  // Rest is a clock ("2:30"); a target duration is prose ("3 min").
   const rest = resolveRest(exercise, settingsRestSeconds);
   parts.push(
-    rest.seconds > 0 ? t('rest {clock}', { clock: formatClock(rest.seconds) }) : t('no rest'),
+    rest.seconds > 0 ? t('Rest {clock}', { clock: formatClock(rest.seconds) }) : t('No rest'),
   );
-  // Which of the two it is, in one word, so the collapsed line carries the same
-  // fact the open editor states in a sentence.
-  if (rest.source === 'settings' && rest.seconds > 0) parts.push(t('setting'));
+  if (rest.source === 'settings' && rest.seconds > 0) parts.push(t('your setting'));
 
   if (exercise.isUnilateral) parts.push(t('each side'));
   return parts.join(' · ');

@@ -26,141 +26,105 @@
 
 /** How to use the guide — the rules, kept apart from the map they apply to. */
 export const APP_GUIDE_RULES = `APP GUIDE. Below is a map of this app's screens and controls. Use it whenever the user asks where something is, how to do something in the app, what a button does, what the app can do, or asks for a guide or documentation.
-- Answer "where/how" with the exact path of taps as a short numbered list in one "text" block (e.g. "1. Settings tab (gear). 2. "AI coach" row. 3. ..."), naming icons by how they look. Mention a hold or hidden tap explicitly — those are what users miss.
+- Answer "where/how" with the exact path of taps as a short numbered list in one "text" block (e.g. "1. "Settings" in the Workout screen's header. 2. "AI coach settings" row. 3. ..."), naming the labels on the buttons. Mention a hold or hidden tap explicitly — those are what users miss.
 - The app is in English only; quote the labels exactly as the map gives them.
 - For "what can this app do" or a full guide: one "summary" block per part of the map with notes (at most 4 notes each, short), then offer to explain any part.
 - If the user could do it through you (the "AI coach" part of the map lists what you can change), say so and offer it — but still say where it is in the app.
 - Never describe a screen, button or feature the map does not contain. If it is not there, say the app does not have it. This app is one log; it has no screens for anything else.`;
 
 const CONVENTIONS = `APP MAP
-Conventions: "tap" = short press, "hold" = long-press. Labels in quotes are the exact on-screen English text. Icon-only buttons are described by icon. Every hold has a visible twin (a ⋯ button, a labelled button or a ⋮⋮ grip). Most destructive actions show an "Undo" toast for a few seconds; the rest ask first.`;
+Conventions: "tap" = short press, "hold" = long-press. Labels in quotes are the exact on-screen English text; every button carries a word (the only leading icon is the chevron on "Back"). Rows that open something end with ›. A switch shows "On" or "Off" beside it. Reordering is done with "Move up" / "Move down" buttons; a hold-and-slide, where it exists, is only a shortcut. Most destructive actions show an "Undo" toast for a few seconds; the rest ask first.`;
 
 const NAVIGATION = `## 1. Navigation
 
-### Bottom nav bar (glass pill, icon + label)
-- Four items: "Workout" (where the app opens; dumbbell), "Routines" (list), "History" (clock-arrow) and "Settings" (gear). The active one is in the accent colour.
-- Hidden on pushed screens, during a workout and while a sheet is open. Android Back on a pushed screen goes back one screen; Back on "Routines", "History" or "Settings" goes to "Workout"; Back on "Workout" asks for a second press, then leaves the app.
+### Bottom nav bar
+- Three items: "Workout" (where the app opens), "Quick start" (the round button in the middle: starts a workout straight away) and "History". The active one is marked.
+- Hidden on pushed screens, during a workout and while a sheet is open. Android Back (or the "Back" button top-left) on a pushed screen goes back one screen; Back on "History" goes to "Workout"; Back on "Workout" asks for a second press, then leaves the app.
 
-### Top bar
-- "Workout" screen: one labelled pill, "AI coach" (sparkle).`;
+### Workout screen header
+- Labelled buttons: "Routines" (the routine list and the exercise library) and "Settings" (every setting, the backup and the AI coach). Both open as pushed screens with "Back".
+- The AI coach lives in Settings: "Ask the AI coach", "Weekly review" and "AI coach settings".`;
 
 const WORKOUT_MAP = `## 2. Workout
 
-### Workout section (nav: "Workout")
+### Workout screen (nav: "Workout")
+- Header: "Routines" and "Settings".
 - While a workout runs: an "In progress" card at the top — tap it to go back to the workout.
-- Otherwise a hero card "Up next · <routine>" (the training sequence's turn, or the routine after the one you trained last) with one big "Start" button that starts it. Tapping the card itself opens the routine without starting it.
-- "Other routines": each row has a "Start" pill (starts it); tapping the row's name opens it without starting.
-- "Sequence" strip (only with a training order on): tap a step → Training sequence.
-- "Recent": tap a past workout → the History tab with it expanded.
-- "Progress" card: its header ("Graphs ›") opens the History tab on Graphs; chips "Muscle map" and "Body" open those screens.
-- Scrolled down, a capsule at the top carries the hero routine (or the running workout) with a ▶.
-- Empty state (no routines): "Create a routine", "Set up a training order", "Start an empty workout".
+- Otherwise "Next up": the routine the routine order (or the last workout) points to, its exercises with your last top set, and one big "Start" button. "Or pick another": each other routine with its own "Start"; tap a routine's name to open it without starting.
+- "This week", "Recent" workouts (tap one → History with it open), and "Progress" ("Graphs", "Muscle map", "Body").
+- Empty state (no routines): "Create a routine", "Set up a routine order", "Start an empty workout".
 
 ### Starting a workout
-- "Start" (the hero's button, a routine row's pill on Workout, or a row's "Start" on the Routines tab) opens the routine and starts the clock.
-- Opening a routine without starting (tap the hero card or a row's name) shows it NOT started; its bottom dock is one full-width ▶ "Start workout" (back or ⋮ "Stop and exit…" leaves). Logging the first set also starts the clock.
+- "Start" (on Workout or on a routine in "Routines") opens the routine and starts the clock; "Quick start" in the nav starts one straight away.
+- A routine opened without starting shows "Start workout" at the bottom; logging the first set also starts the clock.
 
 ### Live session screen
-Header:
-- "<" Back: leaves the screen, the workout KEEPS RUNNING (resume it from the Workout section).
-- Title, sets progress, elapsed clock, workout number.
-- ⋮ captioned "Options" → Session options sheet: "+ Add an exercise", "Auto-start rest" switch ("Rest timer starts when you log a set"), "Stop and exit…".
-Timer pill under the header (only while running): rest "−15 s" / "+15 s" / pause / "Skip"; timed sets: "Start now", "+15 s", "Stop" (logs), "x" (cancel).
-Exercise cards (one open at a time):
-- Tap a collapsed card to open it; tap the open card's name to close it.
-- Hold a card header (it has a grip mark) to lift it, slide, then "Drop" to reorder exercises.
-- Open card header: name; sub-line like "4 sets · target 80 kg × 8"; an "Edit" pill. (No Focus chip on the card — Focus is in the dock.)
-Set row (one per set), left to right:
-- Set well: the set number (a warm-up shows W and has no number).
-- Weight well and reps well: tap either → the inline editor under the row (on every row, including the highlighted next one).
-- Round log button on the right: tick = log the set; tap again = undo. Pre-filled numbers come from last session, so an unchanged set is one tap.
-Inline editor (after tapping a weight or reps well):
-- Two steppers: weight (− / value / +, step = the exercise's increment) and reps (−1 / value / +1). Tap the value to type an exact number.
-- "Close" and "Log set".
-Card footer (normal mode): a rest chip like Rest 1:30 (tap = start a rest now; its pencil = edit the rest).
-Edit mode (tap "Edit"; the pill becomes "Done"):
-- Each row: ⋮⋮ grip, set well, weight, reps, and a red − that removes THAT set.
-- Moving a set: tap ⋮⋮ on a set to lift it, then tap ⋮⋮ on the row where it should go (only sets not yet logged can move).
-- Buttons: "+ Add set", "Rest, targets and cue" › (exercise editor), then the red "Remove exercise".
-Below the cards: "+ Add an exercise" (adds to this workout only).
-Bottom dock (after start): "Focus" (viewfinder icon) and "Finish"; when every set is logged it becomes "Finish workout".
+- Header: "Back" (leaves the screen; the workout KEEPS RUNNING), the title, the time, and "Session options": "Add an exercise", "Auto-start rest" ("Rest timer starts when you log a set"), "Stop and exit…" (asks "Stop and exit without saving?").
+- Rest bar while resting: buttons that take off or add 15 s, "Pause" / "Resume", "Skip"; it says what is next.
+- Timed sets: "Start now" skips the get-ready count; "Stop" logs what the clock read; "Done" logs the target; "Cancel" / "Cancel set" throws the set away. Rounds: "End round" and "Stop rounds".
+- Exercise cards: tap one to open it ("Open ›"). Each set row shows the set number, last time's numbers, weight and reps, and a "Log" button — pre-filled from last session, so an unchanged set is one tap; tap again to undo. Tap a weight or reps to change it first.
+- Tap a set number for "Move up", "Move down" and "Remove" on that set. Each card also has "Move up" / "Move down" / "Remove exercise", "Add warm-up" / "Remove warm-up", and "Rest, targets and cue" (the exercise's settings).
+- "Focus mode" (one set at a time, with big buttons) sits in the list; "Finish workout" is pinned at the bottom.
 
-### Focus mode (full-screen, one set at a time)
-- Open: the dock's "Focus" (after the workout starts).
-- Close: "⌄" top-left, swipe the top band down, or Back.
-- Big weight and reps with "−"/"+"; "done" logs the set and starts rest; rest view with ring countdown, "−15", "+15", pause, "Skip".
+### Focus mode ("Focus mode")
+- One set at a time, huge numbers ("Tap a number to type it"); "Done" logs the set and starts the rest. While resting: "Pause" / "Resume", "Skip rest", and "Change" to adjust the next set. "Exit focus" (or swipe down, or Back) returns to the list.
 
-### Finish sheet ("Finish" / "Finish workout")
-- Stats: "Time", "Sets", "Volume".
-- "How did that go": Easy / Right / Brutal.
-- If the session changed the plan: a "Changed from the plan" card (e.g. Bench press 3 sets → 4 sets) and a two-line button such as Save and make 4 sets the plan for Bench press (or Save and update 2 exercises in the plan) that also updates the routine.
-- "Save workout" saves without touching the routine. "Keep training" goes back to logging.
+### Finish ("Finish workout")
+- "Time", "Sets", "Volume"; "How did that go": "Easy" / "Right" / "Brutal".
+- If the session changed the plan: "Changed from the plan", with a button that also updates the routine. "Save workout" saves without touching the routine; "Keep training" goes back to logging.
 
-### Routines (nav: "Routines")
-- Header switch "Routines | Exercises".
-- Routines: "Training sequence" row → Sequence screen; tap a routine → routine editor; "Start" on a row starts it as a workout.
-- "Add routine" → a sheet: "Empty" (start blank and add exercises yourself) or "Random…" (pick muscles and length, the app fills it in).
+### Routines ("Routines" in the Workout screen's header)
+- "Routine order" (On or Off, and how many steps), the "Exercise library", and "Your routines" — each with "Start" and "Edit".
+- "New routine" opens a blank routine in the editor; "Build one for me" makes a random one (pick muscles and length in "Random routine options", the app fills it in).
 
-### Routine editor
-- "Routine name"; exercise rows: tap to expand (Sets, Reps, Rest, "Open its history"); hold the grip to reorder, "Drop" to place; "x" removes.
-- "Add exercise"; "Duplicate this routine"; "Delete routine" (asks); floating "Save".
-- A brand-new random routine has a die in the header to roll again; existing routines have no die.
+### Routine editor ("Edit" on a routine)
+- "Routine name"; each exercise with its "Sets", "Reps" and "Rest" ("Use default rest", "No rest"), "Move up" / "Move down" and "Remove"; "Add exercise"; "Duplicate routine"; "Delete routine" (asks); "Save routine". Leaving with unsaved edits asks "Discard your changes?".
+- A random routine has "Roll" in the header to roll it again.
 
-### Training sequence ("Training sequence" row, or a step on the Workout section strip)
-- "Use this sequence" switch.
-- Each step: grip, number, routine name, and either a "Next" tag (the routine trained next) or a "Make next" button. Tap a step row to open its routine. Hold the grip to reorder.
-- "Add a step" (header button; in the list itself only while it is empty) → pick a routine. "Start the sequence over".
+### Routine order ("Routine order")
+- "Use this order" switch (the Workout screen then shows the next routine from this list). Under "The order", each step: its number, the routine, "Move up" / "Move down", "Make next" (or the "Next up" mark), "Remove". "Add a step"; "Start again from step 1"; "Save order".
 
-### Exercise library ("Routines" tab → "Exercises")
-- Search "Search exercises, muscles, days"; "New exercise"; "Recently used"; muscle tree (each open muscle starts with "Add exercise to <muscle>"). While searching, "Create “<query>”" is above the matches.
-- Tap an exercise → its history. Header "Manage" → delete mode (trash on each row, asks first).
+### Exercise library
+- "Search exercises" (by name, muscle or equipment), "Filter by muscle group", "Recently used", exercises by muscle group, "Create exercise". "Edit list" → "Delete" on each row (asks); "Done editing".
+- Tap an exercise → its history: "Best set", "Estimated max (e1RM)", "Records", "Top weight", "Past sessions"; "Edit exercise" in the header.
 
-### Exercise history (tap an exercise in the library, or "Open its history")
-- "Best", "Estimated 1-rep max" chart, "Records", "Top working weight", "Sessions"; tap a row → that workout.
-- Header "Edit exercise" → the exercise editor.
+### New / edit exercise
+- "Exercise name", "Muscle group", how it is counted (reps, time, rounds…), "Sets", "Target reps", "Starting weight", "Weight step", "Default rest", the form cue ("Shown on the exercise card during your workout."), the rep ladder ("Find my max in the next workout"); "Delete exercise" (asks); "Save exercise".
 
-### New / Edit exercise
-- "Name", the form cue (shown on the exercise card while you do it), "Muscles".
-- "Weight": "Plates or machine" / "Bodyweight + extra" / "Assisted" (each with an example line).
-- Counted in reps / time / metres / rounds; sets; rest between sets.
-- "Advanced" (collapsed): rep ladder, reps to MAX, increment.
-- "Danger zone" at the bottom: "Delete" (asks; sets already logged stay in history).
-- Floating "Create" / "Save".
+### History (nav: "History")
+- "Log", "Calendar" and "Progress". The log groups workouts by week ("This week", "Last week"); tap one to open it; it shows "Sets per muscle group".
+- An open workout: "Tap a set to correct it"; "+ Add a set", "Remove exercise", "+ Add an exercise", "Edit name, start and length", "Move to another day" (pick a day, "Move here"), "Set the workout number", "Delete this workout" (asks).
+- "Calendar": trained days are marked; pick one, then "Open in the log".
+- "Progress": "Best set", "Records", "Body weight", volume and workouts per week; "Muscle map".
 
-### Training history (nav: "History")
-- Switch "Log | Graphs | Calendar".
-- Log: "Sets per cluster" ("4w", "12w", "All"); "Muscle map · this week"; workouts by month — tap one to expand.
-  - Expanded workout: a date button (calendar icon, day, length, ▾) → "Move to another day" sheet with a calendar, "Cancel", "Move here".
-  - Hint "Tap a set to correct it"; each exercise header has a pencil; tap a weight or reps well to correct it; tap the set number → the set-type sheet.
-  - "+ Add a set", "Remove exercise", "+ Add an exercise", "Edit name, start and length", workout number, "Delete this workout" (asks).
-- Graphs: "All workouts" chip or one chip per exercise; charts; "Bodyweight" row.
-- Calendar: trained days have a dot; tap one → a preview row with "Open ›" opens that workout.
+### Body weight (Settings → "Bodyweight log", or "Body" on the Workout screen)
+- "Today’s weight": tap the big value to type it, or change it with the buttons; "Log weight" records it. "Weigh-in reminder" shows whether the reminder is on.
 
-### Bodyweight (Progress card → "Body", Graphs → "Bodyweight", or Settings → Bodyweight)
-- Weight card: tap the big value (pencil) → keypad, logs the weight; "−"/"+" nudge it; "Log weight" records it.
+### Muscle map
+- "This week" or "4 weeks" (on average); "Earlier week" / "Later week"; "Front" and "Back view"; "Pick a muscle group below, or tap the map, to see its sets."`;
 
-### Muscle map ("Muscle map" chip or Log → "Muscle map · this week")
-- Previous/next week, front/back; tap a muscle for its weekly sets.`;
-
-const SETTINGS = `## 3. Settings (nav: "Settings") — one scrolling page, in sections
-- "Workout": rest between sets / exercises, "Start rest automatically", "Timer ± step"; "Get ready"; "Make every exercise a rep ladder"; weekly sets per muscle group; units "Kilograms" | "Pounds".
-- "Timers & sound": "Beep the last", "Sound", "Vibration", "Keep the screen on", "Notify when a timer ends", "Test the beep".
-- "Bodyweight": the bodyweight number (− / +, "Clear my bodyweight"), a row into the Bodyweight screen, "Remind me to weigh in" (days and time).
-- "Data & backup": "Back up automatically", "Export everything", "Replace everything from a file" (asks); "Workouts on disk" (only shown when something is off); "Delete all workout history" (asks); "Reset every setting" (asks).
-- "AI coach": row → AI settings.`;
+const SETTINGS = `## 3. Settings ("Settings" in the Workout screen's header) — one scrolling page, in sections; changes save as you go
+- Numbers are rows that open a small sheet with worded buttons (e.g. "15 s less" / "15 s more") and "Done".
+- "Training": "Weight units" ("Kilograms (kg)" | "Pounds (lb)"); "Rest between sets"; "Rest between exercises"; "Weekly sets goal per muscle" (a goal per muscle group, "Set a goal" / "Clear goal"); "Start rest timer automatically"; "Make every exercise a rep ladder".
+- "Timers and sound": "Timer buttons add or remove"; "Get-ready countdown"; "Beep for the last"; "Sound"; "Vibration"; "Keep the screen on"; "Notify me when a timer ends"; "Test the beep (3 · 2 · 1 · go)".
+- "Bodyweight and reminders": "Bodyweight" (the number volume uses; its sheet also has "Clear my bodyweight"); "Bodyweight log" (→ the Bodyweight screen); "Remind me to weigh in" with "On which days" and "At what time".
+- "Data and backup": "Last backup" status; "Back up automatically"; "Save a backup file"; "Restore from a backup file" (asks); "Workouts on disk" (only shown when something is off).
+- "AI coach": "AI coach settings", "Ask the AI coach", "Weekly review" (asks the AI coach to look over your last week).
+- "About": "Momentum Workout" and the version.
+- "Start over": "Delete all workout history" (asks) and "Reset settings" (asks; nothing logged is touched).`;
 
 const ASSISTANT = `## 4. AI coach
 ### Opening
-- "AI coach" (sparkle) in the top bar or an AI card's prompt chip. Without a working key it opens AI settings first.
-### AI settings (Settings → "AI coach")
-- Google Gemini (the only provider), API key with paste/clear, model, what it reads; "Test & connect"; disconnect (asks).
-### AI chat
-- Header: "<" Back, clock icon = past chats, "+" = new chat.
-- Starter chips, including "App guide". Type a question or tell it what to do; to talk instead of type, tap the mic on your phone's keyboard.
-- It can do almost anything you can do by hand, through a card you must Apply: create, rename, duplicate or delete routines and exercises; add, remove, move, reorder and re-plan a routine's exercises; edit or reorder the training loop; change any exercise or workout setting (a timed exercise's timer and set length too), including the weigh-in reminder's switch, days and time; set an exercise's rep ladder to find (or retest) its max in the next workout; log today's body weight; correct a past workout (its sets' weight and reps, warm-up marks, add or remove sets and exercises, name, day, start time, length, number, or delete it); and, during a workout, add or remove exercises and sets, add or take off an exercise's warm-up set, reorder the exercises, change weights and reps, and log or un-log a set. Removals are shown in red. A new order is shown as a list on the card: hold a row and slide it to fix the order before Apply. It cannot start, finish or discard a workout, run timers, or export, import, back up or reset.
-- Answer cards: "Suggested routine" or "Suggested edit" → "Review & edit" or "Add to routines"/"Apply changes"; "Suggested changes" → "Apply changes"/"Discard"; "Suggested training loop" → "Apply loop"/"Discard". Nothing changes until Apply; applying shows an Undo toast.
-### AI review (from "Review & edit")
-- Routine name, "Why", exercise rows with steppers, "Add an exercise"; "Discard" and "Add to routines"/"Apply changes".`;
+- Settings → "Ask the AI coach" (or "Weekly review"). Without a working key it opens AI coach settings first; after "Test & connect" succeeds, "Try it on your workouts" opens the chat.
+### AI coach settings (Settings → "AI coach settings")
+- Google Gemini (the only provider). "Google AI API key" field (masked; "Show" / "Hide"), "Paste", "Clear key"; "Model" list (the chosen one is marked "Selected"); "What the AI coach can see"; the pinned "Test & connect" (or "Test again"); "Disconnect" (asks).
+### AI chat ("Ask the AI coach")
+- Header: "Back", "Past chats", "New chat".
+- "Try asking" chips, including "App guide". Type in "Message the AI coach" and tap "Send"; to talk instead of type, tap the mic on your phone's keyboard. In "Past chats", each chat has "Delete" (with "Undo").
+- It can do almost anything you can do by hand, through a card you must Apply: create, rename, duplicate or delete routines and exercises; add, remove, move, reorder and re-plan a routine's exercises; edit or reorder the training loop; change any exercise or workout setting (a timed exercise's timer and set length too), including the weigh-in reminder's switch, days and time; set an exercise's rep ladder to find (or retest) its max in the next workout; log today's body weight; correct a past workout (its sets' weight and reps, warm-up marks, add or remove sets and exercises, name, day, start time, length, number, or delete it); and, during a workout, add or remove exercises and sets, add or take off an exercise's warm-up set, reorder the exercises, change weights and reps, and log or un-log a set. Removals are shown in red. A new order is shown as a list on the card with "Move up" / "Move down" on each row to fix it before Apply. It cannot start, finish or discard a workout, run timers, or export, import, back up or reset.
+- Answer cards: "Suggested routine" or "Suggested edit" → "Not now", "Edit numbers", and "Add to routines" / "Apply changes"; "Suggested changes" → "Not now" / "Apply changes"; "Suggested training loop" → "Not now" / "Apply loop". Nothing changes until Apply; applying shows an Undo toast.
+### AI review (from "Edit numbers")
+- "Routine name", "Why", "What stood out"; each exercise shows "Was" and "New" with "Skip" (then "Keep" to bring it back) and "Edit numbers" (worded steppers for "Sets", "Reps", "Weight"; tap a number to type it); "Add an exercise"; "Discard suggestion"; the pinned "Apply all suggestions" (or "Add to routines" for a new routine).`;
 
 /** The whole map the assistant is given. */
 export function appGuide(): string {

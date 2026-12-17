@@ -22,12 +22,12 @@
  * No axes box, no second series. A WASH under the line — green fading to nothing
  * by the baseline — and that is the only decoration: it gives the line a side, so
  * "above" and "below" read at a glance on a near-black page. It carries no number
- * the line is not already carrying. The gridlines are `green-dim` because they are
- * part of the same instrument as the line; the baseline is `hairline` because it
- * is structure, not data.
+ * the line is not already carrying. 4.1: the gridlines are `hairline`, like the
+ * baseline — the design keeps the line the only green thing in the box (they were
+ * `green-dim`, read as part of the instrument; the design reads them as structure).
  */
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import Animated, {
   Easing,
@@ -60,18 +60,22 @@ const EASING = Easing.bezier(0.2, 0.8, 0.2, 1);
 /**
  * The dash a `strokeDashoffset` animation reveals the polyline through — the
  * same technique the design's `drawLine` keyframe uses. Not the line's actual
- * length: it only has to be longer than any path this fixed 342×160 box can
- * draw, so the offset can run the whole thing to 0 without a real measurement.
+ * length: it only has to be longer than any path this 160-tall box can draw at a
+ * phone's width (4.1 measures it; a zigzag of many sessions runs long), so the offset can run the whole thing to 0 without a real measurement.
  */
-const DRAW_LENGTH = 1000;
+const DRAW_LENGTH = 4000;
 
 /** Rounded integers: right for reps, kilograms and plain counts. */
 function defaultFormat(value: number): string {
   return String(Math.round(value));
 }
 
-/* Geometry from the design: a 342 × 160 box, plot area y 8–104, 34 wide gutter. */
-const WIDTH = 342;
+/*
+ * Geometry from the design: a 160-tall box, plot area y 8–104, 34 wide gutter.
+ * 4.1: the WIDTH is the parent's, measured — the fixed 342 ran past the card on a
+ * 360 dp phone. 342 is only the first frame's guess, before layout reports.
+ */
+const DEFAULT_WIDTH = 342;
 const HEIGHT = 160;
 const GUTTER = 34;
 const PLOT_TOP = 8;
@@ -97,6 +101,7 @@ interface TrendChartProps {
 
 export function TrendChart({ points, formatValue = defaultFormat, flatWash }: TrendChartProps) {
   const lang = useLanguage();
+  const [WIDTH, setWidth] = useState(DEFAULT_WIDTH);
   /*
    * Hooks run before the `points.length < 2` bail-out below, so a chart that
    * gains its second point mid-session still gets an entrance the first time it
@@ -175,7 +180,12 @@ export function TrendChart({ points, formatValue = defaultFormat, flatWash }: Tr
   );
 
   return (
-    <View>
+    <View
+      onLayout={(e) => {
+        const next = Math.round(e.nativeEvent.layout.width);
+        if (next > 0 && next !== WIDTH) setWidth(next);
+      }}
+    >
       <Svg width={WIDTH} height={HEIGHT} viewBox={`0 0 ${WIDTH} ${HEIGHT}`}>
         <Defs>
           <LinearGradient id="trendWash" x1="0" y1="0" x2="0" y2="1">
@@ -191,7 +201,7 @@ export function TrendChart({ points, formatValue = defaultFormat, flatWash }: Tr
             y1={y(value)}
             x2={WIDTH}
             y2={y(value)}
-            stroke={palette.greenDim}
+            stroke={palette.hairline}
             strokeWidth={1}
           />
         ))}
@@ -292,8 +302,17 @@ function TrendDot({
     );
   }, [index, shown]);
   const dotProps = useAnimatedProps(() => ({ opacity: shown.value }));
+  // 4.1: the latest point is the design's lime dot ringed in the page colour.
   return latest ? (
-    <AnimatedCircle cx={cx} cy={cy} r={4} fill={palette.greenBright} animatedProps={dotProps} />
+    <AnimatedCircle
+      cx={cx}
+      cy={cy}
+      r={5}
+      fill={palette.c1}
+      stroke={palette.bg}
+      strokeWidth={2}
+      animatedProps={dotProps}
+    />
   ) : (
     <AnimatedCircle
       cx={cx}

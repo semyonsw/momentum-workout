@@ -51,6 +51,7 @@ import type { SetTimerApi } from '../hooks/useSetTimer';
 import { formatClock, formatCount } from '../lib/units';
 import { FocusClockBlock } from './FocusClock';
 import { FocusAction, FocusBottom, FocusDone, FocusQuietAction } from './FocusControls';
+import { COUNT_IN_NOTE } from '../lib/sessionCopy';
 import { FINAL_SECONDS, pillTone } from './TimerPill';
 import { useLanguage, useT } from '../hooks/useT';
 import { palette } from '../theme/tokens';
@@ -194,8 +195,8 @@ export function FocusHold({
               />
               <View className="w-sm" />
               <FocusQuietAction
-                icon="x"
-                width="w-[56px]"
+                label={t('Cancel')}
+                width="w-[104px]"
                 onPress={settled(cancel)}
                 accessibilityLabel={t('Cancel the timer without logging')}
               />
@@ -205,7 +206,7 @@ export function FocusHold({
               {isCountdown ? (
                 <>
                   <FocusQuietAction
-                    label={`+${stepSeconds}`}
+                    label={`+${t('{seconds} s', { seconds: stepSeconds })}`}
                     width="w-[72px]"
                     onPress={settled(() => add(stepSeconds))}
                     accessibilityLabel={t('Hold {seconds} seconds longer', {
@@ -224,8 +225,8 @@ export function FocusHold({
               />
               <View className="w-sm" />
               <FocusQuietAction
-                icon="x"
-                width="w-[56px]"
+                label={t('Cancel')}
+                width="w-[104px]"
                 onPress={settled(cancel)}
                 accessibilityLabel={t('Abandon the hold without logging')}
               />
@@ -242,7 +243,21 @@ export function FocusHold({
           )}
         </View>
 
-        <FocusDone onPress={onDone} label={t('done')} />
+        {/* What the clock will do, said once (`lib/sessionCopy.ts`). */}
+        <Text
+          maxFontSizeMultiplier={1.3}
+          style={{ fontSize: 14, lineHeight: 19, textAlign: 'center', marginBottom: 10 }}
+          className="text-ink-secondary"
+        >
+          {preparing
+            ? t(COUNT_IN_NOTE)
+            : running
+              ? isCountdown
+                ? t('Logs itself at the bell. Stop logs what it reads; Done logs the target.')
+                : t('No target, so it counts up. Stop logs what it reads.')
+              : t('Start runs a short count-in, then the clock. Done logs it without the clock.')}
+        </Text>
+        <FocusDone onPress={onDone} label={t('Done')} />
       </FocusBottom>
     </>
   );

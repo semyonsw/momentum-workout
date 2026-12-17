@@ -6,7 +6,7 @@
  *   │ 1 Push   2 Pull   3 Legs ▸next   4 Push    │
  *   │ was: Push · Pull · Legs                    │
  *   │ Legs was trained half as often as Push…    │
- *   │ (  Discard  )        (  ✓ Apply loop  )    │
+ *   │ (  Not now  )        (  Apply loop  )      │
  *   ╰────────────────────────────────────────────╯
  *
  * The same contract as `AiProposalCard`: the model SUGGESTS, nothing is written
@@ -20,16 +20,15 @@
  */
 
 import { Text, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 
-import { BubblePressable } from './bubbles';
-import { GlassSurface, SpecularEdge } from './glass';
+import { GlassSurface } from './glass';
 import { Icon } from './Icon';
-import { pressedStyle } from './motion';
+import { SmallPill } from './SettingsKit';
 import { useT } from '../hooks/useT';
+import { uiFont } from '../lib/fonts';
 import type { SequenceChatBlock } from '../state/aiStore';
 import { useLibrary } from '../state/libraryStore';
-import { gradientFill, palette, radius, specularHeavy, tint } from '../theme/tokens';
+import { palette, radius, tint } from '../theme/tokens';
 
 export function AiSequenceCard({
   block,
@@ -61,8 +60,8 @@ export function AiSequenceCard({
           <View className="flex-row items-center">
             <Text
               numberOfLines={1}
-              style={{ letterSpacing: 1.2 }}
-              className="flex-1 text-micro font-semibold uppercase text-green-bright"
+              style={{ ...uiFont(600), fontSize: 13, lineHeight: 18 }}
+              className="flex-1 text-green-bright"
             >
               {t('Suggested training loop')}
             </Text>
@@ -130,54 +129,9 @@ export function AiSequenceCard({
           ) : null}
 
           {pending ? (
-            <View className="mt-md flex-row" style={{ gap: 10 }}>
-              <BubblePressable
-                onPress={onDiscard}
-                radius="pill"
-                accessibilityRole="button"
-                accessibilityLabel={t('Discard')}
-                style={(state) => [
-                  pressedStyle(state),
-                  {
-                    flex: 1,
-                    height: 44,
-                    borderRadius: radius.pill,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    borderWidth: 1,
-                    borderColor: 'rgba(236,241,238,0.10)',
-                    backgroundColor: 'rgba(236,241,238,0.07)',
-                  },
-                ]}
-              >
-                <Text className="text-label font-medium text-ink-muted">{t('Discard')}</Text>
-              </BubblePressable>
-              <BubblePressable
-                onPress={onApply}
-                radius="pill"
-                bubbleColor={palette.ink}
-                accessibilityRole="button"
-                accessibilityLabel={t('Apply loop')}
-                style={{
-                  flex: 1,
-                  height: 44,
-                  borderRadius: radius.pill,
-                  overflow: 'hidden',
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <LinearGradient
-                  {...gradientFill()}
-                  style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-                />
-                <SpecularEdge color={specularHeavy} radius={radius.pill} />
-                <Icon name="check" size={14} color={palette.onAcc} />
-                <Text numberOfLines={1} className="ml-xs text-label font-semibold text-on-acc">
-                  {t('Apply loop')}
-                </Text>
-              </BubblePressable>
+            <View className="mt-md flex-row" style={{ gap: 8 }}>
+              <SmallPill label={t('Not now')} onPress={onDiscard} grow />
+              <SmallPill label={t('Apply loop')} tone="success" onPress={onApply} grow />
             </View>
           ) : null}
         </View>

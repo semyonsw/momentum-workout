@@ -2,27 +2,27 @@
  * ActiveWorkoutScreen — the screen the app exists for.
  *
  *   ┌──────────────────────────────────────────────┐
- *   │ (‹) PULL + SWIMMING                  #92   ⋮ │   ← header, always visible
- *   │     11 of 18 sets · 42:10            Options │   ← ⋮: add, auto-rest, stop
- *   ├──────────────────────────────────────────────┤
- *   │ ╭──────────────────────────────────────────╮ │
- *   │ │ BETWEEN SETS               Next: set 3   │ │   ← the lit rest card, up top
- *   │ │ 1:28                                     │ │
- *   │ │ ▓▓▓▓▓▓▓▓▓▓░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ │ │
- *   │ │ ( −15 s )( +15 s )( ⏸ )( Skip )          │ │
+ *   │ ( ‹ Back )                       ( Options ) │   ← pinned: back, add/auto-rest/stop
+ *   │ Push day A                                   │   ← `SessionSummary`, scrolls
+ *   │ Workout 92 · Wednesday 16 December           │
+ *   │ ╭ Time 42:10 · Volume 6,240 kg · Sets 7 of 18╮│   ← 30 px Manrope numerals
+ *   │ ( Focus mode · one set, big buttons )        │   ← the labelled door to focus
+ *   │ ╭ Bench press ─────────────────────────────╮ │   ← expanded (`ExerciseCard`)
+ *   │ │ SET  LAST     KG   REPS   LOG            │ │
+ *   │ │ [3]  80 × 6   80     6   ▓ Log ▓         │ │
  *   │ ╰──────────────────────────────────────────╯ │
- *   │ Weighted 90° pull-ups                        │   ← expanded
- *   │ 4 × 4–6 reps · last: +40 kg · 4 4            │
- *   │  ↗ SAME +25 KG FOR 23 DAYS · 5 SESSIONS      │
- *   │  1   +40 KG   ×   4 REPS                 (✓) │
- *   │  3   +40 KG   ×   4 REPS                 ( ) │   ← primed, surface-alt
- *   │  + Add set              − Remove set          │
- *   │ Wide pull-ups machine                  0/4 ● │   ← collapsed
- *   │ Plank                                  0/3   │
- *   │  1      2:00 MIN                   ( ▶ )( ) │   ← timed: run the clock
- *   │ (          + Add an exercise           )     │   ← anything, mid-workout
- *   │ ╭ (◎ Focus)          (Finish)             ╮ │   ← the dock
+ *   │ ╭ Incline press · Next · 0 of 3   Open › ──╮ │   ← collapsed, Move up / down
+ *   │ ( + Add an exercise )                        │
+ *   │ ╭ 1:28  Rest      Next: set 3 · 80 kg × 6 ─╮ │   ← the docked timer
+ *   │ │ ( −15 s )( +15 s )( Pause )( Skip )       │ │
+ *   │ (▓▓▓▓▓▓▓▓▓▓▓ ✓ Finish workout ▓▓▓▓▓▓▓▓▓▓▓▓)  │   ← the one primary, pinned
  *   └──────────────────────────────────────────────┘
+ *
+ * 4.1 rebuilt this screen to the family rules (`SessionHeader`, `SessionDock`,
+ * `ExerciseCard`, `SetRow` each carry the decisions): a labelled Back, big
+ * numerals, the set table with last session's numbers, `Log` as a labelled 64 dp
+ * target that still logs a repeat set in one tap, a docked rest bar with four
+ * labelled buttons, one pinned primary, and no long-press-only actions.
  *
  * NO TAB BAR. The session owns the screen: there is nothing else worth doing
  * mid-set, and a tab bar would put a navigation target a thumb-slip from the ✓.
@@ -58,12 +58,11 @@
  *   • `+ Add an exercise` at the bottom — pick anything from the library, or create
  *     something that isn't in it yet, and it lands at the end of THIS session with
  *     one set. Neck work at the end of pull day is not a routine edit.
- *   • THE `Edit` PILL on the open card — SESSION EDIT MODE. `editingEntryId`
- *     below is the one card in it: every row grows its own `−`, and `Add set`,
- *     `Warm-up`, `Rest, targets and cue` and `Remove exercise` replace the footer.
- *     It ends on `Done` and nothing else. See `ExerciseCard`.
- *   • LONG PRESS, THEN SLIDE to reorder. The order you planned is not the order the
- *     machines are free in.
+ *   • THE OPEN CARD'S TOOLS — tap a set number for `Move up` / `Move down` /
+ *     `Remove`; the footer holds `+ Add set`, the warm-up toggle, `Rest`,
+ *     `Rest, targets and cue ›` and `Remove exercise`. No edit mode (4.1).
+ *   • `Move up` / `Move down` on every card reorder the exercises (`moveEntry`).
+ *     LONG PRESS, THEN SLIDE stays as the shortcut; it is no longer the only way.
  *
  * REMOVING AN EXERCISE DOES NOT ASK. The card closes and slides out, the entry
  * leaves the store when it has gone, and a toast says `Removed Barbell row` with
@@ -155,7 +154,7 @@ import { FocusMode } from '../components/FocusMode';
 import { GrowIn, pressedStyle } from '../components/motion';
 import { ReorderRow } from '../components/ReorderRow';
 import { RestTimerPill } from '../components/RestTimerPill';
-import { SessionHeader } from '../components/SessionHeader';
+import { SessionHeader, SessionSummary } from '../components/SessionHeader';
 import { SetTimerPill } from '../components/SetTimerPill';
 import { useLanguage, useT } from '../hooks/useT';
 import type { DraftEntry, DraftSession, DraftSet } from '../lib/draft';
@@ -171,7 +170,12 @@ import { useActiveWorkout, useSessionProgress } from '../state/activeWorkoutStor
 import { useSettings } from '../state/settingsStore';
 import { finishOpensSheet, planOffer } from '../lib/finishSheet';
 import { PrimaryButton, Separator, SwitchRow, TextButton } from '../components/primitives';
-import { DOCK_HEIGHT, SessionDock } from '../components/SessionDock';
+import { SessionButton, SessionDock } from '../components/SessionDock';
+import { historyByExerciseId } from '../lib/completedWorkout';
+import { entryMoves } from '../lib/sessionRow';
+import { useWorkoutHistory } from '../state/workoutHistoryStore';
+import { ctaSlot, palette } from '../theme/tokens';
+import { uiFont } from '../lib/fonts';
 import { Sheet } from '../components/Sheet';
 import { Lamps, Toast, type ToastAction } from '../components/glass';
 import { sessionVolume } from '../lib/draft';
@@ -208,7 +212,7 @@ interface CardHandlers {
   onRemoveSet: (setId: ID) => void;
   onMoveSet: (setId: ID, toIndex: number) => void;
   onRemoveExercise: () => void;
-  onToggleEditing: () => void;
+  onMoveEntry: (by: -1 | 1) => void;
   onEditExercise: () => void;
 }
 
@@ -266,12 +270,12 @@ interface ActiveWorkoutScreenProps {
 /** How long a toast with an Undo in it stays up. */
 const UNDO_TOAST_MS = 4500;
 /**
- * The dock's `bottom` — the design's 28 for the live workout, a little higher
- * than the sections' 24 because nothing sits under it here (no nav bar).
+ * The dock's height before it has measured itself: the pinned 60 dp pill at
+ * its 24 dp slot. It reports its real height (timer card included) on layout.
  */
-const PAIR_BOTTOM = 28;
-/** The dock is `DOCK_HEIGHT` (66) tall at `PAIR_BOTTOM`; a toast clears it by 12. */
-const SESSION_TOAST_BOTTOM = PAIR_BOTTOM + DOCK_HEIGHT + 12;
+const DOCK_RESTING_HEIGHT = ctaSlot.height + ctaSlot.bottomPushed;
+/** What a toast and the list's foot keep clear of the dock. */
+const DOCK_CLEARANCE = 12;
 
 export function ActiveWorkoutScreen({
   unitSystem,
@@ -303,8 +307,8 @@ export function ActiveWorkoutScreen({
    * leaving the screen — see the file header.
    */
   const [removing, setRemoving] = useState<{ entry: DraftEntry; index: number } | null>(null);
-  /** The one card in session edit mode, or none. See `ExerciseCard`. */
-  const [editingEntryId, setEditingEntryId] = useState<ID | null>(null);
+  /** The dock's measured height — the list's foot and the toast clear it. */
+  const [dockHeight, setDockHeight] = useState(DOCK_RESTING_HEIGHT);
   /** What the last removal said, and the Undo that goes with it. */
   const [toast, setToast] = useState<{
     text: string;
@@ -456,6 +460,13 @@ export function ActiveWorkoutScreen({
 
   const isStarted = session?.startedAt != null;
   const elapsedMinutes = useElapsedMinutes(session?.startedAt ?? null);
+  /*
+   * Last session's sets per exercise, for each card's LAST column. Workouts do not
+   * change mid-session, so this is computed once and every card gets the same
+   * array until a save — `ExerciseCard` memoizes on its identity.
+   */
+  const workouts = useWorkoutHistory((s) => s.workouts);
+  const historyById = useMemo(() => historyByExerciseId(workouts), [workouts]);
 
   /* --- reorder ------------------------------------------------------- */
   const entryIds = useMemo(
@@ -485,7 +496,6 @@ export function ActiveWorkoutScreen({
     (entryId: ID) => {
       setHoldOpenId(null);
       setCollapsedId(useActiveWorkout.getState().activeEntryId);
-      setEditingEntryId(null);
       liftRow(entryId);
     },
     [liftRow],
@@ -729,7 +739,12 @@ export function ActiveWorkoutScreen({
         if (removed?.isCompleted) live.current.offerSetUndo(entryId, removed, index);
       },
       onRemoveExercise: () => live.current.handleRemoveEntry(entryId),
-      onToggleEditing: () => setEditingEntryId((current) => (current === entryId ? null : entryId)),
+      onMoveEntry: (by) => {
+        const ids = (useActiveWorkout.getState().session?.entries ?? []).map((e) => e.localId);
+        const { index, canMoveUp, canMoveDown } = entryMoves(ids, entryId);
+        if ((by < 0 && !canMoveUp) || (by > 0 && !canMoveDown)) return;
+        moveEntry(entryId, index + by);
+      },
       onEditExercise: () => {
         const entry = entryNow();
         if (entry) live.current.onEditExercise?.(entry.exercise.id);
@@ -840,7 +855,6 @@ export function ActiveWorkoutScreen({
     if (!removing) return;
     const { entry, index } = removing;
     setRemoving(null);
-    if (editingEntryId === entry.localId) setEditingEntryId(null);
     removeEntry(entry.localId);
     setToast({
       text: t('Removed {name}', { name: entry.exercise.name }),
@@ -859,6 +873,7 @@ export function ActiveWorkoutScreen({
 
   const dimmed = confirming != null;
   const allLogged = progress.total > 0 && progress.done === progress.total;
+  const volumeKg = sessionVolume(session, bodyweightKg ?? null).kg;
 
   return (
     <View className="flex-1 bg-bg">
@@ -869,26 +884,20 @@ export function ActiveWorkoutScreen({
           confirming something about THIS list, and should still see it. */}
       <View className="flex-1" style={dimmed ? { opacity: 0.28 } : undefined}>
         <SessionHeader
-          title={session.title}
-          done={progress.done}
-          total={progress.total}
-          startedAt={session.startedAt}
-          workoutNumber={workoutNumber ?? null}
           onBack={lifted ? undefined : onExit}
           /* #7: leaving a STARTED workout does not end it (the shell keeps it
-             running), and the label says so — `Back` out of a session read as
-             "stop", and people pressed Finish to get Home. */
+             running), and the spoken hint says so — `Back` out of a session read
+             as "stop", and people pressed Finish to get Home. */
           backLabel={isStarted ? t('Back, workout keeps running') : undefined}
-          // `Stop and exit` lives behind the ⋮ (U16).
-          // No `tap()` here: the captioned button already gives the haptic.
-          onMenu={() => setConfirming('menu')}
+          // `Stop and exit` lives behind Options (U16).
+          onMenu={() => {
+            tap();
+            setConfirming('menu');
+          }}
           /*
-           * NO COMMIT ACTION IN THIS BAR — placement rule 1. `Finish` and `Start`
-           * are the floating pair at the foot of the screen, where the thumb that
-           * spends the session pressing ✓ already is. `Drop` stays up here because
-           * it is not a commit: it is the escape from a transient mode the header
-           * is already announcing, and it has to sit with the sentence that
-           * explains it.
+           * NO COMMIT ACTION IN THIS BAR. `Finish` and `Start` are the pinned pill
+           * at the foot of the screen. `Drop` stays up here because it is not a
+           * commit: it is the escape from a transient mode the bar is announcing.
            */
           moving={
             lifted
@@ -905,15 +914,6 @@ export function ActiveWorkoutScreen({
           }
         />
 
-        {/*
-          One pill, two instruments, directly under the header: a rest countdown
-          and the clock on a plank. A set timer outranks rest — you cannot be
-          holding and resting, and `startSetTimer` clears rest for that reason.
-          Each renders null when it isn't running, so this is either one pill or
-          nothing at all.
-        */}
-        {focusOpen ? null : setTimer ? <SetTimerPill /> : <RestTimerPill />}
-
         <View ref={dragScroll.viewportRef} collapsable={false} style={{ flex: 1 }}>
           <KeyboardAwareScrollView
             ref={scrollRef}
@@ -922,15 +922,50 @@ export function ActiveWorkoutScreen({
             scrollEventThrottle={16}
             onContentSizeChange={dragScroll.onContentSizeChange}
             contentContainerStyle={{
-              paddingTop: 8,
-              // The dock is 64 tall at `PAIR_BOTTOM`; this is what keeps
+              paddingTop: 4,
+              // The dock (timer card and pinned pill) measures itself; this keeps
               // the last card clear of it.
-              paddingBottom: insets.bottom + PAIR_BOTTOM + 96,
+              paddingBottom: insets.bottom + dockHeight + DOCK_CLEARANCE,
             }}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
             scrollEnabled={!dimmed && !lifted}
           >
+            <SessionSummary
+              title={session.title}
+              done={progress.done}
+              total={progress.total}
+              startedAt={session.startedAt}
+              workoutNumber={workoutNumber ?? null}
+              volumeKg={volumeKg}
+              unitSystem={unitSystem}
+            />
+
+            {/* FOCUS MODE'S DOOR — its own labelled button, not half of the dock
+                it used to share with Finish. Only while there is a set to do. */}
+            {isStarted && !allLogged && !lifted ? (
+              <View className="mx-lg mt-md">
+                <SessionButton
+                  label={t('Focus mode')}
+                  tone="outline"
+                  radius={20}
+                  accessibilityHint={t('One set at a time, with big buttons')}
+                  onPress={() => {
+                    tap();
+                    setFocusOpen(true);
+                  }}
+                >
+                  <Text
+                    numberOfLines={1}
+                    maxFontSizeMultiplier={1.3}
+                    style={{ ...uiFont(400), fontSize: 14, color: palette.inkSecondary }}
+                  >
+                    {`· ${t('one set, big buttons')}`}
+                  </Text>
+                </SessionButton>
+              </View>
+            ) : null}
+
             {/* The drag surface. Claims a touch only while something is lifted.
                 `listRef` is what keeps the lifted card under the finger while
                 every card collapses around it — `useDragReorder`'s header. */}
@@ -938,11 +973,12 @@ export function ActiveWorkoutScreen({
               ref={listRef}
               collapsable={false}
               {...panHandlers}
+              style={{ marginTop: 16 }}
               onLayout={(e) => {
                 listTop.current = e.nativeEvent.layout.y;
               }}
             >
-              {session.entries.map((entry) => {
+              {session.entries.map((entry, entryIndex) => {
                 const isLifted = entry.localId === lifted;
                 const handlers = handlersFor(entry.localId);
                 return (
@@ -975,28 +1011,27 @@ export function ActiveWorkoutScreen({
                         entry={entry}
                         isExpanded={entry.localId === expandedEntryId}
                         /* The glow, and only for the one card that holds it: the set
-                       after the one last logged, which is not the same question as
-                       "is it open" or "is it the cursor". See the file header. */
+                           after the one last logged. See the file header. */
                         upNextSetId={upNext?.entryId === entry.localId ? upNext.setId : null}
                         focusModeOpen={focusOpen}
                         unitSystem={unitSystem}
+                        history={historyById[entry.exercise.id]}
                         timingSetId={setTimer?.entryId === entry.localId ? setTimer.setId : null}
                         isLifted={isLifted}
                         dimmed={lifted != null && !isLifted}
                         restSeconds={resolveRest(entry.exercise, restSeconds).seconds}
                         onStartRest={entry.localId === activeEntryId ? startRestNow : undefined}
                         onRemoveExercise={handlers.onRemoveExercise}
-                        /* SESSION EDIT MODE — one card at a time, ended only by
-                       `Done`. See `ExerciseCard`. */
-                        isEditing={editingEntryId === entry.localId}
-                        onToggleEditing={handlers.onToggleEditing}
-                        /* Only on the open card, like `Rest` and `Focus`: it is a
-                       control you press about the exercise you are doing. */
                         onEditExercise={onEditExercise ? handlers.onEditExercise : undefined}
                         onToggleExpanded={handlers.onToggleExpanded}
                         // One exercise cannot be reordered, and the gesture would only
                         // ever end where it started.
                         onLift={entryIds.length > 1 ? handlers.onLift : undefined}
+                        onMoveEntry={
+                          entryIds.length > 1 && !lifted ? handlers.onMoveEntry : undefined
+                        }
+                        canMoveUp={entryIndex > 0}
+                        canMoveDown={entryIndex < entryIds.length - 1}
                         onPressTimer={handlers.onPressTimer}
                         onToggleSet={handlers.onToggleSet}
                         onPatchSet={handlers.onPatchSet}
@@ -1011,16 +1046,16 @@ export function ActiveWorkoutScreen({
               })}
 
               {/* Anything at all, appended to the workout in flight. Last in the
-                list because that is where it lands. A full-width secondary
-                button since the 2.9 redesign (#4): the faint dashed pill it
-                replaced read as a hint, not a control, and people went looking
-                for "add" in the ⋮. It is in the ⋮ now too. */}
+                  list because that is where it lands. It is in Options too. */}
               {onAddExercise && !lifted ? (
                 <View className="mx-lg mt-xs">
-                  <PrimaryButton
+                  <SessionButton
                     label={`+ ${t('Add an exercise')}`}
-                    variant="ghost"
-                    onPress={onAddExercise}
+                    height={56}
+                    onPress={() => {
+                      tap();
+                      onAddExercise();
+                    }}
                   />
                 </View>
               ) : null}
@@ -1030,48 +1065,30 @@ export function ActiveWorkoutScreen({
       </View>
 
       {/*
-        THE DOCK — placement rule 4, and the one place in the app where two
-        actions share the slot.
+        THE DOCK — the docked timer, then the one primary pill, pinned. Before the
+        start the pill starts the workout; after it, it finishes it.
 
-        It was the floating pair: `Focus` filled at 64 and `Finish` ghost at 52.
-        The redesign (#5) made the two halves EQUAL in a glass bar, because the
-        small ghost read as a footnote and people hunted for how to end the
-        workout. The muscle-memory guard survives as colour: a thumb that has
-        pressed the accent `Focus` sixty times is not aiming at the glass half.
-
-        Before the workout is started there is nothing to finish and nothing to
-        focus on, so the dock offers starting it, and only that.
+        It stays mounted under a sheet (only its pill goes) because the timer card
+        inside it is the live rest/set timer, and its beeps and keep-awake belong
+        to whichever pill is mounted. Under focus mode it goes entirely: focus
+        mode runs its own instance of each, and only one may be live.
       */}
-      {dimmed || lifted || focusOpen ? null : isStarted && allLogged ? (
-        /* Every set logged: nothing left to focus on, so the dock becomes the one
-           thing left to do. */
+      {focusOpen ? null : (
         <SessionDock
-          bottom={PAIR_BOTTOM}
-          items={[
-            { label: t('Finish workout'), icon: 'check', primary: true, onPress: handleFinish },
-          ]}
-        />
-      ) : isStarted ? (
-        /* THE DOCK (redesign #5): a glass bar, two equal halves — the one Focus
-           icon (the viewfinder; ▶ means start/play and nothing else) on the
-           accent half, Finish on the glass. See `SessionDock`. */
-        <SessionDock
-          bottom={PAIR_BOTTOM}
-          items={[
-            { label: t('Focus'), icon: 'focus', primary: true, onPress: () => setFocusOpen(true) },
-            { label: t('Finish'), onPress: handleFinish },
-          ]}
-        />
-      ) : (
-        /* NOT STARTED: one button. `Stop and exit` used to share this bar, but
-           before the start there is nothing to lose and two other ways out (the
-           back chevron throws an unstarted session away, and the ⋮ has `Stop and
-           exit`) — so the half of the dock it took only made the one thing to do
-           here smaller and gave a sweaty thumb a 50 % chance of the wrong one. */
-        <SessionDock
-          bottom={PAIR_BOTTOM}
-          items={[{ label: t('Start workout'), icon: 'play', primary: true, onPress: handleStart }]}
-        />
+          onHeight={setDockHeight}
+          primary={
+            dimmed || lifted
+              ? null
+              : isStarted
+                ? { label: t('Finish workout'), icon: 'check', onPress: handleFinish }
+                : { label: t('Start workout'), icon: 'play', onPress: handleStart }
+          }
+        >
+          {/* A set timer outranks rest — you cannot be holding and resting, and
+              `startSetTimer` clears rest for that reason. Each renders null when
+              it isn't running. */}
+          {setTimer ? <SetTimerPill /> : <RestTimerPill />}
+        </SessionDock>
       )}
 
       {/* FOCUS MODE. After the list so it covers it, before the sheets so
@@ -1091,7 +1108,7 @@ export function ActiveWorkoutScreen({
         <FinishSheet
           workoutNumber={workoutNumber ?? null}
           minutes={isStarted ? elapsedMinutes : null}
-          volumeKg={sessionVolume(session, bodyweightKg ?? null).kg}
+          volumeKg={volumeKg}
           unitSystem={unitSystem}
           unloggedCount={progress.total - progress.done}
           loggedCount={progress.done}
@@ -1159,7 +1176,7 @@ export function ActiveWorkoutScreen({
           key={toast.key}
           label={toast.text}
           action={toast.action}
-          bottom={SESSION_TOAST_BOTTOM}
+          bottom={dockHeight + DOCK_CLEARANCE}
         />
       ) : null}
 

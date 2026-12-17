@@ -1,8 +1,8 @@
 /**
  * AiBlocks — how each kind of chat message is drawn.
  *
- *   UserBubble    what was asked, right-aligned, on the lit tint
- *   TextAnswer    `GEMINI` and a short paragraph
+ *   UserBubble    what was asked, right-aligned, an ink bubble (4.1)
+ *   TextAnswer    a card bubble: "AI coach", then a short paragraph
  *   SummaryCard   up to three stats, bars, rows in a well, notes
  *   Typing        three dots, and how much of the log is being read
  *   ErrorAnswer   one sentence, and `Try again`
@@ -20,7 +20,7 @@
  * green means progress in this app, and its absence is not an alarm.
  */
 
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Animated, Easing, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
@@ -31,40 +31,67 @@ import { pressedStyle } from './motion';
 import { useMotionScale } from '../hooks/useMotionScale';
 import { useT } from '../hooks/useT';
 import type { SummaryBlock } from '../lib/ai/aiSchema';
+import { uiFont } from '../lib/fonts';
 import { statFontSize } from '../lib/stepperFont';
-import { glassTier, gradientFill, greenSteps, palette, radius } from '../theme/tokens';
+import {
+  card,
+  chip,
+  glassTier,
+  gradientFill,
+  greenSteps,
+  onFill,
+  palette,
+  radius,
+} from '../theme/tokens';
 
-/** The 10 px green kicker every answer opens with. */
+/** "AI coach" in the accent — the name every answer opens with (4.1: words, not caps). */
 function AnswerKicker({ children }: { children: string }) {
   return (
     <Text
       maxFontSizeMultiplier={1.3}
-      style={{ fontSize: 12.5, letterSpacing: 1.2 }}
-      className="mb-xs font-semibold uppercase text-green-bright"
+      style={{ ...uiFont(600), fontSize: 13, lineHeight: 18, marginBottom: 4 }}
+      className="text-green-bright"
     >
       {children}
     </Text>
   );
 }
 
+/** The answer's bubble: the card, with the corner nearest the speaker tucked in. */
+function AnswerBubble({ children }: { children: ReactNode }) {
+  return (
+    <View
+      style={{
+        alignSelf: 'flex-start',
+        maxWidth: '94%',
+        paddingVertical: 14,
+        paddingHorizontal: 16,
+        borderRadius: 20,
+        borderBottomLeftRadius: 6,
+        borderWidth: 1,
+        borderColor: card.border,
+        backgroundColor: card.fill,
+      }}
+    >
+      {children}
+    </View>
+  );
+}
+
 export function UserBubble({ text }: { text: string }) {
   return (
-    <View style={{ alignSelf: 'flex-end', maxWidth: '82%' }}>
-      <View
-        style={{
-          backgroundColor: glassTier.lit.tint,
-          borderColor: glassTier.lit.border,
-          borderWidth: 1,
-          borderRadius: 18,
-          borderBottomRightRadius: 6,
-          paddingHorizontal: 14,
-          paddingVertical: 10,
-        }}
-      >
-        <Text style={{ fontSize: 15, lineHeight: 21 }} className="text-ink">
-          {text}
-        </Text>
-      </View>
+    <View
+      style={{
+        alignSelf: 'flex-end',
+        maxWidth: '82%',
+        backgroundColor: palette.ink,
+        borderRadius: 20,
+        borderBottomRightRadius: 6,
+        paddingHorizontal: 16,
+        paddingVertical: 12,
+      }}
+    >
+      <Text style={{ ...uiFont(500), fontSize: 15, lineHeight: 20, color: onFill }}>{text}</Text>
     </View>
   );
 }
@@ -72,12 +99,12 @@ export function UserBubble({ text }: { text: string }) {
 export function TextAnswer({ text }: { text: string }) {
   const t = useT();
   return (
-    <View style={{ maxWidth: '94%' }}>
+    <AnswerBubble>
       <AnswerKicker>{t('AI coach')}</AnswerKicker>
-      <Text style={{ fontSize: 15, lineHeight: 22 }} className="text-ink">
+      <Text style={{ ...uiFont(400), fontSize: 15, lineHeight: 21, color: palette.ink }}>
         {text}
       </Text>
-    </View>
+    </AnswerBubble>
   );
 }
 
@@ -326,9 +353,9 @@ export function Typing({ caption }: { caption: string }) {
 export function ErrorAnswer({ text, onRetry }: { text: string; onRetry?: () => void }) {
   const t = useT();
   return (
-    <View style={{ maxWidth: '94%' }}>
+    <AnswerBubble>
       <AnswerKicker>{t('AI coach')}</AnswerKicker>
-      <Text style={{ fontSize: 15, lineHeight: 22 }} className="text-ink-muted">
+      <Text style={{ ...uiFont(400), fontSize: 15, lineHeight: 21, color: palette.inkSecondary }}>
         {text}
       </Text>
       {onRetry ? (
@@ -339,12 +366,20 @@ export function ErrorAnswer({ text, onRetry }: { text: string; onRetry?: () => v
           accessibilityLabel={t('Try again')}
           style={(state) => [
             pressedStyle(state),
-            { height: 44, justifyContent: 'center', alignSelf: 'flex-start' },
+            {
+              marginTop: 10,
+              height: 44,
+              paddingHorizontal: 18,
+              borderRadius: radius.pill,
+              justifyContent: 'center',
+              alignSelf: 'flex-start',
+              backgroundColor: chip,
+            },
           ]}
         >
-          <Text className="text-label font-semibold text-green-bright">{t('Try again')}</Text>
+          <Text style={{ ...uiFont(600), fontSize: 14, color: palette.ink }}>{t('Try again')}</Text>
         </BubblePressable>
       ) : null}
-    </View>
+    </AnswerBubble>
   );
 }

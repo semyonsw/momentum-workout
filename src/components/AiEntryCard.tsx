@@ -49,7 +49,6 @@ import { AiOrb } from './AiOrb';
 export { AiOrb };
 import { BubblePressable } from './bubbles';
 import { GlassSurface } from './glass';
-import { Icon } from './Icon';
 import { pressedStyle, usePressScale } from './motion';
 import { Pressable } from './Pressable';
 import { FADE_ON, RunningText } from './RunningText';
@@ -60,6 +59,7 @@ import { useSettings } from '../state/settingsStore';
 import { useArrived } from '../hooks/useArrived';
 import { useMotionScale } from '../hooks/useMotionScale';
 import { useT } from '../hooks/useT';
+import { uiFont } from '../lib/fonts';
 import type { AiSection } from '../lib/ai/aiSchema';
 import { MARQUEE_DELAY_MS, MARQUEE_FADE, marqueePhases, marqueeTravel } from '../lib/marquee';
 import { ai, curve, motion, palette, radius } from '../theme/tokens';
@@ -138,7 +138,7 @@ export function AiEntryCard({
               </Text>
               <GradientLine text={line} />
             </View>
-            {/* Room for the ✕, which sits over this corner rather than inside the
+            {/* Room for `Hide`, which sits over this corner rather than inside the
                 row's press: two targets, one tap each. */}
             <View style={{ width: CLOSE_SIZE + CLOSE_RIGHT - CARD_PAD }} />
           </Animated.View>
@@ -161,7 +161,9 @@ export function AiEntryCard({
             style={pressedStyle}
             className="flex-1 items-center justify-center"
           >
-            <Icon name="x" size={16} color={palette.inkMuted} />
+            <Text style={{ ...uiFont(600), fontSize: 14 }} className="text-ink-muted">
+              {t('Hide')}
+            </Text>
           </Pressable>
         </View>
 

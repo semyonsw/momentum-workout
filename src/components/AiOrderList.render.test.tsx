@@ -30,7 +30,7 @@ it('draws the rows in the pending order, numbered', () => {
   expect(view.getByLabelText('1. Dips')).toBeTruthy();
   expect(view.getByLabelText('2. Bench press')).toBeTruthy();
   expect(view.getByLabelText('3. Cable row')).toBeTruthy();
-  expect(view.getByText('Hold a row, then slide it to change the order.')).toBeTruthy();
+  expect(view.getByText('Use Move up and Move down, or hold a row and slide it.')).toBeTruthy();
 });
 
 it('a long press lifts a row and stops the chat scrolling; Drop puts it down', () => {
@@ -71,6 +71,18 @@ it('moves one place by the screen reader’s actions', () => {
   expect(onReorder).toHaveBeenLastCalledWith(['b', 'a', 'c']);
 });
 
+it('moves one place by the visible Move up / Move down pills', () => {
+  const onReorder = jest.fn();
+  const view = render(
+    <AiOrderList rows={ROWS} order={['a', 'b', 'c']} editable onReorder={onReorder} />,
+  );
+  expect(view.queryByLabelText('Move Bench press up')).toBeNull();
+  fireEvent.press(view.getByLabelText('Move Cable row up'));
+  expect(onReorder).toHaveBeenLastCalledWith(['b', 'a', 'c']);
+  fireEvent.press(view.getByLabelText('Move Cable row down'));
+  expect(onReorder).toHaveBeenLastCalledWith(['a', 'c', 'b']);
+});
+
 it('a decided card is drawn still: no lift, no hint', () => {
   const onDragging = jest.fn();
   const view = render(
@@ -87,5 +99,6 @@ it('a decided card is drawn still: no lift, no hint', () => {
   });
   expect(view.queryByLabelText('Drop')).toBeNull();
   expect(onDragging).not.toHaveBeenCalledWith(true);
-  expect(view.queryByText('Hold a row, then slide it to change the order.')).toBeNull();
+  expect(view.queryByText('Use Move up and Move down, or hold a row and slide it.')).toBeNull();
+  expect(view.queryByLabelText('Move Bench press down')).toBeNull();
 });

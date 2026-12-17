@@ -60,8 +60,10 @@ describe('2.9 redesign: vocabulary', () => {
     const source = sourceFiles(join(__dirname, '..'))
       .map((path) => readFileSync(path, 'utf8'))
       .join('\n');
+    // 'Open the AI coach' was the label of Home's corner pill; 4.1's Home header
+    // carries Routines and Settings instead, and the assistant is reached from
+    // the `AI coach` card lower down — so that string left with the pill.
     for (const key of [
-      'Open the AI coach',
       'AI coach · Workout',
       'The AI coach is overloaded right now. Try again in a minute.',
     ])

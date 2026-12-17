@@ -1,14 +1,22 @@
 /**
- * AiSettingsScreen — `Settings → AI assistant`: the key, the model, the test.
+ * AiSettingsScreen — `Settings → AI coach settings`: the key, the model, the test.
  *
- *   SETTINGS
- *   AI assistant
- *   [✦ Connect a Google AI key to use AI in your workouts.]   ← came from the chat
- *   [✓ Connected · gemini-3.8-flash · tested 18:44 · 0.8 s   Disconnect]
- *   API KEY    [ AIza…                          ✕  Paste ]
- *   MODEL      [ gemini-3.8-flash   Fast · recommended  ⌄ ]
- *   WHAT IT READS
- *                                              ( ✦ Test & connect )
+ *   ‹ Back
+ *   AI coach                    Uses Google Gemini with your own key
+ *   [ Connected and working · model · tested 18:44 · 0.8 s  (Disconnect) ]
+ *   Google AI API key
+ *   [ ••••••••••••••••••••                         Show ]
+ *   ( Paste )  ( Clear key )
+ *   Model
+ *   [ gemini-…   Fast · recommended          ✓ Selected ]
+ *   [ gemini-…-pro                                     ]
+ *   What the AI coach can see
+ *   [        Test & connect        ]   ← pinned, the one primary
+ *
+ * 4.1: every control is worded — the key's ✕ is `Clear key`, the key is
+ * masked with a `Show` / `Hide` text button, the model is a visible list with
+ * a ✓ on the chosen one instead of a sheet behind a ⌄, and the test is the
+ * screen's pinned primary rather than a floating pill.
  *
  * ── THE KEY IS TESTED BEFORE IT IS KEPT ────────────────────────────────────
  *
@@ -41,12 +49,18 @@ import { KeyboardAwareScrollView } from '../components/KeyboardAware';
 import { AiTestOverlay } from '../components/AiTestOverlay';
 import { BubblePressable } from '../components/bubbles';
 import { ConfirmSheet } from '../components/ConfirmSheet';
-import { CommitMark, FloatingAction, GlassSurface, Lamps } from '../components/glass';
+import { Lamps } from '../components/glass';
 import { Icon } from '../components/Icon';
 import { pressedStyle } from '../components/motion';
-import { Kicker } from '../components/primitives';
 import { ScreenHeader } from '../components/ScreenHeader';
-import { Sheet } from '../components/Sheet';
+import {
+  GUTTER,
+  Note,
+  PINNED_CTA_CLEARANCE,
+  PinnedCta,
+  SectionHeading,
+  SmallPill,
+} from '../components/SettingsKit';
 import { useLanguage, useT } from '../hooks/useT';
 import { DEFAULT_MODEL, checkKeyShape, maskKey } from '../lib/ai/gemini';
 import { getKey } from '../lib/ai/secureKey';
@@ -56,7 +70,8 @@ import { formatClockTime } from '../lib/days';
 import { tap } from '../lib/feedback';
 import { disconnect, listModels, testKey } from '../state/aiActions';
 import { useAi } from '../state/aiStore';
-import { danger, glass, glassTier, palette, radius } from '../theme/tokens';
+import { uiFont } from '../lib/fonts';
+import { card, danger, field, glass, palette, radius, success } from '../theme/tokens';
 
 /** How long the testing overlay stays up at the least, so its steps can be read. */
 const MIN_TEST_MS = 2500;
@@ -97,7 +112,7 @@ export function AiSettingsScreen({ from, onBack, onOpenChat }: AiSettingsScreenP
   });
   const [confirmingDisconnect, setConfirmingDisconnect] = useState(false);
   const [models, setModels] = useState<string[] | null>(null);
-  const [pickingModel, setPickingModel] = useState(false);
+  const [showingKey, setShowingKey] = useState(false);
   const canPaste = clipboardAvailable();
 
   /* The test outlives nothing: leaving mid-test must not set state on a dead screen. */
@@ -108,6 +123,14 @@ export function AiSettingsScreen({ from, onBack, onOpenChat }: AiSettingsScreenP
     },
     [],
   );
+
+  /* Which models this key can use, asked once the key works — the list is on the page now. */
+  useEffect(() => {
+    if (!ready || models != null) return;
+    void listModels().then((found) => {
+      if (alive.current) setModels(found);
+    });
+  }, [models, ready]);
 
   const typed = keyInput.trim();
   const canTest = typed !== '' || ready;
@@ -179,15 +202,6 @@ export function AiSettingsScreen({ from, onBack, onOpenChat }: AiSettingsScreenP
     }
   }
 
-  function openModels() {
-    setPickingModel(true);
-    if (models == null && ready) {
-      void listModels().then((found) => {
-        if (alive.current) setModels(found);
-      });
-    }
-  }
-
   const testedLine = [
     model,
     lastTestedAt
@@ -207,248 +221,261 @@ export function AiSettingsScreen({ from, onBack, onOpenChat }: AiSettingsScreenP
     ? 'rgba(224,115,95,0.55)'
     : typed !== ''
       ? glass.greenEdge
-      : glassTier.well.border;
+      : palette.hairline;
+  const modelList = (models && models.length > 0 ? models : [model, DEFAULT_MODEL]).filter(
+    (id, index, all) => all.indexOf(id) === index,
+  );
 
   return (
     <View className="flex-1 bg-bg">
       <StatusBar style="light" />
       <Lamps section="Settings" />
-      <ScreenHeader kicker={t('Settings')} onBack={onBack} bordered={false} />
+      <ScreenHeader
+        kicker={t('AI coach')}
+        subtitle={t('Uses Google Gemini with your own key')}
+        onBack={onBack}
+      />
 
       <KeyboardAwareScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingBottom: 140 }}
+        contentContainerStyle={{ paddingBottom: PINNED_CTA_CLEARANCE }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <Text className="mx-lg mt-xs text-title font-medium text-ink">{t('AI coach')}</Text>
-
         {from && !ready ? (
-          <GlassSurface tier="well" radius={radius.row} flat className="mx-lg mt-lg">
-            <View className="flex-row items-center px-lg py-md">
-              <Icon name="sparkle" size={16} color={palette.greenBright} />
-              <Text className="ml-sm flex-1 text-label text-ink">
-                {t('Connect a Google AI key to use AI in your workouts.')}
-              </Text>
-            </View>
-          </GlassSurface>
+          <View
+            style={{
+              ...BOX,
+              marginBottom: 16,
+              backgroundColor: card.fill,
+              borderColor: card.border,
+            }}
+          >
+            <Text style={{ ...uiFont(500), fontSize: 15, lineHeight: 21, color: palette.ink }}>
+              {t('Connect a Google AI key to use AI in your workouts.')}
+            </Text>
+          </View>
         ) : null}
 
         {ready ? (
-          <GlassSurface tier="lit" radius={radius.card} shadow="e1" flat className="mx-lg mt-lg">
-            <View className="flex-row items-center p-lg">
-              <CommitMark size={36} glyph={17} />
-              <View className="ml-md flex-1">
-                <Text className="text-body font-medium text-ink">{t('Connected')}</Text>
-                <Text
-                  numberOfLines={1}
-                  style={{ fontFamily: 'monospace' }}
-                  className="mt-[2px] text-[12.5px] tabular-nums text-ink-muted"
-                >
-                  {testedLine}
-                </Text>
-              </View>
-              <BubblePressable
-                onPress={() => setConfirmingDisconnect(true)}
-                radius="pill"
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel={t('Disconnect')}
-                style={(state) => [
-                  pressedStyle(state),
-                  { height: 44, justifyContent: 'center', paddingLeft: 8 },
-                ]}
-              >
-                {/* Muted, like every way into a destructive confirm (U19); the
-                    coral is on the sheet it opens. */}
-                <Text className="text-label font-semibold text-ink-muted">
-                  {`${t('Disconnect')}…`}
-                </Text>
-              </BubblePressable>
-            </View>
-          </GlassSurface>
-        ) : null}
-
-        <Kicker className="mx-lg mb-sm mt-xl">{t('API key')}</Kicker>
-        <View
-          style={{
-            height: 56,
-            borderRadius: radius.row,
-            borderWidth: 1,
-            borderColor: wellBorder,
-            backgroundColor: glassTier.well.tint,
-          }}
-          className="mx-lg flex-row items-center pl-lg pr-sm"
-        >
-          <TextInput
-            value={keyInput}
-            onChangeText={(value) => {
-              setKeyInput(value);
-              setError(null);
-            }}
-            placeholder={ready ? t('A new key replaces the one in use') : 'AIza…'}
-            placeholderTextColor={palette.inkFaint}
-            autoCorrect={false}
-            autoCapitalize="none"
-            autoComplete="off"
-            spellCheck={false}
-            importantForAutofill="no"
-            accessibilityLabel={t('API key')}
+          <View
             style={{
-              flex: 1,
-              fontFamily: 'monospace',
-              fontSize: 14,
-              color: palette.ink,
-              padding: 0,
+              ...BOX,
+              marginBottom: 16,
+              gap: 12,
+              backgroundColor: success.fill,
+              borderColor: success.border,
             }}
-          />
-          {keyInput !== '' ? (
-            <BubblePressable
-              onPress={() => {
-                setKeyInput('');
-                setError(null);
-              }}
-              radius="pill"
-              hitSlop={6}
-              accessibilityRole="button"
-              accessibilityLabel={t('Clear the key')}
-              style={(state) => [
-                pressedStyle(state),
-                { height: 36, width: 36, alignItems: 'center', justifyContent: 'center' },
-              ]}
-            >
-              <Icon name="x" size={16} color={palette.inkFaint} />
-            </BubblePressable>
-          ) : null}
-          {canPaste ? (
-            <BubblePressable
-              onPress={() => void paste()}
-              radius="pill"
-              hitSlop={{ top: 5, bottom: 5 }}
-              accessibilityRole="button"
-              accessibilityLabel={t('Paste')}
-              style={(state) => [
-                pressedStyle(state),
-                {
-                  height: 34,
-                  marginLeft: 4,
-                  paddingHorizontal: 14,
-                  justifyContent: 'center',
-                  borderRadius: radius.pill,
-                  borderWidth: 1,
-                  borderColor: glass.greenEdge,
-                  backgroundColor: glass.green,
-                },
-              ]}
-            >
-              <Text className="text-label font-semibold text-green-bright">{t('Paste')}</Text>
-            </BubblePressable>
-          ) : null}
-        </View>
-
-        {error ? (
-          <View className="mx-lg mt-sm flex-row">
-            <View style={{ marginTop: 2 }}>
-              <Icon name="x" size={14} color={danger} />
+          >
+            <View>
+              <Text style={{ ...uiFont(600), fontSize: 15, color: palette.ink }}>
+                {t('Connected and working')}
+              </Text>
+              <Text
+                numberOfLines={2}
+                style={{
+                  ...uiFont(400),
+                  fontSize: 13,
+                  lineHeight: 18,
+                  color: palette.inkSecondary,
+                }}
+              >
+                {testedLine}
+              </Text>
             </View>
-            <View className="ml-sm flex-1">
-              <Text className="text-label font-medium text-ink">{t('That key didn’t work.')}</Text>
-              <Text className="mt-[2px] text-label text-ink-muted">{error}</Text>
+            {/* A chip, not coral, like every way into a destructive confirm
+                (U19); the coral is on the sheet it opens. */}
+            <View style={{ alignSelf: 'flex-start' }}>
+              <SmallPill label={t('Disconnect')} onPress={() => setConfirmingDisconnect(true)} />
             </View>
           </View>
         ) : null}
 
-        <Text className="mx-lg mt-sm text-label text-ink-faint">
-          {t(
-            'Create one in Google AI Studio → Get API key. It is stored on this phone only and sent to nobody but Google.',
-          )}
-        </Text>
-
-        <Kicker className="mx-lg mb-sm mt-xl">{t('Model')}</Kicker>
-        <BubblePressable
-          onPress={openModels}
-          radius={radius.row}
-          accessibilityRole="button"
-          accessibilityLabel={`${t('Model')}: ${model}`}
-          style={(state) => [
-            pressedStyle(state),
-            {
-              marginHorizontal: 16,
-              height: 56,
-              flexDirection: 'row',
-              alignItems: 'center',
-              paddingHorizontal: 16,
+        <View style={{ marginHorizontal: GUTTER, gap: 6 }}>
+          <Text style={{ ...uiFont(400), fontSize: 13, color: palette.inkMuted }}>
+            {t('Google AI API key')}
+          </Text>
+          <View
+            style={{
+              minHeight: 52,
               borderRadius: radius.row,
               borderWidth: 1,
-              borderColor: glassTier.card.border,
-              backgroundColor: glassTier.card.tint,
-            },
-          ]}
-        >
-          <Text
-            numberOfLines={1}
-            style={{ fontFamily: 'monospace', fontSize: 14 }}
-            className="flex-1 text-ink"
+              borderColor: wellBorder,
+              backgroundColor: field,
+            }}
+            className="flex-row items-center pl-lg pr-xs"
           >
-            {model}
-          </Text>
-          {model === DEFAULT_MODEL ? (
-            <Text className="mr-sm text-label text-ink-faint">{t('Fast · recommended')}</Text>
+            <TextInput
+              value={keyInput}
+              onChangeText={(value) => {
+                setKeyInput(value);
+                setError(null);
+              }}
+              placeholder={ready ? t('A new key replaces the one in use') : 'AIza…'}
+              placeholderTextColor={palette.inkFaint}
+              secureTextEntry={!showingKey}
+              autoCorrect={false}
+              autoCapitalize="none"
+              autoComplete="off"
+              spellCheck={false}
+              importantForAutofill="no"
+              accessibilityLabel={t('Google AI API key')}
+              style={{
+                flex: 1,
+                fontFamily: 'monospace',
+                fontSize: 14,
+                color: palette.ink,
+                padding: 0,
+              }}
+            />
+            {keyInput !== '' ? (
+              <BubblePressable
+                onPress={() => setShowingKey(!showingKey)}
+                radius={12}
+                accessibilityRole="button"
+                accessibilityLabel={showingKey ? t('Hide the key') : t('Show the key')}
+                style={(state) => [
+                  pressedStyle(state),
+                  { height: 44, paddingHorizontal: 14, justifyContent: 'center' },
+                ]}
+              >
+                <Text style={{ ...uiFont(600), fontSize: 14, color: palette.greenBright }}>
+                  {showingKey ? t('Hide') : t('Show')}
+                </Text>
+              </BubblePressable>
+            ) : null}
+          </View>
+          {canPaste || keyInput !== '' ? (
+            <View className="flex-row" style={{ gap: 8, paddingTop: 4 }}>
+              {canPaste ? <SmallPill label={t('Paste')} onPress={() => void paste()} /> : null}
+              {keyInput !== '' ? (
+                <SmallPill
+                  label={t('Clear key')}
+                  accessibilityLabel={t('Clear the key')}
+                  onPress={() => {
+                    setKeyInput('');
+                    setError(null);
+                  }}
+                />
+              ) : null}
+            </View>
           ) : null}
-          <Icon name="chevron-down" size={16} color={palette.inkFaint} />
-        </BubblePressable>
 
-        <Kicker className="mx-lg mb-sm mt-xl">{t('What it reads')}</Kicker>
-        <Text className="mx-lg text-label text-ink-muted">{t(READS)}</Text>
-      </KeyboardAwareScrollView>
+          {error ? (
+            <View className="flex-row" style={{ marginTop: 4 }}>
+              <View style={{ marginTop: 2 }}>
+                <Icon name="x" size={14} color={danger} />
+              </View>
+              <View className="ml-sm flex-1">
+                <Text style={{ ...uiFont(600), fontSize: 14, color: palette.ink }}>
+                  {t('That key didn’t work.')}
+                </Text>
+                <Text
+                  style={{ ...uiFont(400), fontSize: 13, lineHeight: 18, color: palette.inkMuted }}
+                >
+                  {error}
+                </Text>
+              </View>
+            </View>
+          ) : null}
 
-      <FloatingAction
-        label={ready && typed === '' ? t('Test again') : t('Test & connect')}
-        icon="sparkle"
-        asleep={!canTest}
-        bottom={28}
-        onPress={() => void runTest()}
-      />
+          <Text style={{ ...uiFont(400), fontSize: 13, lineHeight: 18, color: palette.inkMuted }}>
+            {t(
+              'Create one in Google AI Studio → Get API key. It is stored on this phone only and sent to nobody but Google.',
+            )}
+          </Text>
+        </View>
 
-      {pickingModel ? (
-        <Sheet title={t('Model')} onDismiss={() => setPickingModel(false)}>
-          {(models && models.length > 0 ? models : [model, DEFAULT_MODEL])
-            .filter((id, index, all) => all.indexOf(id) === index)
-            .map((id) => (
+        <SectionHeading>{t('Model')}</SectionHeading>
+        <View accessibilityRole="radiogroup" style={{ marginHorizontal: GUTTER, gap: 8 }}>
+          {modelList.map((id) => {
+            const selected = id === model;
+            return (
               <BubblePressable
                 key={id}
                 onPress={() => {
+                  tap();
                   useAi.getState().setModel(id);
-                  setPickingModel(false);
                 }}
                 radius={radius.row}
                 accessibilityRole="radio"
-                accessibilityState={{ selected: id === model }}
+                accessibilityState={{ selected }}
                 accessibilityLabel={id}
                 style={(state) => [
                   pressedStyle(state),
-                  { height: 52, flexDirection: 'row', alignItems: 'center' },
+                  {
+                    minHeight: 64,
+                    paddingVertical: 10,
+                    paddingHorizontal: 16,
+                    borderRadius: radius.row,
+                    borderWidth: selected ? 1.5 : 1,
+                    borderColor: selected ? palette.green : card.border,
+                    backgroundColor: card.fill,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 12,
+                  },
                 ]}
               >
-                <Text
-                  numberOfLines={1}
-                  style={{ fontFamily: 'monospace', fontSize: 14 }}
-                  className={['flex-1', id === model ? 'text-green-bright' : 'text-ink'].join(' ')}
-                >
-                  {id}
-                </Text>
-                {id === model ? <Icon name="check" size={16} color={palette.greenBright} /> : null}
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text
+                    numberOfLines={1}
+                    style={{ fontFamily: 'monospace', fontSize: 14, color: palette.ink }}
+                  >
+                    {id}
+                  </Text>
+                  {id === DEFAULT_MODEL ? (
+                    <Text style={{ ...uiFont(400), fontSize: 13, color: palette.inkMuted }}>
+                      {t('Fast · recommended')}
+                    </Text>
+                  ) : null}
+                </View>
+                {selected ? (
+                  <View className="flex-row items-center" style={{ gap: 4 }}>
+                    <Icon name="check" size={15} color={palette.greenBright} />
+                    <Text style={{ ...uiFont(600), fontSize: 13, color: palette.greenBright }}>
+                      {t('Selected')}
+                    </Text>
+                  </View>
+                ) : null}
               </BubblePressable>
-            ))}
-          <Text className="mb-sm mt-sm text-label text-ink-faint">
-            {ready
-              ? models == null
-                ? t('Asking Google which models this key can use…')
-                : t('Changing the model is tested on your next question.')
-              : t('Connect a key to see every model it can use.')}
+            );
+          })}
+        </View>
+        <Note>
+          {ready
+            ? models == null
+              ? t('Asking Google which models this key can use…')
+              : t('Changing the model is tested on your next question.')
+            : t('Connect a key to see every model it can use.')}
+        </Note>
+
+        <SectionHeading>{t('What the AI coach can see')}</SectionHeading>
+        <View style={{ ...BOX, backgroundColor: card.fill, borderColor: card.border }}>
+          <Text style={{ ...uiFont(400), fontSize: 14, lineHeight: 20, color: palette.ink }}>
+            {t(READS)}
           </Text>
-        </Sheet>
-      ) : null}
+          <Text
+            style={{
+              ...uiFont(400),
+              fontSize: 14,
+              lineHeight: 20,
+              color: palette.inkSecondary,
+              marginTop: 10,
+            }}
+          >
+            {t(
+              'Never shared: your name, contacts, location or photos. Your questions go straight from this phone to Google.',
+            )}
+          </Text>
+        </View>
+      </KeyboardAwareScrollView>
+
+      <PinnedCta
+        label={ready && typed === '' ? t('Test again') : t('Test & connect')}
+        disabled={!canTest}
+        onPress={() => void runTest()}
+      />
 
       {confirmingDisconnect ? (
         <ConfirmSheet
@@ -481,3 +508,11 @@ export function AiSettingsScreen({ from, onBack, onOpenChat }: AiSettingsScreenP
     </View>
   );
 }
+
+/** A padded card box at the page gutter. */
+const BOX = {
+  marginHorizontal: GUTTER,
+  padding: 16,
+  borderRadius: radius.card,
+  borderWidth: 1,
+} as const;

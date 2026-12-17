@@ -52,9 +52,13 @@ describe('the app guide', () => {
     expect(prompt.endsWith(appGuide())).toBe(true);
   });
 
-  it('has no Home landing, and four nav items', () => {
+  it('has no Home landing, and the three nav items of 4.1', () => {
     expect(appGuide()).not.toMatch(/\bHome\b/);
-    expect(appGuide()).toContain('Four items: "Workout"');
+    expect(appGuide()).toContain('Three items: "Workout"');
+    expect(appGuide()).toContain('"Quick start"');
+    expect(appGuide()).not.toMatch(
+      /Four items|Settings tab|\(nav: "Settings"\)|\(nav: "Routines"\)/,
+    );
   });
 
   it('lists what the assistant can change, and nothing it cannot', () => {

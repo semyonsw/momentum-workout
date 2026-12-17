@@ -42,6 +42,7 @@ import { Icon } from './Icon';
 import { Pop, Stagger } from './motion';
 import { useIsOverlay } from './overlay';
 import { useMotionScale } from '../hooks/useMotionScale';
+import { TextButton } from './primitives';
 import { useT } from '../hooks/useT';
 import { success } from '../lib/feedback';
 import {
@@ -404,13 +405,13 @@ export function AiTestOverlay({
               style={textGlow.hero}
               className="mt-md text-center text-display font-semibold text-ink"
             >
-              {t('Your AI is ready.')}
+              {t('Your AI coach is ready.')}
             </Text>
           </Stagger>
           <Stagger delay={300}>
             <Text className="mt-md text-center text-body text-ink-muted">
               {t(
-                'Workout, Tasks and Finance each have their own chat now. Look for the sparkle in the corner.',
+                'Ask about your training, or tell it what to change. Nothing changes until you tap Apply.',
               )}
             </Text>
           </Stagger>
@@ -443,6 +444,7 @@ export function AiTestOverlay({
                   <Icon name="chevron-right" size={16} color={palette.onAcc} />
                 </View>
               </BubblePressable>
+              <TextButton label={t('Back to AI coach settings')} onPress={onDismiss} />
             </View>
           </Stagger>
         </View>

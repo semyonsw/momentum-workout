@@ -8,7 +8,13 @@
  *   │ Bench press      4 × 8 · 60 kg  4 × 6 · 65 kg  CHANGED │
  *   │ Cable fly (struck)                        REMOVED │
  *   └───────────────────────────────────────────┘
- *   [ ✎ Review & edit ]  [ ✓ Apply changes ]
+ *   ( Not now )  ( Edit numbers )  ( Apply changes )
+ *
+ * 4.1: three worded pills. `Edit numbers` opens the review screen (it was
+ * `Edit numbers`), `Not now` discards the suggestion from the card itself
+ * (until 4.0 only the review screen could), and the apply pill is the
+ * success-outlined one — the gradient belongs to a screen's one primary action,
+ * and a chat can hold several of these cards.
  *
  * ── THE OLD VALUE IS ON THE CARD ───────────────────────────────────────────
  *
@@ -23,13 +29,12 @@
  */
 
 import { Text, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 
-import { BubblePressable } from './bubbles';
-import { GlassSurface, SpecularEdge } from './glass';
+import { GlassSurface } from './glass';
 import { Icon } from './Icon';
-import { pressedStyle } from './motion';
+import { SmallPill } from './SettingsKit';
 import { useT } from '../hooks/useT';
+import { uiFont } from '../lib/fonts';
 import {
   proposalTotals,
   rowStatus,
@@ -38,7 +43,7 @@ import {
   type RowValues,
 } from '../lib/ai/aiProposal';
 import type { StoredProposal } from '../state/aiStore';
-import { gradientFill, palette, radius, specularHeavy } from '../theme/tokens';
+import { palette, radius } from '../theme/tokens';
 
 /** `8`, or `8–10` for a range — the bottom first, as the user would say it. */
 export function formatReps(values: RowValues): string {
@@ -66,10 +71,13 @@ export function AiProposalCard({
   stored,
   onReview,
   onAccept,
+  onDiscard,
 }: {
   stored: StoredProposal;
   onReview: () => void;
   onAccept: () => void;
+  /** `Not now` — the suggestion stays in the chat, marked Discarded. */
+  onDiscard?: () => void;
 }) {
   const t = useT();
   const { proposal, status } = stored;
@@ -78,6 +86,11 @@ export function AiProposalCard({
   const pending = status === 'pending';
   const kg = t('kg');
   const bw = t('BW');
+  const applyLabel = isNew
+    ? t('Add to routines')
+    : totals.changes === 1
+      ? t('Apply change')
+      : t('Apply changes');
 
   const meta = [
     isNew
@@ -101,8 +114,8 @@ export function AiProposalCard({
           <View className="flex-row items-center">
             <Text
               numberOfLines={1}
-              style={{ letterSpacing: 1.2 }}
-              className="flex-1 text-micro font-semibold uppercase text-green-bright"
+              style={{ ...uiFont(600), fontSize: 13, lineHeight: 18 }}
+              className="flex-1 text-green-bright"
             >
               {isNew
                 ? t('Suggested routine')
@@ -219,58 +232,10 @@ export function AiProposalCard({
           </View>
 
           {pending ? (
-            <View className="mt-md flex-row" style={{ gap: 10 }}>
-              <BubblePressable
-                onPress={onReview}
-                radius="pill"
-                accessibilityRole="button"
-                accessibilityLabel={t('Review & edit')}
-                style={(state) => [
-                  pressedStyle(state),
-                  {
-                    flex: 1,
-                    height: 44,
-                    borderRadius: radius.pill,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    borderWidth: 1,
-                    borderColor: 'rgba(236,241,238,0.10)',
-                    backgroundColor: 'rgba(236,241,238,0.07)',
-                  },
-                ]}
-              >
-                <Icon name="edit" size={14} color={palette.inkMuted} />
-                <Text numberOfLines={1} className="ml-xs text-label font-medium text-ink-muted">
-                  {t('Review & edit')}
-                </Text>
-              </BubblePressable>
-              <BubblePressable
-                onPress={onAccept}
-                radius="pill"
-                bubbleColor={palette.ink}
-                accessibilityRole="button"
-                accessibilityLabel={isNew ? t('Add to routines') : t('Apply changes')}
-                style={{
-                  flex: 1,
-                  height: 44,
-                  borderRadius: radius.pill,
-                  overflow: 'hidden',
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <LinearGradient
-                  {...gradientFill()}
-                  style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-                />
-                <SpecularEdge color={specularHeavy} radius={radius.pill} />
-                <Icon name="check" size={14} color={palette.onAcc} />
-                <Text numberOfLines={1} className="ml-xs text-label font-semibold text-on-acc">
-                  {isNew ? t('Add to routines') : t('Apply changes')}
-                </Text>
-              </BubblePressable>
+            <View className="mt-md flex-row" style={{ gap: 8 }}>
+              {onDiscard ? <SmallPill label={t('Not now')} onPress={onDiscard} grow /> : null}
+              <SmallPill label={t('Edit numbers')} onPress={onReview} grow />
+              <SmallPill label={applyLabel} tone="success" onPress={onAccept} grow />
             </View>
           ) : null}
         </View>

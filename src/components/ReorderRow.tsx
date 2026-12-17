@@ -38,12 +38,26 @@
  * `dragY` straight — no spring, because a spring between the finger and the card
  * is lag. One component for both so a list has one kind of row, and so
  * `pointerEvents`, `zIndex` and the dim are decided once instead of per screen.
+ *
+ * ── MOVE UP / MOVE DOWN, OPT-IN (4.1) ──────────────────────────────────────
+ *
+ * A caller that passes `onMoveUp` / `onMoveDown` gets two labelled 44 dp pills
+ * under the row — the reorder without a long press (`lib/routineMoves.ts` has the
+ * why). Opt-in so the session's cards and the AI order list keep their layout
+ * until their own screens adopt it; `MoveButtons` is exported for a list that
+ * reorders without a drag at all (the routine list). A button that cannot move
+ * (first row's `Move up`) is drawn disabled, never removed.
  */
 
 import { useEffect, useRef, type ReactNode } from 'react';
-import { Animated, type LayoutChangeEvent } from 'react-native';
+import { Animated, Text, View, type LayoutChangeEvent } from 'react-native';
 
+import { useT } from '../hooks/useT';
+import { uiFont } from '../lib/fonts';
 import { rowOffsetMode } from '../lib/reorder';
+import { chip, dangerTint, palette } from '../theme/tokens';
+import { BubblePressable } from './bubbles';
+import { pressedStyle } from './motion';
 
 /** How firmly a displaced row travels. Critically damped, no overshoot. */
 const SPRING = { stiffness: 240, damping: 26, mass: 1 } as const;
@@ -58,6 +72,14 @@ interface ReorderRowProps {
   /** Slots to move so the gap is open, in pixels. See `lib/reorder.rowShift`. */
   shift: number;
   onLayout?: (event: LayoutChangeEvent) => void;
+  /**
+   * Opt-in labelled `Move up` / `Move down` under the row. Pass `null` for the
+   * end it cannot move past (drawn disabled); leave both undefined for no buttons.
+   */
+  onMoveUp?: (() => void) | null;
+  onMoveDown?: (() => void) | null;
+  /** The row's name, so a screen reader hears "Move Bench press up". */
+  moveLabel?: string;
   children: ReactNode;
 }
 
@@ -67,6 +89,9 @@ export function ReorderRow({
   dragY,
   shift,
   onLayout,
+  onMoveUp,
+  onMoveDown,
+  moveLabel,
   children,
 }: ReorderRowProps) {
   const offset = useRef(new Animated.Value(0)).current;
@@ -140,6 +165,104 @@ export function ReorderRow({
       onLayout={onLayout}
     >
       {children}
+      {(onMoveUp !== undefined || onMoveDown !== undefined) && !dragging ? (
+        <MoveButtons onMoveUp={onMoveUp ?? null} onMoveDown={onMoveDown ?? null} name={moveLabel} />
+      ) : null}
     </Animated.View>
+  );
+}
+
+/**
+ * `( Move up )  ( Move down )` — two 44 dp chip pills, labelled. `null` draws
+ * that one disabled (the end of the list). `children` go after a spacer at the
+ * right end of the same row — the routine editor's `Remove`; `leading` goes
+ * before the two, with a spacer after it — the routine list's `Start`.
+ */
+export function MoveButtons({
+  onMoveUp,
+  onMoveDown,
+  name,
+  leading,
+  children,
+}: {
+  onMoveUp: (() => void) | null;
+  onMoveDown: (() => void) | null;
+  name?: string;
+  leading?: ReactNode;
+  children?: ReactNode;
+}) {
+  const t = useT();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 }}>
+      {leading}
+      {leading ? <View style={{ flex: 1 }} /> : null}
+      <RowPill
+        label={t('Move up')}
+        spoken={name ? t('Move {name} up', { name }) : undefined}
+        onPress={onMoveUp}
+      />
+      <RowPill
+        label={t('Move down')}
+        spoken={name ? t('Move {name} down', { name }) : undefined}
+        onPress={onMoveDown}
+      />
+      {children ? <View style={{ flex: 1 }} /> : null}
+      {children}
+    </View>
+  );
+}
+
+/**
+ * The 44 dp labelled pill a reorderable row's controls are made of: chip, or
+ * `danger` for `Remove`. `onPress` null = disabled, at 45 % with the state spoken.
+ */
+export function RowPill({
+  label,
+  spoken,
+  onPress,
+  tone = 'chip',
+}: {
+  label: string;
+  spoken?: string;
+  onPress: (() => void) | null;
+  tone?: 'chip' | 'danger';
+}) {
+  const disabled = onPress == null;
+  const isDanger = tone === 'danger';
+  return (
+    <BubblePressable
+      onPress={onPress ?? undefined}
+      disabled={disabled}
+      hitSlop={2}
+      accessibilityRole="button"
+      accessibilityLabel={spoken ?? label}
+      accessibilityState={disabled ? { disabled: true } : undefined}
+      style={(state) => [
+        pressedStyle(state),
+        {
+          height: 44,
+          paddingHorizontal: 14,
+          borderRadius: 22,
+          justifyContent: 'center',
+          backgroundColor: isDanger ? dangerTint.fill : chip,
+        },
+      ]}
+    >
+      <Text
+        numberOfLines={1}
+        maxFontSizeMultiplier={1.3}
+        /* The coral comes from the className: the hue is not imported outside
+           the files `lib/destructive.ts` allows. */
+        className={isDanger ? 'text-danger' : undefined}
+        style={{
+          ...uiFont(isDanger ? 600 : 500),
+          fontSize: 14,
+          lineHeight: 18,
+          ...(isDanger ? null : { color: disabled ? palette.inkFaint : palette.ink }),
+        }}
+      >
+        {label}
+      </Text>
+    </BubblePressable>
   );
 }

@@ -1,130 +1,100 @@
 /**
- * ExerciseCard — one exercise inside the active session.
+ * ExerciseCard — one exercise inside the active session (4.1).
  *
- * Collapsed (not the current exercise):
- *   ┌────────────────────────────────────────────┐
- *   │ Wide pull-ups machine               0/4    │
- *   │ 80 kg · 8 6 5 5                            │
- *   └────────────────────────────────────────────┘
+ * Collapsed (not the open exercise):
+ *   ╭──────────────────────────────────────────────╮
+ *   │ Incline dumbbell press                Open › │
+ *   │ Next · 0 of 3 sets · last time 30 kg × 8     │
+ *   │ ( Move up )( Move down )                     │
+ *   ╰──────────────────────────────────────────────╯
  *
- * Expanded: ONE glass card (Momentum v3) holding the header, the `+ Warm-up`
- * toggle, the set rows as pills 6 apart, and a `Rest` footer.
+ * Open:
+ *   ╭──────────────────────────────────────────────╮
+ *   │ Bench press                                  │
+ *   │ 4 × 6–8 reps · 2 of 4 done · tap a set number to move it
+ *   │ SET  LAST      KG    REPS    LOG             │
+ *   │ [W]  40 × 10   40     10   Done ✓            │
+ *   │ [3]  80 × 6    80      6   ▓ Log ▓           │  ← `SetRow`
+ *   │  Set 3  ( Move up )( Move down )( Remove )   │  ← the tapped set's tools
+ *   │ (+ Add set)(+ Add warm-up)(Rest 2:30)        │
+ *   │ ( Rest, targets and cue › )                  │
+ *   │ ( Move up )( Move down )( Remove exercise )  │
+ *   ╰──────────────────────────────────────────────╯
  *
- * At most one card is expanded at a time, and NONE is a legal answer — tapping the
- * open card's header shuts it. That is the whole navigation model of the logging
- * screen: no tabs, no per-exercise route, no back button. The user moves down the
- * list as they move through the gym, and can shut the list down to eight names when
- * what they want is the shape of the session rather than the numbers in it.
+ * At most one card is open at a time, and NONE is a legal answer — tapping the
+ * open card's name shuts it. That is the whole navigation model of the logging
+ * screen: the user moves down the list as they move through the gym.
  *
  * ── OPEN IS NOT THE SAME AS UP NEXT ─────────────────────────────────────────
  *
  * `isExpanded` is "this card is showing its sets". `upNextSetId` is "the one set
- * of the whole session that should happen next is this one, and it is in here" —
- * a fact about the LOG, computed by `lib/upNext.ts` and handed down. They usually
- * agree, and the two moments they do not are exactly the two moments the
- * distinction earns itself: the user has shut the card they are on, and the user
- * is reading a card further down the list. Opening a card to read it does not move
- * the mark; only a ✓ does.
+ * of the whole session that should happen next is in here" — a fact about the
+ * LOG (`lib/upNext.ts`). Opening a card to read it does not move the mark; only a
+ * logged set does. The shut card holding the next set is marked in the accent
+ * and says `Next ·`; on the open card the mark moves onto the row.
  *
- * THE CARD HOLDING THE NEXT SET IS MARKED IN THE ACCENT, in both states:
+ * ── 4.1: NO EDIT MODE, NO HIDDEN GESTURES ───────────────────────────────────
  *
- *   • Shut — the name goes `acc` and the card moves onto the `lit` glass tier. With
- *     everything closed this is the only thing on screen saying where you are.
- *   • Open — the ring is not repeated (the open card is obviously the subject);
- *     the mark moves INSIDE, onto the one set row that should happen next. See
- *     `SetRow`'s `isUpNext`.
+ * 4.0 put every plan edit behind an `Edit` pill and moved sets with a
+ * long-pressed ⋮⋮. The family rules — every control labelled, nothing
+ * long-press-only — retire both:
  *
- * ── THE PLAN IS BEHIND `Edit` ───────────────────────────────────────────────
- *
- * An open card used to carry every control that changes the PLAN under its sets,
- * all the time. Those are decisions made two or three times a workout, and they
- * sat a thumb's width from the ✓ that is pressed sixty times. So they moved
- * behind edit mode — and in the 2.9 redesign (#3) the door to it became a
- * labelled `✎ Edit` pill, because the unlabelled ✎ and bin circles it replaced
- * were two of the least-found controls in the app.
- *
- *   • THE HEADER is the name, a sub-line `4 sets · target 80 kg × 8`
- *     (`lib/exerciseCardLine.ts`) and the `Edit` pill. Focus mode's door is the
- *     dock's `Focus` alone: a second `Focus` chip here pointed at the same sheet
- *     and squeezed the name.
- *   • OUTSIDE EDIT MODE the first row wears the `+ Warm-up` toggle (one set on
- *     top, `lib/warmup.ts`), and the footer is `⏱ Rest 1:30 ✎` — the chip runs a rest, the ✎ opens the editor
- *     that holds this exercise's rest. Taking an exercise out is in edit mode now;
- *     the one-tap bin beside the name went with the redesign.
- *   • IN EDIT MODE the pill becomes an acc-soft `✓ Done`, the sub-line reads
- *     `Editing · tap ⋮⋮ to move a set` (`lib/setOrder.ts`), every set row grows its grip and its red
- *     `−` (`SetRow`, so you remove the set you mean, not the bottom one), and the
- *     footer becomes full-width `+ Add set`, `Rest, targets and cue ›`, a
- *     divider, and the red `Remove exercise`.
- *
- * Edit mode belongs to the SCREEN, not to the card (`editingExerciseId`): at most
- * one card is in it, and it ends only on `Done`. Shutting the card or logging a
- * set does not end it — a user in the middle of reshaping an exercise who logs a
- * set on the way has not said they are finished reshaping it.
+ *   • A SET'S TOOLS open from a visible tap on its number: `Move up`, `Move down`
+ *     (inside the unlogged run, `lib/sessionRow.ts`' `setTools`) and `Remove`.
+ *     One set's tools are open at a time.
+ *   • THE PLAN'S TOOLS sit in the footer, always: `+ Add set`, the warm-up toggle,
+ *     `Rest 2:30` (runs a rest now), `Rest, targets and cue ›` (the exercise
+ *     editor), and the exercise's own `Move up` / `Move down` / `Remove exercise`.
+ *     They are a scroll below the rows, not a thumb's width from `Log`.
+ *   • THE LONG-PRESS DRAG on a card stays as a shortcut; the labelled buttons are
+ *     the way that is always there.
  *
  * ── ROWS ARRIVE AND LEAVE ───────────────────────────────────────────────────
  *
- * A row added — `Add set`, a warm-up, an Undo — grows in from zero height; a row
- * removed slides right and closes, and only THEN leaves the store (`GrowIn`). The
- * last row of an exercise is not removed on its own: removing it is removing the
- * exercise, so it goes through the same path `Remove exercise` does, and gets the
- * same Undo.
- *
- * ── `REMOVE EXERCISE` NO LONGER ASKS ────────────────────────────────────────
- *
- * It animates out and the screen shows `Removed Barbell row · Undo` for 4.5 s.
- * Sets already logged come back with the Undo, which is what the old sheet was
- * protecting; a question on every removal was that protection charged to the
- * nine removals out of ten that were meant.
- *
- * A long press LIFTS the card for reordering. The gesture and the movement live in
- * the screen (it owns the geometry of the list); this component only reports the
- * press and renders the two states it puts a card into — `lifted`, which follows
- * the finger, and `dimmed`, which is every other card while one is in the air. Same
- * language as the routine editor's reorder, deliberately.
+ * A row added grows in from zero height; a row removed slides right and closes,
+ * and only THEN leaves the store (`GrowIn`). The last row of an exercise is the
+ * exercise, so removing it goes through `onRemoveExercise` and gets the same
+ * `Removed … · Undo` toast. Nothing here asks first: the Undo is the safety net.
  */
 
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Text, View } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
+import { Text, View } from 'react-native';
 
 import type { DraftEntry, DraftSet } from '../lib/draft';
 import { workingSetLabels } from '../lib/draft';
 import { exerciseSubline } from '../lib/exerciseCardLine';
 import { shouldCloseEditor, visibleEditor } from '../lib/inlineEditor';
 import { tap, undo } from '../lib/feedback';
+import { numFont, uiFont } from '../lib/fonts';
 import { isTimed as isTimedExercise } from '../lib/setTimer';
 import { formatClock } from '../lib/units';
 import { flushThen } from '../lib/typedFlush';
-import type { ID, UnitSystem } from '../types/models';
-import { curve, glass, glassTier, motion, palette, tint } from '../theme/tokens';
-import { SpecularEdge } from './glass';
-import { DragHandle, Icon } from './Icon';
-import { useLanguage, useT } from '../hooks/useT';
-import { useMotionScale } from '../hooks/useMotionScale';
-import { GrowIn } from './motion';
-import { DangerButton } from './primitives';
-import { canMoveSet, movableRange } from '../lib/setOrder';
+import { formatLast, lastValuesForRows } from '../lib/sessionLast';
+import { cardProgress } from '../lib/sessionCopy';
+import {
+  countHeader,
+  SESSION_ROW,
+  setTools,
+  weightHeader,
+  countColumnWidth,
+} from '../lib/sessionRow';
+import { movableRange } from '../lib/setOrder';
 import { isMaxTestSet } from '../lib/repLadder';
 import { warmupToggleState } from '../lib/warmup';
+import type { ID, SetHistory, UnitSystem } from '../types/models';
+import { card, palette, radius, tint } from '../theme/tokens';
+import { useLanguage, useT } from '../hooks/useT';
+import { GrowIn, pressedStyle } from './motion';
 import { Pressable } from './Pressable';
 import { QuickAdjust } from './QuickAdjust';
-import { RollingNumber } from './RollingNumber';
-import { FADE_ON, RunningText } from './RunningText';
+import { SessionButton } from './SessionDock';
 import { SetRow, type SetField } from './SetRow';
 
 interface ExerciseCardProps {
   entry: DraftEntry;
   /** This card is showing its sets. At most one card in the list is. */
   isExpanded: boolean;
-  /**
-   * THE session's next set, when it is one of this card's — otherwise null.
-   *
-   * Decided by `lib/upNext.ts` off what has been logged, not by which card is
-   * open: reaching down the list to read an exercise must not move the mark off
-   * the set you are about to do. Exactly one card in the list gets a non-null
-   * value, and it is the card that glows. See the file header.
-   */
+  /** THE session's next set, when it is one of this card's — otherwise null. */
   upNextSetId?: ID | null;
   unitSystem: UnitSystem;
   /** The set in this card whose clock is running, if any. */
@@ -135,69 +105,44 @@ interface ExerciseCardProps {
   dimmed?: boolean;
   /**
    * Focus mode is on screen over the list. Every inline editor closes — focus
-   * mode writes the numbers past this card, and an editor left open under it came
-   * back stale. See `lib/inlineEditor.ts`.
+   * mode writes the numbers past this card. See `lib/inlineEditor.ts`.
    */
   focusModeOpen?: boolean;
+  /**
+   * This exercise's completed history rows, for the LAST column
+   * (`lib/sessionLast.ts`). Absent = every LAST reads `—`.
+   */
+  history?: readonly SetHistory[];
   /** Tap: open this card, or shut it when it is already the open one. */
   onToggleExpanded: () => void;
-  /** Long press — the screen turns this into a drag. Absent = not reorderable. */
+  /** Long press — the screen turns this into a drag. A shortcut; Move up/down is the way. */
   onLift?: () => void;
   onToggleSet: (setId: ID) => void;
   onPatchSet: (setId: ID, patch: Partial<DraftSet>) => void;
   onAddSet: () => void;
-  /**
-   * The first row's `Warm-up` toggle — insert one warm-up on top, or take the
-   * unlogged one back off (`lib/warmup.ts`). Absent = no toggle.
-   */
+  /** The warm-up toggle — insert one on top, or take the unlogged one off. */
   onToggleWarmup?: () => void;
   /**
    * Take one row out of the STORE. Called after the row's exit animation, never
    * before — and never for the last row, which goes through `onRemoveExercise`.
    */
   onRemoveSet: (setId: ID) => void;
-  /** Put a set at another index — edit mode's ⋮⋮ (`lib/setOrder.ts`). Absent = no moving. */
+  /** Put a set at another index (`lib/setOrder.ts`). Absent = no set moves. */
   onMoveSet?: (setId: ID, toIndex: number) => void;
-  /**
-   * Session edit mode is on for THIS card — see the file header. The screen owns
-   * it, so at most one card is ever in it.
-   */
-  isEditing?: boolean;
-  /** The ✎ and the `Done` pill. Absent = no edit mode on this card. */
-  onToggleEditing?: () => void;
+  /** Move this exercise one place up (-1) or down (+1). Absent = no exercise moves. */
+  onMoveEntry?: (by: -1 | 1) => void;
+  /** Where the exercise can go — the screen knows the list. */
+  canMoveUp?: boolean;
+  canMoveDown?: boolean;
   /** Start the clock for a set, or stop the one already running on it. */
   onPressTimer: (setId: ID) => void;
-  /**
-   * The user's between-sets rest, in seconds — what the `Rest` button will run.
-   * Read live from Settings by the screen, so the button's label and the timer it
-   * starts are the same number.
-   */
+  /** The rest the `Rest` pill runs, in seconds — the same number the timer uses. */
   restSeconds?: number;
-  /**
-   * Start a rest by hand. Only the expanded card gets it, and it is the answer to
-   * "auto-rest is off, so how do I run a rest at all" — plus the way back from a
-   * `Skip` you didn't mean.
-   */
+  /** Start a rest by hand. Absent = no `Rest` pill. */
   onStartRest?: () => void;
-  /**
-   * Drop this exercise, sets and all — edit mode's `Remove exercise`, and the `−`
-   * on its last row. The screen animates the card out and offers the Undo.
-   */
+  /** Drop this exercise, sets and all. The screen animates it out and offers Undo. */
   onRemoveExercise?: () => void;
-  /**
-   * Open the exercise editor on THIS movement, mid-workout.
-   *
-   * The rest between its sets, the weight and count it starts at, how many sets it
-   * plans, its ladder, its clock — every one of those is a fact you discover while
-   * doing the exercise, and every one of them lived behind three screens: leave the
-   * session, find the Library tab, open the tree, find the row. Nobody does that
-   * between sets, so the numbers stayed wrong.
-   *
-   * The edit lands on this card immediately — `activeWorkoutStore.syncExercise`,
-   * called by the shell — because an edit made on the open card that only took
-   * effect next Tuesday would be the same "I changed it and nothing happened" that
-   * `lib/rest.ts` is about.
-   */
+  /** Open the exercise editor on THIS movement, mid-workout. */
   onEditExercise?: () => void;
 }
 
@@ -210,6 +155,7 @@ function ExerciseCardComponent({
   isLifted = false,
   dimmed = false,
   focusModeOpen = false,
+  history,
   onToggleExpanded,
   onLift,
   onToggleSet,
@@ -217,35 +163,29 @@ function ExerciseCardComponent({
   onAddSet,
   onToggleWarmup,
   onRemoveSet,
-  isEditing = false,
   onMoveSet,
-  onToggleEditing,
+  onMoveEntry,
+  canMoveUp = false,
+  canMoveDown = false,
   onPressTimer,
   restSeconds = 0,
   onStartRest,
   onRemoveExercise,
   onEditExercise,
 }: ExerciseCardProps) {
-  /** Which set row has the editor open, and on which field. Card-local state. */
   const t = useT();
   const lang = useLanguage();
+  /** Which set row has the editor open, and on which field. Card-local state. */
   const [openEditor, setFocus] = useState<{ setId: ID; field: SetField } | null>(null);
+  /** Which set's tools are open under it. */
+  const [toolsSetId, setToolsSetId] = useState<ID | null>(null);
   /*
    * The open editor's "commit what is typed", registered by `QuickAdjust`. Every
-   * press on a row that closes the editor calls it FIRST (`flushThen`): the list
-   * keeps the keyboard up across taps, so no blur commits a typed 85 before the ✓
-   * logs the set at the old 80 — see `lib/typedFlush.ts`.
+   * press on a row that closes the editor calls it FIRST (`flushThen`) — see
+   * `lib/typedFlush.ts`.
    */
   const flushEditor = useRef<(() => void) | null>(null);
-  /*
-   * The editor actually drawn. Focus mode owns the up-next row's numbers, and
-   * while it is on screen it owns every number — see `lib/inlineEditor.ts` for the
-   * stale box this used to leave behind.
-   */
-  const editorContext = {
-    setIds: entry.sets.map((s) => s.localId),
-    focusModeOpen,
-  };
+  const editorContext = { setIds: entry.sets.map((s) => s.localId), focusModeOpen };
   const focus = visibleEditor(openEditor, editorContext);
   const closeEditor = shouldCloseEditor(openEditor, editorContext);
   useEffect(() => {
@@ -253,48 +193,32 @@ function ExerciseCardComponent({
   }, [closeEditor]);
   /** Rows on their way out — still drawn, closing, and not yet out of the store. */
   const [leaving, setLeaving] = useState<ReadonlySet<ID>>(() => new Set());
-  /**
-   * The rows this card has already drawn, so a row it has NOT is one that just
-   * arrived and grows in. Seeded with what was there at mount: opening a card is
-   * not four rows arriving.
-   */
+  /** Rows already drawn, so a new one grows in and opening a card does not. */
   const known = useRef<Set<ID>>(new Set(entry.sets.map((s) => s.localId)));
   useEffect(() => {
     for (const set of entry.sets) known.current.add(set.localId);
   }, [entry.sets]);
 
+  const lastValues = useMemo(
+    () => lastValuesForRows(history ?? [], entry.exercise.id, entry.sets),
+    [history, entry.exercise.id, entry.sets],
+  );
+
   const completed = entry.sets.filter((s) => s.isCompleted).length;
   const total = entry.sets.length;
   const allDone = completed === total && total > 0;
-  /*
-   * W, 1, 2, 3 — warm-ups are not numbered as working sets, and the working sets
-   * number around them. Derived in `lib/draft.ts`: it is arithmetic over the list,
-   * and a component subtracting a running count from an index is a component with
-   * a state machine in it.
-   */
-  /*
-   * THE LIFTED ROW, while a set is being moved: tap ⋮⋮ to lift, tap ⋮⋮ where it
-   * goes. Dropped when edit mode ends — a lift never outlives the mode it began in.
-   */
-  const [liftedSetId, setLiftedSetId] = useState<ID | null>(null);
-  useEffect(() => {
-    if (!isEditing) setLiftedSetId(null);
-  }, [isEditing]);
   const setLabels = workingSetLabels(entry.sets);
-  /* Which way the first row's warm-up toggle goes, if it is drawn at all. */
-  const warmupToggle = onToggleWarmup && !isEditing ? warmupToggleState(entry.sets) : null;
+  const warmupToggle = onToggleWarmup ? warmupToggleState(entry.sets) : null;
   const isRounds = entry.exercise.countUnit === 'rounds';
   const isTimed = isTimedExercise(entry.exercise);
   const unit = isRounds ? t('round') : t('set');
 
-  /**
-   * The `−` on a row. The LAST row is the exercise — see the file header — so it
-   * is handed to the screen's removal, Undo and all, rather than to the store.
-   */
+  /** Remove a row. The LAST row is the exercise, handed to the screen's removal. */
   const removeRow = (setId: ID) => {
     undo();
     flushEditor.current?.();
     setFocus(null);
+    setToolsSetId(null);
     const remaining = entry.sets.filter((s) => !leaving.has(s.localId)).length;
     if (remaining <= 1) {
       onRemoveExercise?.();
@@ -305,26 +229,16 @@ function ExerciseCardComponent({
 
   /*
    * Each row's handlers, made once per set and reading the card's latest state
-   * through `live` when pressed. `SetRow` is memoized, and four fresh closures
-   * per row per render meant every row of the open card repainted on every ✓
-   * and every ± chip.
+   * through `live` when pressed. `SetRow` is memoized, and fresh closures per row
+   * per render meant every row of the open card repainted on every log.
    */
-  const live = useRef({
-    removeRow,
-    onPressTimer,
-    onToggleSet,
-  });
-  live.current = {
-    removeRow,
-    onPressTimer,
-    onToggleSet,
-  };
+  const live = useRef({ onPressTimer, onToggleSet });
+  live.current = { onPressTimer, onToggleSet };
   const rowHandlers = useRef(new Map<ID, RowHandlers>()).current;
   const handlersFor = (setId: ID): RowHandlers => {
-    const known = rowHandlers.get(setId);
-    if (known) return known;
+    const existing = rowHandlers.get(setId);
+    if (existing) return existing;
     const handlers: RowHandlers = {
-      onRemove: () => live.current.removeRow(setId),
       onPressTimer: () =>
         flushThen(flushEditor.current, () => {
           setFocus(null); // the clock and the editor never share the row
@@ -342,236 +256,194 @@ function ExerciseCardComponent({
           setFocus(null); // committing a set always closes the editor
           live.current.onToggleSet(setId);
         }),
+      onPressTag: () => setToolsSetId((current) => (current === setId ? null : setId)),
     };
     rowHandlers.set(setId, handlers);
     return handlers;
   };
 
+  const moveButtons = onMoveEntry ? (
+    <>
+      <SessionButton
+        label={t('Move up')}
+        height={48}
+        flex
+        fontSize={15}
+        disabled={!canMoveUp}
+        accessibilityLabel={t('Move {name} up', { name: entry.exercise.name })}
+        onPress={() => {
+          tap();
+          onMoveEntry(-1);
+        }}
+      />
+      <SessionButton
+        label={t('Move down')}
+        height={48}
+        flex
+        fontSize={15}
+        disabled={!canMoveDown}
+        accessibilityLabel={t('Move {name} down', { name: entry.exercise.name })}
+        onPress={() => {
+          tap();
+          onMoveEntry(1);
+        }}
+      />
+    </>
+  ) : null;
+
   /* ---------------------------------------------------------------- */
   /* Collapsed                                                         */
   /* ---------------------------------------------------------------- */
   if (!isExpanded) {
-    /*
-     * The glow. Only on the card holding the session's next set — which already
-     * means it has a set left — and only while nothing is being dragged: a green
-     * ring on a dimmed card in a list where another card is in the air is two
-     * signals fighting.
-     *
-     * `boxShadow` is the app's one deliberate exception to "exactly one shadow"
-     * (`theme/tokens.ts`), and it is spent here because this mark has to be
-     * findable at arm's length on a bench. It is decoration on top of the border,
-     * never instead of it: on a renderer that ignores it the green ring and the
-     * green name still say everything.
-     */
+    /* Marked only while nothing is being dragged: two signals would fight. */
     const glowing = upNextSetId != null && !isLifted && !dimmed;
+    const status = [
+      glowing ? t('Next') : null,
+      t('{done} of {total} sets', { done: completed, total }),
+      entry.lastSessionSummary ? t('last time {what}', { what: entry.lastSessionSummary }) : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
     return (
-      <Pressable
-        onPress={onToggleExpanded}
-        onLongPress={onLift}
-        delayLongPress={280}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: false }}
-        accessibilityLabel={`${t('{name}, {done} of {total} sets done', {
-          name: entry.exercise.name,
-          done: completed,
-          total,
-        })}${glowing ? `, ${t('your next set is in here')}` : ''}`}
-        accessibilityHint={onLift ? t('Long press, then slide to reorder') : undefined}
+      <View
+        className="mx-lg mb-sm"
         style={[
-          /* Momentum v3: a flat `card`-tier pane, radius 20 — or the `lit` tier
-             when it holds the next set. Flat, never blurred: it repeats. */
           {
-            borderRadius: COLLAPSED_RADIUS,
-            borderWidth: 1,
-            padding: 16,
-            backgroundColor: glowing || isLifted ? glassTier.lit.tint : glassTier.card.tint,
-            borderColor: glowing || isLifted ? glassTier.lit.border : glassTier.card.border,
+            borderRadius: radius.card,
+            borderWidth: glowing || isLifted ? 1.5 : 1,
+            padding: 14,
+            gap: 12,
+            backgroundColor: glowing || isLifted ? tint(0.07) : card.fill,
+            borderColor: glowing || isLifted ? palette.green : card.border,
           },
           dimmed ? { opacity: 0.4 } : null,
         ]}
-        className="mx-lg mb-sm"
       >
-        <View className="flex-row items-center">
-          {/* The grip (U11): a hold lifts this card, and nothing else on it said
-              so. Only where the card can move. */}
-          {onLift ? (
-            <View className="mr-sm">
-              <DragHandle color={isLifted ? palette.greenBright : palette.inkFaint} />
-            </View>
-          ) : null}
-          {/* The name RUNS rather than ellipsising: two machines whose names
-              differ only at the end are two exercises. See `RunningText`. */}
-          <RunningText
-            text={entry.exercise.name}
-            containerStyle={{ flex: 1 }}
-            fadeColor={isLifted || glowing ? FADE_ON.lit : FADE_ON.card}
-            className={[
-              'text-task',
-              glowing ? 'font-semibold text-acc' : allDone ? 'text-ink-faint' : 'text-ink',
-            ].join(' ')}
-          />
-
-          {/* Progress as text, rolled when a set lands, and as a ring beside it:
-              the text for reading, the ring for the shape of the list at a glance. */}
-          <RollingNumber
-            value={`${completed}/${total}`}
-            lineHeight={20}
-            duration={450}
-            containerStyle={COUNTER_STYLE}
-            className="text-label font-semibold text-ink-muted"
-          />
-          <View className="ml-sm">
-            <MiniRing fraction={total > 0 ? completed / total : 0} done={allDone} />
+        <Pressable
+          onPress={onToggleExpanded}
+          onLongPress={onLift}
+          delayLongPress={280}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: false }}
+          accessibilityLabel={`${t('{name}, {done} of {total} sets done', {
+            name: entry.exercise.name,
+            done: completed,
+            total,
+          })}${glowing ? `, ${t('your next set is in here')}` : ''}`}
+          accessibilityHint={t('Opens its sets')}
+          style={(state) => [
+            { flexDirection: 'row', alignItems: 'center', gap: 12 },
+            pressedStyle(state),
+          ]}
+        >
+          <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+            <Text
+              numberOfLines={2}
+              maxFontSizeMultiplier={1.3}
+              style={{
+                ...numFont(700),
+                fontSize: 18,
+                lineHeight: 23,
+                color: allDone ? palette.inkMuted : palette.ink,
+              }}
+            >
+              {entry.exercise.name}
+            </Text>
+            <Text
+              maxFontSizeMultiplier={1.3}
+              style={{
+                ...uiFont(glowing ? 600 : 400),
+                fontSize: 14,
+                lineHeight: 19,
+                color: glowing ? palette.acc : palette.inkSecondary,
+              }}
+            >
+              {status}
+            </Text>
           </View>
-        </View>
-
-        {/* One line of context: what happened last time. */}
-        {entry.lastSessionSummary ? (
           <Text
-            style={{ fontSize: 13.5, lineHeight: 18 }}
-            className="mt-[2px] tabular-nums text-ink-faint"
+            maxFontSizeMultiplier={1.3}
+            style={{ ...uiFont(600), fontSize: 15, color: palette.ink }}
           >
-            {entry.lastSessionSummary}
+            {t('Open ›')}
           </Text>
-        ) : null}
-      </Pressable>
+        </Pressable>
+        {moveButtons ? <View style={{ flexDirection: 'row', gap: 8 }}>{moveButtons}</View> : null}
+      </View>
     );
   }
 
   /* ---------------------------------------------------------------- */
   /* Expanded                                                          */
   /* ---------------------------------------------------------------- */
-  /* The rest chip needs something to do: run a rest (the cursor's card) or
-     open the editor that holds it. */
-  const showRest = restSeconds > 0 && (onStartRest != null || onEditExercise != null);
+  const canMoveSets = onMoveSet != null && movableRange(entry.sets) != null;
+  const subline = [
+    `${exerciseSubline(entry, unitSystem, lang)}${entry.exercise.isUnilateral ? ` · ${t('each side')}` : ''}`,
+    t(cardProgress(completed, total)),
+    canMoveSets ? t('tap a set number to move it') : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <View
       className="mx-lg mb-sm mt-xs"
-      style={[{ borderRadius: EXPANDED_RADIUS }, dimmed ? { opacity: 0.4 } : null]}
+      style={[
+        {
+          borderRadius: radius.card,
+          borderWidth: 1,
+          padding: 14,
+          backgroundColor: card.fill,
+          borderColor: isLifted ? palette.green : card.border,
+        },
+        dimmed ? { opacity: 0.4 } : null,
+      ]}
     >
-      {/* Momentum v3: ONE card for the whole exercise — name, plan, rows
-          and footer — on the flat `card` tier. It repeats down the list, so it
-          is never blurred; the rest card above is the lit one. */}
-      <View
-        style={[
-          {
-            borderRadius: EXPANDED_RADIUS,
-            overflow: 'hidden',
-            borderWidth: 1,
-            padding: 16,
-            backgroundColor: glassTier.card.tint,
-            borderColor: isLifted ? glassTier.lit.border : glassTier.card.border,
-          },
-        ]}
+      {/* The name closes the card; a hold on it lifts the card (a shortcut). */}
+      <Pressable
+        onPress={onToggleExpanded}
+        onLongPress={onLift}
+        delayLongPress={280}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: true }}
+        accessibilityLabel={entry.exercise.name}
+        accessibilityHint={t('Closes its sets')}
+        style={{ gap: 4 }}
       >
-        <SpecularEdge color="rgba(236,241,238,0.10)" radius={EXPANDED_RADIUS} />
-
-        {/* Header — name, then the target, then what it was last time. It is
-            also the expanded card's grab handle: long-pressing a set row would
-            fight the row's own controls, and this is the one part of the card
-            that isn't one. */}
-        <View className="flex-row items-start">
-          <Pressable
-            onPress={onToggleExpanded}
-            onLongPress={onLift}
-            delayLongPress={280}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: true }}
-            accessibilityLabel={entry.exercise.name}
-            accessibilityHint={
-              onLift
-                ? t('Tap to close its sets. Long press, then slide to reorder')
-                : t('Tap to close its sets')
-            }
-            className="flex-1 flex-row items-start"
+        <Text
+          maxFontSizeMultiplier={1.3}
+          style={{ ...numFont(700), fontSize: 20, lineHeight: 25, color: palette.ink }}
+        >
+          {entry.exercise.name}
+        </Text>
+        <Text
+          maxFontSizeMultiplier={1.3}
+          style={{ ...uiFont(400), fontSize: 14, lineHeight: 19, color: palette.inkSecondary }}
+        >
+          {subline}
+        </Text>
+        {entry.exercise.cue ? (
+          <Text
+            numberOfLines={1}
+            maxFontSizeMultiplier={1.3}
+            style={{ ...uiFont(400), fontSize: 13, color: palette.inkMuted }}
           >
-            {/* The grip (U11): this header is the card's grab handle, and now it
-                says so. A mark only — the hold is what lifts. */}
-            {onLift ? (
-              <View className="mr-sm" style={{ marginTop: 4 }}>
-                <DragHandle color={isLifted ? palette.greenBright : palette.inkFaint} />
-              </View>
-            ) : null}
-            <View className="flex-1">
-              <Text
-                style={{ fontSize: 19, lineHeight: 24 }}
-                className={['font-semibold', isLifted ? 'text-acc' : 'text-ink'].join(' ')}
-              >
-                {entry.exercise.name}
-              </Text>
-              {/* The sub-line: the plan in the order it is read (`4 sets · target
-                  80 kg × 8`), or — for as long as edit mode lasts — the mode,
-                  said in words, in the accent. */}
-              {isEditing ? (
-                <Text
-                  style={{ fontSize: 14, lineHeight: 19 }}
-                  className="mt-xs font-medium text-acc"
-                >
-                  {liftedSetId
-                    ? t('Now tap ⋮⋮ where it should go')
-                    : onMoveSet && movableRange(entry.sets)
-                      ? t('Editing · tap ⋮⋮ to move a set')
-                      : t('Editing')}
-                </Text>
-              ) : (
-                <Text
-                  style={{ fontSize: 14, lineHeight: 19 }}
-                  className="mt-xs tabular-nums text-ink-muted"
-                >
-                  {exerciseSubline(entry, unitSystem, lang)}
-                  {entry.exercise.isUnilateral ? ` · ${t('each side')}` : ''}
-                  {entry.lastSessionShort
-                    ? ` · ${t('last: {what}', { what: entry.lastSessionShort })}`
-                    : ''}
-                </Text>
-              )}
+            {entry.exercise.cue}
+          </Text>
+        ) : null}
+      </Pressable>
 
-              {/* THE CUE. Only on the OPEN card, faint and single-line: reference
-                that must never compete with the numbers below it. */}
-              {entry.exercise.cue ? (
-                <Text numberOfLines={1} className="mt-xs text-label text-ink-faint">
-                  {entry.exercise.cue}
-                </Text>
-              ) : null}
-            </View>
-          </Pressable>
+      <ColumnHeaders
+        hasWeight={entry.exercise.requiresWeight}
+        weight={t(weightHeader(unitSystem))}
+        count={t(countHeader(entry.exercise.countUnit))}
+      />
 
-          {/* NO `Focus` PILL HERE (4.0.2). It duplicated the dock's `Focus` — the
-              same sheet, on the same set — and spent the header's width, which
-              long machine names need, on a second door to one room. The dock is
-              always under the thumb; the header is a reach. */}
-          {/* THE DOOR INTO EDIT MODE, and the way out of it — one labelled pill
-              in place of the unlabelled ✎ and bin circles (redesign #3). */}
-          {onToggleEditing ? (
-            isEditing ? (
-              <HeaderPill
-                icon="check"
-                label={t('Done')}
-                tone="soft"
-                accessibilityLabel={t('Done editing the plan')}
-                onPress={onToggleEditing}
-              />
-            ) : (
-              <HeaderPill
-                icon="edit"
-                label={t('Edit')}
-                tone="muted"
-                accessibilityLabel={t('Edit the plan of {name}', { name: entry.exercise.name })}
-                onPress={onToggleEditing}
-              />
-            )
-          ) : null}
-        </View>
-
-        <View className="mt-md">
-          {/* THE WARM-UP TOGGLE, sitting on the first row it changes: `+ Warm-up`
-              inserts one set on top, and the same chip — lit while that set is
-              there and unlogged — takes it back off. */}
-          {warmupToggle && onToggleWarmup ? (
-            <WarmupChip on={warmupToggle === 'remove'} onPress={onToggleWarmup} />
-          ) : null}
-          {entry.sets.map((set, index) => (
+      <View style={{ marginTop: 4 }}>
+        {entry.sets.map((set, index) => {
+          const tools = toolsSetId === set.localId ? setTools(entry.sets, set.localId) : null;
+          const handlers = handlersFor(set.localId);
+          return (
             <GrowIn
               key={set.localId}
               appear={!known.current.has(set.localId)}
@@ -585,12 +457,13 @@ function ExerciseCardComponent({
                 onRemoveSet(set.localId);
               }}
             >
-              {/* 6 between rows, inside the GrowIn so a leaving row takes its
-                  gap with it. */}
               <View style={index > 0 ? { marginTop: 6 } : undefined}>
                 {/* The max test says what it is, on the row, until it is done. */}
                 {!set.isCompleted && isMaxTestSet(entry, set.localId) ? (
-                  <Text className="mb-xs ml-xs text-label font-semibold text-acc">
+                  <Text
+                    maxFontSizeMultiplier={1.3}
+                    style={{ ...uiFont(600), fontSize: 13, color: palette.acc, marginBottom: 4 }}
+                  >
                     {t('Max reps — go all out')}
                   </Text>
                 ) : null}
@@ -600,42 +473,66 @@ function ExerciseCardComponent({
                   maxTest={isMaxTestSet(entry, set.localId)}
                   exercise={entry.exercise}
                   unitSystem={unitSystem}
-                  /* The mark for "do this one". Every card has a next row; only
-                     one row in the session is THE next row, and lighting all of
-                     them would mark nothing. `upNextSetId` is that row. */
                   isUpNext={set.localId === upNextSetId}
+                  last={formatLast(lastValues[index] ?? null, entry.exercise, unitSystem)}
                   focusedField={focus?.setId === set.localId ? focus.field : null}
                   isTimed={isTimed}
                   isTiming={timingSetId === set.localId}
-                  /* Edit mode's `−`, on every row — see the file header. */
-                  onRemove={isEditing ? handlersFor(set.localId).onRemove : undefined}
-                  grip={
-                    isEditing && onMoveSet ? (
-                      <SetGrip
-                        movable={canMoveSet(entry.sets, set.localId)}
-                        lifted={liftedSetId === set.localId}
-                        anyLifted={liftedSetId != null}
-                        position={index + 1}
-                        onPress={() => {
-                          if (liftedSetId == null) setLiftedSetId(set.localId);
-                          else {
-                            if (liftedSetId !== set.localId) onMoveSet(liftedSetId, index);
-                            setLiftedSetId(null);
-                          }
-                        }}
-                        onStep={(by) => onMoveSet(set.localId, index + by)}
-                      />
-                    ) : undefined
-                  }
-                  onPressTimer={handlersFor(set.localId).onPressTimer}
-                  onFocusField={handlersFor(set.localId).onFocusField}
-                  onToggleComplete={handlersFor(set.localId).onToggleComplete}
+                  onPressTimer={handlers.onPressTimer}
+                  onFocusField={handlers.onFocusField}
+                  onToggleComplete={handlers.onToggleComplete}
+                  onPressTag={handlers.onPressTag}
+                  toolsOpen={tools != null}
                 />
               </View>
 
+              {tools ? (
+                <GrowIn duration={200}>
+                  <View
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}
+                  >
+                    <Text
+                      maxFontSizeMultiplier={1.3}
+                      style={{ ...uiFont(600), fontSize: 13, color: palette.inkSecondary }}
+                    >
+                      {setLabels[index] == null
+                        ? t('Warm-up')
+                        : t('Set {n}', { n: setLabels[index] ?? 0 })}
+                    </Text>
+                    {onMoveSet ? (
+                      <>
+                        <SessionButton
+                          label={t('Move up')}
+                          height={48}
+                          flex
+                          fontSize={14}
+                          disabled={!tools.canMoveUp}
+                          onPress={() => onMoveSet(set.localId, tools.index - 1)}
+                        />
+                        <SessionButton
+                          label={t('Move down')}
+                          height={48}
+                          flex
+                          fontSize={14}
+                          disabled={!tools.canMoveDown}
+                          onPress={() => onMoveSet(set.localId, tools.index + 1)}
+                        />
+                      </>
+                    ) : null}
+                    <SessionButton
+                      label={t('Remove')}
+                      tone="danger"
+                      height={48}
+                      flex
+                      fontSize={14}
+                      accessibilityLabel={t('Remove this set')}
+                      onPress={() => removeRow(set.localId)}
+                    />
+                  </View>
+                </GrowIn>
+              ) : null}
+
               {focus?.setId === set.localId ? (
-                /* The inline editor opens by growing its own height, so the rows
-                   under it are pushed rather than jumped. */
                 <GrowIn duration={260}>
                   <QuickAdjust
                     field={focus.field}
@@ -644,456 +541,169 @@ function ExerciseCardComponent({
                     unitSystem={unitSystem}
                     onChange={(patch) => onPatchSet(set.localId, patch)}
                     onClose={() => setFocus(null)}
-                    /* `Log set` is the row's ✓: it closes the editor and logs. */
-                    onLog={handlersFor(set.localId).onToggleComplete}
+                    /* `Log set` is the row's Log: it closes the editor and logs. */
+                    onLog={handlers.onToggleComplete}
                     flushRef={flushEditor}
                   />
                 </GrowIn>
               ) : null}
             </GrowIn>
-          ))}
-        </View>
-
-        {isEditing ? (
-          /*
-           * EDIT MODE'S FOOTER (redesign #3): full-width secondary buttons, one
-           * per plan edit, in the order they are reached for — another set, the
-           * exercise's own numbers — then a divider and the one
-           * red button. Full width and labelled, because the half-width cells
-           * they replaced were read as a table rather than as buttons.
-           */
-          <GrowIn key="editing" duration={motion.row}>
-            <View className="mt-md" style={{ gap: 8 }}>
-              <FooterButton
-                label={`+ ${t('Add {unit}', { unit })}`}
-                onPress={() => {
-                  tap();
-                  onAddSet();
-                }}
-              />
-              {/* The plan's own numbers — rest, defaults, targets, the cue — in
-                  the exercise editor, mid-workout. */}
-              {onEditExercise ? (
-                <FooterButton
-                  label={`${t('Rest, targets and cue')} ›`}
-                  accessibilityLabel={t('Edit {name}: rest, defaults and targets', {
-                    name: entry.exercise.name,
-                  })}
-                  onPress={() => {
-                    tap();
-                    onEditExercise();
-                  }}
-                />
-              ) : null}
-              {/* The way out of an exercise. It does not ask: the screen offers
-                  the Undo. The danger style lives in `DangerButton`. */}
-              {onRemoveExercise ? (
-                <>
-                  <View className="my-xs h-hairline bg-hairline" />
-                  <DangerButton
-                    label={t('Remove exercise')}
-                    accessibilityHint={t('Remove {name} from this workout', {
-                      name: entry.exercise.name,
-                    })}
-                    onPress={() => {
-                      undo();
-                      onRemoveExercise();
-                    }}
-                  />
-                </>
-              ) : null}
-            </View>
-          </GrowIn>
-        ) : showRest ? (
-          /*
-           * THE NORMAL FOOTER (redesign #3): `Rest 1:30` with a trailing ✎, so it reads as a number you
-           * can change: the chip runs a rest now (the answer to "auto-rest is
-           * off, how do I rest at all"), the ✎ opens the editor that holds the
-           * exercise's rest. `+ Add set` / `− Remove set` moved into edit mode
-           * with every other plan edit; one tap on `Edit` away.
-           */
-          <View className="mt-md flex-row" style={{ gap: 8 }}>
-            <RestChip
-              label={t('Rest {clock}', { clock: formatClock(restSeconds) })}
-              startLabel={t('Start a {clock} rest', { clock: formatClock(restSeconds) })}
-              onStart={onStartRest}
-              onEdit={onEditExercise}
-            />
-          </View>
-        ) : null}
-      </View>
-    </View>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-
-/** A row's handlers, bound to its set once — see `handlersFor`. */
-interface RowHandlers {
-  onRemove: () => void;
-  onPressTimer: () => void;
-  onFocusField: (field: SetField) => void;
-  onToggleComplete: () => void;
-}
-
-/** Hoisted: `RollingNumber` is memoized, and an inline object is a new prop. */
-const COUNTER_STYLE = { marginLeft: 10 };
-
-/** The expanded card's corner — the design's 22. */
-const EXPANDED_RADIUS = 22;
-/** A collapsed card's corner — the design's 20, `radius.card`. */
-const COLLAPSED_RADIUS = 20;
-
-/**
- * A header pill (redesign #3): icon + word, 36 dp drawn and 44 dp to the
- * finger. `muted` is Edit, and `soft` is edit mode's Done — the acc-soft fill,
- * saying the card is in a mode without shouting it the way a solid pill would.
- */
-function HeaderPill({
-  icon,
-  label,
-  tone,
-  onPress,
-  accessibilityLabel,
-}: {
-  icon: 'edit' | 'check';
-  label: string;
-  tone: 'muted' | 'soft';
-  onPress: () => void;
-  accessibilityLabel: string;
-}) {
-  const color = tone === 'muted' ? palette.inkMuted : palette.acc;
-  return (
-    <Pressable
-      onPress={() => {
-        tap();
-        onPress();
-      }}
-      hitSlop={{ top: 4, bottom: 4, left: 3, right: 3 }}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      style={({ pressed }) => ({
-        marginLeft: 6,
-        height: 36,
-        paddingHorizontal: 12,
-        borderRadius: 9999,
-        flexDirection: 'row',
-        alignItems: 'center',
-        borderWidth: 1,
-        borderColor: tone === 'muted' ? glass.raisedEdge : tint(0.45),
-        backgroundColor:
-          tone === 'soft' ? tint(0.14) : pressed ? 'rgba(236,241,238,0.09)' : glass.raised,
-      })}
-    >
-      <Icon name={icon} size={15} color={color} />
-      <Text
-        maxFontSizeMultiplier={1.3}
-        numberOfLines={1}
-        style={{ color, marginLeft: 6 }}
-        className="text-label font-semibold"
-      >
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
-/**
- * `⏱ Rest 1:30 ✎` — one chip, two targets. The body runs the rest now; the
- * trailing ✎ (its own 44 dp target) opens the editor that holds the exercise's
- * rest. Either may be absent — a card that is not the cursor cannot run a rest,
- * and then the whole chip is the way to the editor.
- */
-function RestChip({
-  label,
-  startLabel,
-  onStart,
-  onEdit,
-}: {
-  label: string;
-  startLabel: string;
-  onStart?: () => void;
-  onEdit?: () => void;
-}) {
-  const t = useT();
-  const body = onStart ?? onEdit;
-  return (
-    <View
-      style={{
-        flex: 1,
-        height: 44,
-        borderRadius: 9999,
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: glass.raised,
-        borderWidth: 1,
-        borderColor: 'rgba(236,241,238,0.08)',
-        overflow: 'hidden',
-      }}
-    >
-      <Pressable
-        onPress={() => {
-          tap();
-          body?.();
-        }}
-        accessibilityRole="button"
-        accessibilityLabel={onStart ? startLabel : t('Change the rest: {what}', { what: label })}
-        style={({ pressed }) => ({
-          flex: 1,
-          height: 44,
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'center',
-          paddingLeft: 14,
-          backgroundColor: pressed ? 'rgba(236,241,238,0.06)' : 'transparent',
+          );
         })}
-      >
-        <Icon name="timer" size={15} color={palette.inkMuted} />
-        <Text
-          numberOfLines={1}
-          style={{ marginLeft: 6 }}
-          className="text-label font-medium tabular-nums text-ink-muted"
-        >
-          {label}
-        </Text>
-      </Pressable>
-      {onEdit ? (
-        <Pressable
+      </View>
+
+      {/* The plan's tools — always here, a scroll below the rows. */}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
+        <SessionButton
+          label={`+ ${t('Add {unit}', { unit })}`}
+          height={48}
+          fontSize={15}
           onPress={() => {
             tap();
-            onEdit();
+            onAddSet();
           }}
-          accessibilityRole="button"
-          accessibilityLabel={t('Change the rest: {what}', { what: label })}
-          style={({ pressed }) => ({
-            width: 44,
-            height: 44,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: pressed ? 'rgba(236,241,238,0.06)' : 'transparent',
-          })}
-        >
-          <Icon name="edit" size={14} color={palette.inkFaint} />
-        </Pressable>
+        />
+        {warmupToggle && onToggleWarmup ? (
+          <SessionButton
+            label={warmupToggle === 'remove' ? t('Remove warm-up') : `+ ${t('Add warm-up')}`}
+            height={48}
+            fontSize={15}
+            accessibilityLabel={
+              warmupToggle === 'remove'
+                ? t('Remove the warm-up set')
+                : t('Add a warm-up set on top')
+            }
+            onPress={() => {
+              tap();
+              onToggleWarmup();
+            }}
+          />
+        ) : null}
+        {restSeconds > 0 && onStartRest ? (
+          <SessionButton
+            label={t('Rest {clock}', { clock: formatClock(restSeconds) })}
+            height={48}
+            fontSize={15}
+            numeric
+            accessibilityLabel={t('Start a {clock} rest', { clock: formatClock(restSeconds) })}
+            onPress={() => {
+              tap();
+              onStartRest();
+            }}
+          />
+        ) : null}
+        {onEditExercise ? (
+          <SessionButton
+            label={`${t('Rest, targets and cue')} ›`}
+            height={48}
+            fontSize={15}
+            accessibilityLabel={t('Edit {name}: rest, defaults and targets', {
+              name: entry.exercise.name,
+            })}
+            onPress={() => {
+              tap();
+              onEditExercise();
+            }}
+          />
+        ) : null}
+      </View>
+
+      {moveButtons || onRemoveExercise ? (
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+          {moveButtons}
+          {onRemoveExercise ? (
+            <SessionButton
+              label={t('Remove exercise')}
+              tone="danger"
+              height={48}
+              flex={moveButtons ? 1.4 : true}
+              fontSize={15}
+              accessibilityHint={t('Remove {name} from this workout', {
+                name: entry.exercise.name,
+              })}
+              onPress={() => {
+                undo();
+                onRemoveExercise();
+              }}
+            />
+          ) : null}
+        </View>
       ) : null}
     </View>
   );
 }
 
-/**
- * `+ Warm-up` / `✓ Warm-up` — the first row's toggle. A pill rather than a
- * switch, because its effect is a ROW appearing above it and the pill reads as
- * the thing that row belongs to; lit (acc-soft, check) while the warm-up is on.
- */
-function WarmupChip({ on, onPress }: { on: boolean; onPress: () => void }) {
+/** `SET  LAST  KG  REPS  LOG` — the table's one line of units. */
+function ColumnHeaders({
+  hasWeight,
+  weight,
+  count,
+}: {
+  hasWeight: boolean;
+  weight: string;
+  count: string;
+}) {
   const t = useT();
   return (
-    <Pressable
-      onPress={() => {
-        tap();
-        onPress();
-      }}
-      hitSlop={{ top: 6, bottom: 6 }}
-      accessibilityRole="switch"
-      accessibilityState={{ checked: on }}
-      accessibilityLabel={on ? t('Remove the warm-up set') : t('Add a warm-up set on top')}
-      style={({ pressed }) => ({
-        alignSelf: 'flex-start',
-        height: 32,
-        marginBottom: 8,
-        paddingHorizontal: 12,
-        borderRadius: 9999,
-        flexDirection: 'row',
-        alignItems: 'center',
-        borderWidth: 1,
-        borderColor: on ? tint(0.45) : glass.raisedEdge,
-        backgroundColor: on ? tint(0.14) : pressed ? 'rgba(236,241,238,0.09)' : glass.raised,
-      })}
-    >
-      {on ? <Icon name="check" size={14} color={palette.acc} /> : null}
-      <Text
-        maxFontSizeMultiplier={1.3}
-        numberOfLines={1}
-        style={{ color: on ? palette.acc : palette.inkMuted, marginLeft: on ? 6 : 0 }}
-        className="text-label font-semibold"
-      >
-        {on ? t('Warm-up') : `+ ${t('Warm-up')}`}
-      </Text>
-    </Pressable>
-  );
-}
-
-/**
- * One full-width secondary button of edit mode's footer: 48 high, glass, the
- * label centred.
- */
-function FooterButton({
-  label,
-  onPress,
-  accessibilityLabel,
-}: {
-  label: string;
-  onPress: () => void;
-  accessibilityLabel?: string;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
-      style={({ pressed }) => ({
-        minHeight: 48,
-        borderRadius: 14,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: 16,
-        borderWidth: 1,
-        borderColor: glass.raisedEdge,
-        backgroundColor: pressed ? 'rgba(236,241,238,0.09)' : glass.raised,
-      })}
-    >
-      <Text
-        maxFontSizeMultiplier={1.3}
-        numberOfLines={1}
-        className="text-body font-medium text-ink"
-      >
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
-const AnimatedCircle = Animated.createAnimatedComponent(Circle);
-const RING_SIZE = 22;
-const RING_STROKE = 2.5;
-const RING_R = (RING_SIZE - RING_STROKE * 2) / 2 + RING_STROKE / 2;
-const RING_LENGTH = 2 * Math.PI * RING_R;
-
-/**
- * The collapsed card's progress ring: 22 dp, a hairline track, `green-bright`
- * fill — `ink-faint` once the exercise is done, because done is history — and
- * the arc travels to its new share over 600 ms when a set lands.
- */
-function MiniRing({ fraction, done }: { fraction: number; done: boolean }) {
-  const scale = useMotionScale();
-  const clamped = Math.max(0, Math.min(1, fraction));
-  const v = useRef(new Animated.Value(clamped)).current;
-  useEffect(() => {
-    Animated.timing(v, {
-      toValue: clamped,
-      duration: 600 * scale,
-      easing: curve(motion.ease),
-      // strokeDashoffset is an SVG prop, not a transform: JS driver.
-      useNativeDriver: false,
-    }).start();
-  }, [clamped, scale, v]);
-  const offset = useMemo(
-    () => v.interpolate({ inputRange: [0, 1], outputRange: [RING_LENGTH, 0] }),
-    [v],
-  );
-  return (
-    <Svg
-      width={RING_SIZE}
-      height={RING_SIZE}
-      style={{ transform: [{ rotate: '-90deg' }] }}
+    <View
       accessibilityElementsHidden
-      importantForAccessibility="no"
+      importantForAccessibility="no-hide-descendants"
+      style={{
+        flexDirection: 'row',
+        gap: SESSION_ROW.gap,
+        paddingHorizontal: 4,
+        marginTop: 14,
+      }}
     >
-      <Circle
-        cx={RING_SIZE / 2}
-        cy={RING_SIZE / 2}
-        r={RING_R}
-        fill="none"
-        stroke={palette.hairline}
-        strokeWidth={RING_STROKE}
-      />
-      <AnimatedCircle
-        cx={RING_SIZE / 2}
-        cy={RING_SIZE / 2}
-        r={RING_R}
-        fill="none"
-        stroke={done ? palette.inkFaint : palette.acc}
-        strokeWidth={RING_STROKE}
-        strokeLinecap="round"
-        strokeDasharray={RING_LENGTH}
-        strokeDashoffset={offset}
-      />
-    </Svg>
+      <Header width={SESSION_ROW.set} text={t('SET')} />
+      <Header flex text={t('LAST')} left />
+      {hasWeight ? <Header width={SESSION_ROW.kg} text={weight} /> : null}
+      <Header width={countColumnWidth(hasWeight)} text={count} />
+      <Header width={SESSION_ROW.log} text={t('LOG')} />
+    </View>
   );
 }
 
-export const ExerciseCard = memo(ExerciseCardComponent);
+function Header({
+  text,
+  width,
+  flex = false,
+  left = false,
+}: {
+  text: string;
+  width?: number;
+  flex?: boolean;
+  left?: boolean;
+}) {
+  return (
+    <Text
+      numberOfLines={1}
+      maxFontSizeMultiplier={1.2}
+      style={{
+        ...uiFont(600),
+        fontSize: 12.5,
+        letterSpacing: 0.6,
+        color: palette.inkMuted,
+        width,
+        flex: flex ? 1 : undefined,
+        textAlign: left ? 'left' : 'center',
+      }}
+    >
+      {text}
+    </Text>
+  );
+}
+
+/** A row's handlers, bound to its set once — see `handlersFor`. */
+interface RowHandlers {
+  onPressTimer: () => void;
+  onFocusField: (field: SetField) => void;
+  onToggleComplete: () => void;
+  onPressTag: () => void;
+}
 
 /**
- * Edit mode's ⋮⋮ on one set row: tap to lift it, tap another row's ⋮⋮ to drop
- * it there, tap the lifted one again to put it down where it was. A row that may
- * not move (a logged set, history) draws the mark faint and does nothing. Screen
- * readers get Move up / Move down instead of the two-tap dance.
+ * Memoized: the screen re-renders on every rest tick, and a card whose props did
+ * not change must not repaint its rows.
  */
-function SetGrip({
-  movable,
-  lifted,
-  anyLifted,
-  position,
-  onPress,
-  onStep,
-}: {
-  movable: boolean;
-  lifted: boolean;
-  anyLifted: boolean;
-  position: number;
-  onPress: () => void;
-  onStep: (by: -1 | 1) => void;
-}) {
-  const t = useT();
-  const glyph = (
-    <Icon
-      name="grip"
-      size={18}
-      color={lifted ? palette.acc : movable ? palette.inkMuted : palette.hairline}
-    />
-  );
-  if (!movable) {
-    return (
-      <View style={{ width: 30, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-        {glyph}
-      </View>
-    );
-  }
-  return (
-    <Pressable
-      onPress={() => {
-        tap();
-        onPress();
-      }}
-      hitSlop={{ top: 0, bottom: 0, left: 7, right: 7 }}
-      accessibilityRole="button"
-      accessibilityState={{ selected: lifted }}
-      accessibilityLabel={
-        lifted
-          ? t('Set {n} is lifted. Tap to put it back', { n: position })
-          : anyLifted
-            ? t('Move the lifted set here, to place {n}', { n: position })
-            : t('Move set {n}', { n: position })
-      }
-      accessibilityActions={[
-        { name: 'moveUp', label: t('Move up') },
-        { name: 'moveDown', label: t('Move down') },
-      ]}
-      onAccessibilityAction={(event) => onStep(event.nativeEvent.actionName === 'moveUp' ? -1 : 1)}
-      style={{
-        width: 30,
-        height: 44,
-        borderRadius: 9,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: lifted ? tint(0.14) : anyLifted ? glass.sunken : 'transparent',
-        borderWidth: lifted || anyLifted ? 1 : 0,
-        borderColor: lifted ? tint(0.45) : palette.hairline,
-      }}
-    >
-      {glyph}
-    </Pressable>
-  );
-}
+export const ExerciseCard = memo(ExerciseCardComponent);

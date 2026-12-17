@@ -1,14 +1,16 @@
 /**
- * RestTimerPill — the rest countdown, at the top of the session.
+ * RestTimerPill — the rest countdown, docked above `Finish workout` (4.1).
  *
- *   running   ╭──────────────────────────────────────────╮
- *             │ BETWEEN SETS                Next: set 4  │  ← which rest, and what for
- *             │ 1:28                                     │
- *             │ ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓░░░░░░░░░░░░░░░░░░░░░░░ │
- *             │ ( −15 s )( +15 s )( ⏸ )( Skip )          │  ← full width, the thumb
- *             ╰──────────────────────────────────────────╯
+ *   running   ╭──────────────────────────────────────────────╮
+ *             │ 1:28   Rest          Next: set 3 · 80 kg × 6 │  ← clock, what for
+ *             │        ▓▓▓▓▓▓▓▓▓▓▓▓▓░░░░░░░░░░░░░░░░░░░░░░░ │
+ *             │ ( −15 s )( +15 s )( Pause )( Skip )          │  ← 64 dp, all words
+ *             ╰──────────────────────────────────────────────╯
  *
- *   paused    │ BETWEEN SETS · PAUSED        Next: set 4 │  ← ⏸ becomes ▶
+ *   paused    │ 1:28   Rest · paused …   ( Resume )           │
+ *
+ * (History below: 4.0 drew this at the top of the list with a ⏸ glyph; 4.1 docks
+ * it at the foot, gives every control its word, and names the next set's numbers.)
  *
  * MOMENTUM v3 put the controls in one full-width row of 44 dp glass chips under
  * the drain bar. The design shows three — `+15 s`, pause, `Skip` — and this card
@@ -57,17 +59,14 @@ import { useMemo } from 'react';
 
 import { formatCountdown } from '../lib/units';
 import { restNext, type RestNext } from '../lib/restNext';
+import { setNumbers } from '../lib/sessionLast';
+import { upNextSet } from '../lib/upNext';
 import { useRestTimer } from '../hooks/useRestTimer';
 import { useActiveWorkout, type RestSource } from '../state/activeWorkoutStore';
-import {
-  cardTone,
-  FINAL_SECONDS,
-  PillClock,
-  PillControl,
-  PillKicker,
-  TimerPill,
-} from './TimerPill';
-import { MaterialSymbol } from './MaterialSymbol';
+import { useSettings } from '../state/settingsStore';
+import type { DraftSession } from '../lib/draft';
+import type { UnitSystem } from '../types/models';
+import { cardTone, FINAL_SECONDS, PillClock, PillControl, TimerPill } from './TimerPill';
 import { useT, type Translate } from '../hooks/useT';
 
 /**
@@ -84,14 +83,25 @@ export function restLabel(source: RestSource | null, isPaused: boolean, t: Trans
   return isPaused ? `${which} · ${t('paused')}` : which;
 }
 
-/** The right half of the kicker row, in words. */
-function nextLine(next: RestNext | null, t: Translate): string | null {
+/** `80 kg × 6` for the set that is next, or null. */
+function nextNumbers(session: DraftSession | null, unitSystem: UnitSystem): string | null {
+  const next = upNextSet(session);
+  if (!session || !next) return null;
+  const entry = session.entries.find((e) => e.localId === next.entryId);
+  const set = entry?.sets.find((s) => s.localId === next.setId);
+  if (!entry || !set) return null;
+  return setNumbers(set, entry.exercise, unitSystem);
+}
+
+/** The right half of the top row, in words: `Next: set 3 · 80 kg × 6`. */
+function nextLine(next: RestNext | null, numbers: string | null, t: Translate): string | null {
   if (!next) return null;
+  const tail = numbers ? ` · ${numbers}` : '';
   switch (next.kind) {
     case 'set':
-      return t('Next: set {number}', { number: next.number });
+      return t('Next: set {number}', { number: next.number }) + tail;
     case 'warmup':
-      return t('Next: warm-up');
+      return t('Next: warm-up') + tail;
     case 'exercise':
       return t('Next: {name}', { name: next.name });
     case 'done':
@@ -99,6 +109,12 @@ function nextLine(next: RestNext | null, t: Translate): string | null {
   }
 }
 
+/**
+ * The rest countdown, docked above `Finish workout` (4.1). Four labelled 64 dp
+ * buttons — `−15 s`, `+15 s`, `Pause` / `Resume`, `Skip` — where 4.0 had three
+ * words and a ⏸ glyph. The glyph was there to keep `Pause` and `Skip` apart; the
+ * light `Skip` fill does that now, and the word is readable from the bench.
+ */
 export function RestTimerPill() {
   const t = useT();
   const {
@@ -118,7 +134,9 @@ export function RestTimerPill() {
   /* The session's identity changes on every ✓ — exactly when the answer can —
      and not on the rest ticks this component re-renders for. */
   const session = useActiveWorkout((s) => s.session);
+  const unitSystem = useSettings((s) => s.unitSystem);
   const next = useMemo(() => restNext(session), [session]);
+  const numbers = useMemo(() => nextNumbers(session, unitSystem), [session, unitSystem]);
 
   if (!isActive) return null;
 
@@ -129,73 +147,66 @@ export function RestTimerPill() {
   const tone = cardTone(finalTen);
   const secondsLeft = Math.ceil(remaining);
   const what = restLabel(source, false, t);
+  const step = t('{seconds} s', { seconds: stepSeconds });
 
   return (
     <TimerPill
       inverted={finalTen}
+      label={isPaused ? t('Rest · paused') : t('Rest')}
+      aside={nextLine(next, numbers, t)}
       remainingFraction={totalSeconds > 0 ? remaining / totalSeconds : 0}
       /* Continuous while it runs, frozen while paused; re-anchored on every new
          deadline — see `TimerPill`. */
       drainMs={isRunning ? remaining * 1000 : null}
       drainKey={isPaused ? 'paused' : endsAt}
+      clock={
+        <PillClock
+          value={formatCountdown(remaining)}
+          tone={tone}
+          accessibilityLabel={
+            isPaused
+              ? t('Rest paused with {seconds} seconds left', { seconds: secondsLeft })
+              : t('{seconds} seconds of rest left', { seconds: secondsLeft })
+          }
+        />
+      }
       controls={
         <>
           {/* Minus first, plus second: the order they sit in on every other ±
               control in the app. A real `−`, so it pairs with the `+`. */}
           <PillControl
-            flex
             tone={tone}
             onPress={() => add(-stepSeconds)}
+            label={`−${step}`}
             accessibilityLabel={t('Rest {what} {size} seconds shorter', {
               what,
               size: stepSeconds,
             })}
-          >
-            {`−${t('{seconds} s', { seconds: stepSeconds })}`}
-          </PillControl>
+          />
           <PillControl
-            flex
             tone={tone}
             onPress={() => add(stepSeconds)}
+            label={`+${step}`}
             accessibilityLabel={t('Rest {what} {size} seconds longer', {
               what,
               size: stepSeconds,
             })}
-          >
-            {`+${t('{seconds} s', { seconds: stepSeconds })}`}
-          </PillControl>
-          {/* Glyph, not a word: `Pause` and `Skip` side by side are two similar
-              words in the same weight, and the wrong one costs you a rest. */}
+          />
           <PillControl
-            width={52}
             tone={tone}
             onPress={isPaused ? resume : pause}
+            label={isPaused ? t('Resume') : t('Pause')}
             accessibilityLabel={isPaused ? t('Resume rest') : t('Pause rest')}
-          >
-            <MaterialSymbol
-              name={isPaused ? 'play_arrow' : 'pause'}
-              size={24}
-              color={tone.primary}
-              filled
-            />
-          </PillControl>
-          <PillControl flex tone={tone} onPress={skip} accessibilityLabel={t('Skip rest')}>
-            {t('Skip')}
-          </PillControl>
+          />
+          <PillControl
+            tone={tone}
+            emphasis="ink"
+            onPress={skip}
+            label={t('Skip')}
+            accessibilityLabel={t('Skip rest')}
+          />
         </>
       }
-    >
-      <PillKicker label={restLabel(source, isPaused, t)} aside={nextLine(next, t)} tone={tone} />
-      <PillClock
-        value={formatCountdown(remaining)}
-        tone={tone}
-        breathe={finalTen && isRunning}
-        accessibilityLabel={
-          isPaused
-            ? t('Rest paused with {seconds} seconds left', { seconds: secondsLeft })
-            : t('{seconds} seconds of rest left', { seconds: secondsLeft })
-        }
-      />
-    </TimerPill>
+    />
   );
 }

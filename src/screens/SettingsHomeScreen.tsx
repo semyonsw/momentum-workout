@@ -1,76 +1,70 @@
 /**
- * SettingsHomeScreen — every setting in the app, on one page.
+ * SettingsHomeScreen — every setting in the app, on one pushed page (4.1).
  *
- *   ┌──────────────────────────────────────────────┐
- *   │ SETTINGS                                     │
- *   │ Workout          rest · get ready · ladder · │
- *   │                  weekly sets · units         │
- *   │ Timers & sound   beeps · sound · vibration … │
- *   │ Bodyweight       number · log · weigh-in     │
- *   │ Data & backup    backup · export · import ·  │
- *   │                  delete history · reset      │
- *   │ AI coach         the key, the model          │
- *   └──────────────────────────────────────────────┘
+ *   ‹ Back
+ *   Settings                      Changes save as you go.
+ *   Training                  units · rests · weekly goals · ladder
+ *   Timers and sound          timer step · get ready · beeps · switches
+ *   Bodyweight and reminders  the number · its log · weigh-in reminder
+ *   Data and backup           last backup · automatic · save · restore
+ *   AI coach                  settings · ask · weekly review
+ *   About                     the version
+ *   Start over                delete all history · reset settings
  *
- * ── ONE PAGE (4.0) ────────────────────────────────────────────────────────
+ * ── PUSHED FROM HOME, NOT A TAB (4.1) ─────────────────────────────────────
  *
- * From 3.0 the training's settings were behind a `Workout settings` row, and
- * this page held the app-wide rest. Two pages for one question — "where is that
- * setting" — meant guessing which first, and the rest timer, the setting
- * changed most, was the one behind the extra tap. Now it is one scroll with a
- * heading per section, in the order the owner chose: what shapes a workout
- * first, then what you touch once. The three training sections are
- * `components/TrainingSettings.tsx`; the data and the assistant are here. Rejected: collapsible sections (a setting you have to open a
- * section to see is the extra tap again) and a search box (thirty rows do not
- * need one).
+ * Until 4.0 Settings was the fourth nav item. 4.1's nav is three items, and a
+ * page opened a few times a month does not earn a slot beside the ones opened
+ * every session, so it is pushed from the `Settings` pill in the Workout
+ * screen's header and starts with the same labelled `‹ Back` as every other
+ * pushed screen (`ScreenHeader`).
  *
- * ── ONE OF EACH, FOR THE DATA ──────────────────────────────────────────────
+ * ── ONE PAGE, IN SECTIONS ─────────────────────────────────────────────────
  *
- * One file holds the log and the settings. `Export everything` writes it,
- * `Replace everything from a file` reads it back, and `Reset every setting` puts
- * the preferences back to their defaults WITHOUT touching a single logged row.
- * The automatic backup sits above them, because it is not an export — it is the
- * thing that makes remembering to export optional. The two irreversible actions,
- * deleting the whole history and resetting the settings, are the last rows of
- * the section, muted, and each asks in the danger sheet first. What each of the
- * three does is said ONCE, in the sheet it opens — the page used to explain all
- * three again in fine print between the rows and the buttons.
+ * One scroll with a heading per section, what shapes a workout first and what
+ * you touch once last. The three training sections are
+ * `components/TrainingSettings.tsx`; the data, the AI coach and the two
+ * irreversible actions are here. Numbers are rows that open a sheet with worded
+ * buttons, switches say On or Off (`components/SettingsKit.tsx`). Rejected:
+ * collapsible sections (a setting behind a section you must open is an extra
+ * tap) and a search box (thirty rows do not need one).
  *
- * The ghost `Back up now` in the floating slot went with the merge: it was the
- * same write as `Export everything`, and a long settings page with a floating
- * button over its rows is a page whose last row is hard to reach.
+ * ── ONE OF EACH, FOR THE DATA ─────────────────────────────────────────────
  *
- * ── NO LANGUAGE SECTION (4.1) ─────────────────────────────────────────────
+ * One file holds the log and the settings. `Save a backup file` writes it,
+ * `Restore from a backup file` reads it back, and `Reset settings` puts the
+ * preferences back WITHOUT touching a logged row. The automatic backup sits
+ * above them because it is what makes remembering to save optional, and its
+ * age is the first thing in the section. The two irreversible actions are
+ * labelled danger pills under `Start over`, and each asks in the danger sheet
+ * first; what each does is said ONCE, in the sheet it opens.
  *
- * Until 4.0 the page ended with a Language section and the corner held `РУ | EN`
- * letters. 4.1 is English only, so both are gone; a stale `language: 'ru'` on
- * disk is mapped to English by `sanitizeSettings`, not by anything here.
+ * English only since 4.1: there is no Language section.
  */
 
 import { useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ConfirmSheet } from '../components/ConfirmSheet';
-import { Icon } from '../components/Icon';
-import { SectionTopBar } from '../components/SectionTopBar';
+import { ScreenHeader } from '../components/ScreenHeader';
 import {
   BodyweightSection,
   TimersSoundSection,
-  WorkoutSettingsSection,
+  TrainingSection,
 } from '../components/TrainingSettings';
-import { BubblePressable } from '../components/bubbles';
-import { GlassSurface, Lamps, useBarInsets } from '../components/glass';
-import { pressedStyle } from '../components/motion';
+import { ListRow, SettingRow } from '../components/primitives';
 import {
-  DangerFootAction,
-  Kicker,
-  Separator,
-  SettingRow,
-  TextButton,
-  Toggle,
-} from '../components/primitives';
-import { SparkleCircle } from '../components/AiEntryCard';
+  GUTTER,
+  Note,
+  OnOffRow,
+  PagePill,
+  RowDivider,
+  SectionHeading,
+  SettingsCard,
+} from '../components/SettingsKit';
+import { Lamps } from '../components/glass';
 import { useAi } from '../state/aiStore';
 import { requestBackup, runBackupNow, type BackupRun } from '../hooks/useAutoBackup';
 import { describeBackupAge, failureNeedsFolder } from '../lib/autoBackup';
@@ -88,13 +82,16 @@ import {
   pickJsonFile,
   readTextFile,
 } from '../lib/backupFile';
-import { useLanguage, usePlural, useT } from '../hooks/useT';
+import { useLanguage, useT } from '../hooks/useT';
 import { commit, tap } from '../lib/feedback';
+import { uiFont } from '../lib/fonts';
+import { versionLine } from '../lib/settingsDisplay';
 import { applyBackup, currentSnapshot, restorableCounts } from '../state/dataTransfer';
 import { SuccessPopup } from '../components/SuccessPopup';
 import { useSettings } from '../state/settingsStore';
 import { useWorkoutHistory } from '../state/workoutHistoryStore';
-import { ai, palette, radius, tint } from '../theme/tokens';
+import { palette, radius, success } from '../theme/tokens';
+import appConfig from '../../app.json';
 
 /** A file that has been read and understood, waiting for a yes. */
 interface PendingImport {
@@ -110,11 +107,9 @@ interface Status {
 }
 
 /**
- * What is on this phone right now, counted the same way a file is.
- *
- * Read at the moment it is needed rather than subscribed to: it is only ever used
- * inside a sentence about something the user just did, and a count that re-rendered
- * this screen on every logged set would be a subscription bought for nothing.
+ * What is on this phone right now, counted the same way a file is. Read when it
+ * is needed rather than subscribed to: it is only used inside a sentence about
+ * something the user just did.
  */
 function onThisPhone(): BackupCounts {
   return countPayload(currentSnapshot());
@@ -124,19 +119,36 @@ function onThisPhone(): BackupCounts {
 const BACKUP_HOLDS =
   'A backup is plain JSON, so you can read it, keep it anywhere, and move it to another phone. It holds your training and every setting.';
 
+/** What `Weekly review` asks the AI coach. */
+const WEEKLY_REVIEW_PROMPT =
+  'Review my last week: what went well, what fell behind, and what should I change?';
+
 interface SettingsHomeScreenProps {
-  /** `AI coach` — the key, the model, the test. */
+  /** `‹ Back` — Settings is pushed from the Workout screen's header. */
+  onBack: () => void;
+  /** `AI coach settings` — the key, the model, the test. */
   onOpenAiSettings: () => void;
-  /** The Bodyweight screen, from the Bodyweight section's door. */
+  /**
+   * `Ask the AI coach` and `Weekly review`: the chat, with an optional
+   * question to ask on arrival (the shell's `openAi`, which goes to AI coach
+   * settings first when no key works). Without it those two rows are hidden.
+   */
+  onOpenAi?: (prompt?: string) => void;
+  /** The Bodyweight screen, from `Bodyweight log`. */
   onOpenBody: () => void;
 }
 
-export function SettingsHomeScreen({ onOpenAiSettings, onOpenBody }: SettingsHomeScreenProps) {
+export function SettingsHomeScreen({
+  onBack,
+  onOpenAiSettings,
+  onOpenAi,
+  onOpenBody,
+}: SettingsHomeScreenProps) {
   const settings = useSettings();
   const t = useT();
   const language = useLanguage();
-  const bars = useBarInsets();
-  const countedWorkouts = usePlural();
+  const insets = useSafeAreaInsets();
+  const aiStatus = useAi((s) => s.status);
   const clearHistory = useWorkoutHistory((s) => s.clearHistory);
   const workouts = useWorkoutHistory((s) => s.workouts);
   const workoutCount = workouts.length;
@@ -329,188 +341,176 @@ export function SettingsHomeScreen({ onOpenAiSettings, onOpenBody }: SettingsHom
   };
 
   const asking = pending != null || confirmingReset || confirmingHistory;
+  const aiLine =
+    aiStatus === 'ready'
+      ? t('Google Gemini · connected')
+      : aiStatus === 'error'
+        ? t('Key failed the test')
+        : t('Not connected');
+  const automaticLine = !settings.autoBackupEnabled
+    ? t('Automatic backups are off')
+    : settings.autoBackupFolderUri == null
+      ? t('Needs a folder')
+      : t('After every change · {folder}', {
+          folder: folderLabel(settings.autoBackupFolderUri, language),
+        });
 
   return (
     <View className="flex-1 bg-bg">
       <Lamps section="Settings" />
       <View className="flex-1" style={asking ? { opacity: 0.28 } : undefined}>
         <StatusBar style="light" />
-        <SectionTopBar title={t('Settings')} />
+        <ScreenHeader
+          kicker={t('Settings')}
+          subtitle={t('Changes save as you go.')}
+          onBack={onBack}
+        />
 
         <ScrollView
           className="flex-1"
-          contentContainerStyle={{ paddingTop: bars.top + 8, paddingBottom: bars.bottom }}
+          contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
           showsVerticalScrollIndicator={false}
           scrollEnabled={!asking}
         >
-          <SectionHeading first>{t('Workout')}</SectionHeading>
-          <WorkoutSettingsSection />
-
-          <SectionHeading>{t('Timers & sound')}</SectionHeading>
+          <TrainingSection />
           <TimersSoundSection />
-
-          <SectionHeading>{t('Bodyweight')}</SectionHeading>
           <BodyweightSection onOpenBody={onOpenBody} />
 
-          <SectionHeading>{t('Data & backup')}</SectionHeading>
-          {/* ----------------------------------------------------------
-              AUTOMATIC BACKUP — the row that makes the one below it optional.
-
-              `lib/backup.ts` says a backup is "the only thing standing between a
-              year of training and a factory reset", and then made it a button:
-              protection only as good as the user's memory of a screen they have no
-              other reason to open. So it happens on its own — the day's file is
-              rewritten after every change (`hooks/useAutoBackup.ts`) — and this row
-              is the receipt: the AGE of the last copy, in words, because "is it
-              recent enough" is the only question it answers and a date makes the
-              reader do the arithmetic. There is no interval to set any more; a copy
-              that is never behind the phone has nothing to tune.
-
-              It cannot be on without a folder: Android's only durable destination
-              is a granted directory, and the app's own sandbox dies with the app —
-              which is one of the exact events a backup exists to survive. So the
-              row states which of the two facts is missing. */}
-          {/* No `Everything, in one file` kicker over the hero any more: it sat
-              between the section heading and the card's own `Last backup`,
-              three labels stacked over one number. */}
-          {/* THE HERO. The one fact on this screen anybody opens it to check —
-              how old the last copy is — at a size nothing else here comes near.
-              A phrase rather than a bare numeral, because "Never" and "Today"
-              are both answers and neither is a number. */}
-          <GlassSurface
-            tier="lit"
-            radius={radius.card}
-            className="mx-lg mb-sm"
-            tint={tint(0.1)}
-            borderColor={tint(0.24)}
-          >
-            <View className="p-[18px]">
-              <Kicker tone="green">{t('Last backup')}</Kicker>
+          <SectionHeading>{t('Data and backup')}</SectionHeading>
+          <SettingsCard>
+            {/* THE RECEIPT. How old the last copy is — the one fact anybody
+                opens this section to check — in words, because "Never" and
+                "Today" are both answers and neither is a number. */}
+            <View
+              style={{
+                margin: 14,
+                paddingVertical: 12,
+                paddingHorizontal: 14,
+                borderRadius: radius.row,
+                borderWidth: 1,
+                backgroundColor: success.fill,
+                borderColor: success.border,
+              }}
+            >
+              <Text style={{ ...uiFont(600), fontSize: 15, lineHeight: 20, color: palette.ink }}>
+                {t('Last backup: {age}', {
+                  age: describeBackupAge(settings.lastBackupAt, undefined, language),
+                })}
+              </Text>
               <Text
-                maxFontSizeMultiplier={1.3}
-                numberOfLines={1}
-                style={{ fontSize: 28, lineHeight: 32, letterSpacing: -0.8 }}
-                className="mt-xs font-semibold tabular-nums text-ink"
+                numberOfLines={2}
+                style={{
+                  ...uiFont(400),
+                  fontSize: 13,
+                  lineHeight: 18,
+                  color: palette.inkSecondary,
+                }}
               >
-                {describeBackupAge(settings.lastBackupAt, undefined, language)}
-              </Text>
-              <Text className="mt-[2px] text-label font-medium text-ink-muted">
-                {!settings.autoBackupEnabled
-                  ? t('Automatic backups are off')
-                  : settings.autoBackupFolderUri == null
-                    ? t('Needs a folder')
-                    : t('After every change')}
+                {automaticLine}
               </Text>
             </View>
-          </GlassSurface>
-
-          <GlassSurface tier="well" radius={radius.row} flat className="mx-lg">
-            {/* A REAL SWITCH now, with the state in words under the label — it
-                was a row that toggled when tapped, which is a switch nobody could
-                see was one. */}
-            <View className="min-h-[64px] flex-row items-center px-lg py-[10px]">
-              <View className="flex-1 pr-md">
-                <Text className="text-body font-medium text-ink">{t('Back up automatically')}</Text>
-                {/* Only WHERE it goes. Off / on / needs a folder is the hero's
-                    line right above, and the switch itself says on or off; the
-                    folder is the one fact nothing else on the page states. */}
-                {settings.autoBackupEnabled && settings.autoBackupFolderUri != null ? (
-                  <Text numberOfLines={2} className="mt-[2px] text-label text-ink-faint">
-                    {folderLabel(settings.autoBackupFolderUri, language)}
-                  </Text>
-                ) : null}
-              </View>
-              <Toggle
-                value={settings.autoBackupEnabled}
-                accessibilityLabel={t('Back up automatically')}
-                onChange={(next) => void setAutomatic(next)}
-              />
-            </View>
-            <Separator inset={0} />
-            <TextButton
-              label={t('Export everything')}
-              tone="green"
-              onPress={() => void saveBackup(t('Export successful'))}
+            <RowDivider />
+            {/* It cannot be on without a folder: the app's own sandbox dies with
+                the app, one of the exact events a backup exists to survive. So
+                turning it on with no folder asks for one, right then. */}
+            <OnOffRow
+              label={t('Back up automatically')}
+              hint={t('The day’s file is rewritten after every change.')}
+              value={settings.autoBackupEnabled}
+              onChange={(next) => void setAutomatic(next)}
             />
-            <Separator inset={0} />
-            <TextButton
-              label={t('Replace everything from a file')}
-              tone="green"
+            <RowDivider />
+            <ListRow
+              label={t('Save a backup file')}
+              meta={t('Everything, as one file you can keep')}
+              onPress={() => void saveBackup(t('Backup saved'))}
+            />
+            <RowDivider />
+            <ListRow
+              label={t('Restore from a backup file')}
+              meta={t('Replaces all data on this phone')}
               onPress={() => void importEverything()}
             />
-            <Separator inset={0} />
-          </GlassSurface>
-
+            {/* WHAT IS ON DISK, only when it disagrees with what is loaded: a
+                failed read leaves the copy empty while the file is untouched,
+                and that looks exactly like a year of training deleted. */}
+            {onDisk == null || onDisk !== workoutCount ? (
+              <>
+                <RowDivider />
+                <SettingRow
+                  label={t('Workouts on disk')}
+                  value={
+                    onDisk == null
+                      ? t('Cannot read the log')
+                      : t('{onDisk} on disk · {loaded} loaded', { onDisk, loaded: workoutCount })
+                  }
+                />
+              </>
+            ) : null}
+          </SettingsCard>
           {status ? (
             <Text
-              className={[
-                'mx-lg mt-md text-label',
-                status.tone === 'ok' ? 'text-green-bright' : 'text-ink-muted',
-              ].join(' ')}
+              style={{
+                ...uiFont(500),
+                fontSize: 13,
+                lineHeight: 18,
+                marginHorizontal: GUTTER,
+                marginTop: 10,
+                color: status.tone === 'ok' ? palette.greenBright : palette.inkMuted,
+              }}
             >
               {status.text}
             </Text>
           ) : null}
-
-          {/* ONE paragraph of fine print, not three. What `Replace everything`
-              and `Reset every setting` do is said where it matters — in the
-              danger sheet each opens, which states the counts and that it
-              cannot be undone, and in the reset row's own hint — so the page
-              no longer prints it a second time between the rows and the
-              buttons. */}
-          <Text className="mx-lg mt-md text-label text-ink-faint">
-            {t(BACKUP_HOLDS)}{' '}
-            {t('Your AI chats and past chats travel with it too; the AI key never does.')}
-          </Text>
-
-          {/* ----------------------------------------------------------
-              WHAT IS ACTUALLY ON DISK, stated as a fact.
-
-              The log lives in SQLite (`historyDb.ts`) and the app holds a copy of
-              it in memory. Those two can disagree in exactly one direction — a read
-              that failed leaves the copy empty while the file is untouched — and
-              when they do, every screen shows an empty history and it looks
-              precisely like a year of training being deleted. One line here is the
-              difference between that and knowing better.
-
-              ONLY WHEN THEY DISAGREE. On every healthy launch it said a number
-              that matched the history everywhere else in the app — a diagnostic
-              row for a fault nobody had, on the page people open to change a
-              setting. It appears exactly when it has something to say. */}
-          {onDisk == null || onDisk !== workoutCount ? (
-            <View className="mx-lg mt-lg overflow-hidden rounded-surface border border-hairline bg-surface">
-              <SettingRow
-                label={t('Workouts on disk')}
-                value={
-                  onDisk == null
-                    ? t('Cannot read the log')
-                    : t('{onDisk} on disk · {loaded} loaded', { onDisk, loaded: workoutCount })
-                }
-                valueTone="muted"
-              />
-            </View>
-          ) : null}
-
-          {/* THE FOOT OF THE SECTION (U19): the two actions here that cannot be
-              undone are its last rows, muted, and each asks in the danger sheet.
-              One workout at a time is deleted from the history; this is all of it,
-              offered only when there is something to lose. */}
-          {workoutCount > 0 ? (
-            <DangerFootAction
-              label={t('Delete all workout history')}
-              onPress={() => setConfirmingHistory(true)}
-              className="mx-md mt-xl"
-            />
-          ) : null}
-          <DangerFootAction
-            label={t('Reset every setting')}
-            hint={t('Nothing you have logged is touched.')}
-            onPress={() => setConfirmingReset(true)}
-            className="mx-md mt-md"
-          />
+          <Note>
+            {`${t(BACKUP_HOLDS)} ${t('Your AI chats and past chats travel with it too; the AI key never does.')}`}
+          </Note>
 
           <SectionHeading>{t('AI coach')}</SectionHeading>
-          <AiSettingsRow onPress={onOpenAiSettings} />
+          <SettingsCard>
+            <ListRow label={t('AI coach settings')} meta={aiLine} onPress={onOpenAiSettings} />
+            {onOpenAi ? (
+              <>
+                <RowDivider />
+                <ListRow
+                  label={t('Ask the AI coach')}
+                  meta={t('Questions about your training')}
+                  onPress={() => onOpenAi()}
+                />
+                <RowDivider />
+                <ListRow
+                  label={t('Weekly review')}
+                  meta={t('The AI coach looks over your last week')}
+                  onPress={() => onOpenAi(t(WEEKLY_REVIEW_PROMPT))}
+                />
+              </>
+            ) : null}
+          </SettingsCard>
+
+          <SectionHeading>{t('About')}</SectionHeading>
+          <SettingsCard>
+            <SettingRow
+              label={t('Momentum Workout')}
+              value={versionLine(appConfig.expo.version, t)}
+            />
+          </SettingsCard>
+
+          <SectionHeading>{t('Start over')}</SectionHeading>
+          <Note>
+            {t('Each asks you to confirm first. Nothing you have logged is touched by a reset.')}
+          </Note>
+          {workoutCount > 0 ? (
+            <PagePill
+              variant="danger"
+              label={t('Delete all workout history')}
+              onPress={() => setConfirmingHistory(true)}
+            />
+          ) : null}
+          <PagePill
+            variant="danger"
+            label={t('Reset settings')}
+            onPress={() => setConfirmingReset(true)}
+          />
         </ScrollView>
       </View>
 
@@ -559,15 +559,7 @@ export function SettingsHomeScreen({ onOpenAiSettings, onOpenBody }: SettingsHom
           title={t('Delete all workout history?')}
           body={t(
             'All {count} finished {workouts} go, and so do the sets in them — which is what the prefills and the records read. This cannot be undone.',
-            {
-              count: workoutCount,
-              // `few` is a Russian-only form, so it is the Russian word.
-              workouts: countedWorkouts(workoutCount, {
-                one: t('workout'),
-                few: 'тренировки',
-                many: t('workouts'),
-              }),
-            },
+            { count: workoutCount, workouts: workoutCount === 1 ? t('workout') : t('workouts') },
           )}
           confirmLabel={t('Delete everything')}
           cancelLabel={t('Keep my history')}
@@ -583,89 +575,5 @@ export function SettingsHomeScreen({ onOpenAiSettings, onOpenBody }: SettingsHom
         <SuccessPopup title={popup.title} detail={popup.detail} onDone={() => setPopup(null)} />
       ) : null}
     </View>
-  );
-}
-
-/**
- * The assistant's door. Its dot and its line are the AI's own fixed colours
- * (`tokens.ai`), not the theme's, so the assistant always stands out from the
- * rest of the app.
- */
-function AiSettingsRow({ onPress }: { onPress: () => void }) {
-  const t = useT();
-  const status = useAi((s) => s.status);
-  const ready = status === 'ready';
-  const line = ready
-    ? t('Google Gemini · ready')
-    : status === 'error'
-      ? t('Key failed the test')
-      : t('Not connected');
-  return (
-    <GlassSurface tier="card" radius={radius.row} shadow="e1" flat className="mx-lg">
-      <BubblePressable
-        onPress={onPress}
-        accessibilityRole="button"
-        accessibilityLabel={`${t('AI coach')}. ${line}`}
-        style={(state) => [
-          pressedStyle(state),
-          {
-            flexDirection: 'row',
-            alignItems: 'center',
-            paddingVertical: 14,
-            paddingHorizontal: 16,
-          },
-        ]}
-      >
-        <View style={{ marginRight: 12 }}>
-          <SparkleCircle size={44} />
-        </View>
-        <View className="flex-1 pr-md">
-          <Text
-            maxFontSizeMultiplier={1.3}
-            style={{ fontSize: 17, lineHeight: 22 }}
-            className="font-medium text-ink"
-          >
-            {t('AI coach')}
-          </Text>
-          <View className="mt-[2px] flex-row items-center">
-            {ready ? (
-              <View
-                style={{
-                  width: 8,
-                  height: 8,
-                  borderRadius: 4,
-                  marginRight: 6,
-                  backgroundColor: ai.ready,
-                }}
-              />
-            ) : null}
-            <Text
-              maxFontSizeMultiplier={1.3}
-              numberOfLines={1}
-              style={{ fontSize: 13.5, color: ready ? ai.subline[1] : palette.inkFaint }}
-            >
-              {line}
-            </Text>
-          </View>
-        </View>
-        <Icon name="chevron-right" size={18} color={palette.inkFaint} />
-      </BubblePressable>
-    </GlassSurface>
-  );
-}
-
-/**
- * A section's heading: the page's one level above the small uppercase kickers,
- * at `title` size, so a scroll through thirty rows reads as six sections.
- */
-function SectionHeading({ children, first = false }: { children: string; first?: boolean }) {
-  return (
-    <Text
-      accessibilityRole="header"
-      maxFontSizeMultiplier={1.3}
-      className={['mx-lg mb-md text-title font-semibold text-ink', first ? '' : 'mt-xxl'].join(' ')}
-    >
-      {children}
-    </Text>
   );
 }

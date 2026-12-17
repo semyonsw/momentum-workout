@@ -1,255 +1,270 @@
 /**
- * SessionHeader — the bar across the top of a workout.
+ * SessionHeader — the top of a workout (4.1), in two parts.
  *
- *   ┌──────────────────────────────────────────────┐
- *   │ ‹  Pull + swimming (tension on b░   #92  ⋮  │  ← title runs, never wraps
- *   │    3 of 17 sets · 12:04                      │  ← the count rolls, the clock ticks
- *   │▓▓▓▓▓▓▓▓▓░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░│  ← 2 dp: the share of sets done
- *   └──────────────────────────────────────────────┘
+ *   ( ‹ Back )                         ( ≡ Options )   ← `SessionHeader`: pinned
+ *   Push day A                                         ← `SessionSummary`: scrolls
+ *   Workout 92 · Wednesday 16 December                     with the list
+ *   ╭────────────────────────────────────────────╮
+ *   │ Time        Volume        Sets              │
+ *   │ 42:10       6,240 kg      7 of 18           │   ← 30 px Manrope numerals
+ *   │ ▓▓▓▓▓▓▓▓▓▓▓▓▓▓░░░░░░░░░░░░░░░░░░░░░░░░░░░ │   ← the share of sets done
+ *   ╰────────────────────────────────────────────╯
  *
- * It replaced `ScreenHeader` on this one screen because a workout's header is an
- * INSTRUMENT, not a location: it says how far through you are three ways at once
- * — the count, the clock and a line along its bottom edge that fills as sets land
- * — and a generic header has no slot for the third, which is the one you read
- * without reading.
+ * It replaced the 4.0 instrument bar — a 46 dp chevron circle, the routine name as
+ * a 13 px kicker, "3 of 17 sets · 12:04" at 14.5 px, and a captioned ⋮ — which
+ * the audit found unreadable at arm's length and the one back control in the app
+ * without its word.
  *
- *   • THE TITLE RUNS (`RunningText`) instead of ellipsising, so two routines that
- *     differ at the end of their names can still be told apart mid-workout.
- *   • THE SET COUNT ROLLS, so a ✓ landing is visible up here as well as on the row.
- *   • THE CLOCK IS m:ss, ticking once a second in its own leaf component — the
- *     screen above it must not re-render every second for a number only this
- *     line shows.
- *   • `#92` is the workout this will be saved as, the same ordinal History shows.
- *   • THE PROGRESS LINE's width travels over 600 ms. Layout, so the JS driver: it
- *     changes once per ✓, which is the one pace at which that is free.
+ *   • BACK SAYS BACK. The family pill (`BackPill`): chevron plus the word. While
+ *     the workout runs, its spoken label adds that the workout keeps running —
+ *     "back" out of a session used to read as "end it" (2.9 #7).
+ *   • OPTIONS SAYS OPTIONS. Behind it: add an exercise, the auto-rest switch, and
+ *     `Stop and exit…` — the screen owns the sheet; the bar only offers the door.
+ *   • THE THREE NUMBERS ARE BIG. Time, volume and sets at 30 px in Manrope, so a
+ *     glance from the bench answers "how long, how much, how far through" without
+ *     reading. Only the clock ticks, in its own leaf, once a second.
+ *   • THE BAR IS PINNED, THE SUMMARY SCROLLS. A 200 dp block pinned over the
+ *     list would leave a 360 × 800 phone a third of its height for sets, with the
+ *     rest bar and `Finish workout` docked at the foot. The way out stays under
+ *     the thumb; the numbers scroll away once the work starts.
  *
- * The moving-a-card state keeps its words: `MOVING · PULL` in acc where the
- * title was, and the position where the count was, with `Drop` in the corner.
- *
- * MOMENTUM v3 gives it the pushed screens' shared header: a 46 dp glass back
- * circle, the routine name as the KICKER (13, ls 1.4, muted, uppercase) and
- * "3 of 25 sets · 12:21" as the subline in 14.5 ink. The name dropped from
- * body-semibold to a kicker because the subline is the line that changes — the
- * count rolls and the clock ticks — and the one you glance at should be the
- * brighter of the two.
- *
- * THE ⋮ (U16). `Stop and exit` used to be a 34 dp chip on a third line of this
- * bar — header spent on the action you least want to hit by accident. It lives
- * behind `onMenu` now and the screen owns the menu; the bar only offers the
- * door.
- *
- * THE 2.9 REDESIGN (#4, #7) named both corners. The ⋮ became a 46 dp glass
- * circle captioned `Options` — it now also holds `+ Add an exercise` and the
- * `Auto-start rest` switch, so it is a place worth finding, not a door to one
- * rare action. And the back circle says what it does to the workout: `Back,
- * workout keeps running` while one is running, because "back" out of a session
- * used to read as "end it", and people finished workouts to get to Home.
+ * The moving-a-card state keeps its words: `Moving · Bench press` and the
+ * position where the bar's buttons were, with `Drop` beside them.
  */
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Animated, Pressable, Text, View } from 'react-native';
+import { Animated, Text, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useMotionScale } from '../hooks/useMotionScale';
 import { useT } from '../hooks/useT';
-import { curve, motion, palette, radius, tint } from '../theme/tokens';
-import { GlassBar, SpecularEdge } from './glass';
-import { Icon } from './Icon';
-import { CaptionedIconButton } from './primitives';
-import { RollingPhrase } from './RollingNumber';
-import { FADE_ON, RunningText } from './RunningText';
+import { numFont, PAGE_TITLE, uiFont } from '../lib/fonts';
+import { sessionMetaLine, sessionStats } from '../lib/sessionCopy';
 import { formatElapsed } from '../lib/units';
-
-/** The pushed-screen kicker: 13 / 16, letter-spacing 1.4. */
-const KICKER = { fontSize: 13, lineHeight: 16, letterSpacing: 1.4 } as const;
-/** The pushed-screen subline: 14.5 / 19, ink. */
-const SUBLINE = { fontSize: 14.5, lineHeight: 19 } as const;
-/** Hoisted: it reaches the memoized `RollingNumber` inside the phrase. */
-const PHRASE_STYLE = { fontSize: 14.5 } as const;
+import type { UnitSystem } from '../types/models';
+import { card, chip, curve, gradientBar, motion, palette, radius } from '../theme/tokens';
+import { Icon } from './Icon';
+import { pressedStyle } from './motion';
+import { Pressable } from './Pressable';
+import { HeaderPill } from './ScreenHeader';
 
 export function SessionHeader({
+  onBack,
+  backLabel,
+  onMenu,
+  moving,
+}: {
+  onBack?: () => void;
+  /** The back pill's spoken label. Defaults to "Back". */
+  backLabel?: string;
+  /** The session's Options — what it opens is the screen's. Hidden mid-move. */
+  onMenu?: () => void;
+  /** A card is in the air: what to say instead, and the way to put it down. */
+  moving?: { kicker: string; subtitle: string; onDrop: () => void; dropLabel: string };
+}) {
+  const t = useT();
+  const insets = useSafeAreaInsets();
+
+  return (
+    <View
+      style={{ paddingTop: insets.top + 12, backgroundColor: palette.bg }}
+      className="flex-row items-center px-[20px] pb-sm"
+    >
+      {moving ? (
+        <>
+          <View className="flex-1" style={{ minWidth: 0 }}>
+            <Text
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.3}
+              style={{ ...uiFont(600), color: palette.acc }}
+              className="text-ui"
+            >
+              {moving.kicker}
+            </Text>
+            <Text
+              maxFontSizeMultiplier={1.3}
+              style={{ color: palette.inkSecondary }}
+              className="mt-[2px] text-meta"
+            >
+              {moving.subtitle}
+            </Text>
+          </View>
+          <HeaderPill label={moving.dropLabel} tone="gradient" onPress={moving.onDrop} />
+        </>
+      ) : (
+        <>
+          {onBack ? <SessionBack onPress={onBack} hint={backLabel} /> : <View className="h-back" />}
+          <View className="flex-1" />
+          {onMenu ? (
+            <HeaderPill
+              label={t('Options')}
+              icon="more"
+              accessibilityLabel={t('Session options')}
+              onPress={onMenu}
+            />
+          ) : null}
+        </>
+      )}
+    </View>
+  );
+}
+
+/**
+ * The family's `‹ Back` pill — `ScreenHeader`'s `BackPill`, drawn here because
+ * this one also says, to a screen reader, what Back does to a running workout
+ * (it keeps running). The visible word stays the family's one word.
+ */
+function SessionBack({ onPress, hint }: { onPress: () => void; hint?: string }) {
+  const t = useT();
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={6}
+      accessibilityRole="button"
+      accessibilityLabel={t('Back')}
+      accessibilityHint={hint}
+      style={(state) => [
+        pressedStyle(state),
+        {
+          height: 40,
+          borderRadius: radius.pill,
+          backgroundColor: chip,
+          paddingLeft: 10,
+          paddingRight: 16,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 4,
+        },
+      ]}
+    >
+      <Icon name="chevron-left" size={18} color={palette.inkSecondary} />
+      <Text
+        numberOfLines={1}
+        maxFontSizeMultiplier={1.3}
+        style={{ ...uiFont(500), fontSize: 14, lineHeight: 18, color: palette.ink }}
+      >
+        {t('Back')}
+      </Text>
+    </Pressable>
+  );
+}
+
+/**
+ * The scrolling half: the title, the meta line, and the Time · Volume · Sets
+ * card with the session's progress under it. See the file header.
+ */
+export function SessionSummary({
   title,
   done,
   total,
   startedAt,
   workoutNumber,
-  onBack,
-  backLabel,
-  onMenu,
-  moving,
-  children,
+  volumeKg,
+  unitSystem,
 }: {
   title: string;
   done: number;
   total: number;
   /** ISO start, or null while the workout has not been started. */
   startedAt: string | null;
-  /** What this workout will be saved as. Null hides the pill. */
   workoutNumber: number | null;
-  onBack?: () => void;
-  /** The back circle's spoken label. Defaults to "Back". */
-  backLabel?: string;
-  /** The session's ⋮ — what it opens is the screen's. Hidden mid-move. */
-  onMenu?: () => void;
-  /** A card is in the air: what to say instead, and the way to put it down. */
-  moving?: { kicker: string; subtitle: string; onDrop: () => void; dropLabel: string };
-  /** The session's own chips, under the two lines. */
-  children?: ReactNode;
+  volumeKg: number;
+  unitSystem: UnitSystem;
 }) {
   const t = useT();
-  const insets = useSafeAreaInsets();
   const fraction = total > 0 ? done / total : 0;
+  const stats = sessionStats({ clock: null, volumeKg, unitSystem, done, total });
 
   return (
-    <GlassBar style={{ paddingTop: insets.top }}>
-      <View
-        className={`min-h-[60px] flex-row items-center pl-[10px] ${onMenu ? 'py-[4px] pr-xs' : 'pr-md'}`}
-      >
-        {/* The pushed screens' 46 dp back circle. Kept as an empty slot of the
-            same size mid-move, so the two lines beside it do not jump. */}
-        <Pressable
-          onPress={onBack}
-          disabled={!onBack}
-          hitSlop={6}
-          accessibilityRole="button"
-          accessibilityLabel={backLabel ?? t('Back')}
-          style={
-            onBack
-              ? {
-                  width: 46,
-                  height: 46,
-                  borderRadius: radius.pill,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  overflow: 'hidden',
-                  backgroundColor: 'rgba(236,241,238,0.055)',
-                  borderWidth: 1,
-                  borderColor: 'rgba(236,241,238,0.07)',
-                }
-              : { width: 46, height: 46 }
-          }
+    <View className="px-[20px]" style={{ gap: 12 }}>
+      <View style={{ gap: 2 }}>
+        <Text
+          accessibilityRole="header"
+          maxFontSizeMultiplier={1.2}
+          style={{ ...PAGE_TITLE, color: palette.ink }}
         >
-          {onBack ? (
-            <>
-              <SpecularEdge color="rgba(236,241,238,0.10)" radius={radius.pill} />
-              <Icon name="chevron-left" size={22} color={palette.ink} />
-            </>
-          ) : null}
-        </Pressable>
-
-        <View className="ml-[10px] flex-1" style={{ minWidth: 0 }}>
-          {moving ? (
-            <>
-              <Text numberOfLines={1} style={KICKER} className="font-semibold uppercase text-acc">
-                {moving.kicker}
-              </Text>
-              <Text style={SUBLINE} className="mt-[3px] tabular-nums text-ink">
-                {moving.subtitle}
-              </Text>
-            </>
-          ) : (
-            <>
-              {/* The kicker is the routine's name — 13 / ls 1.4, muted, the
-                  shared pushed-screen header — and it RUNS rather than wrapping. */}
-              <RunningText
-                text={title}
-                fadeColor={FADE_ON.bar}
-                style={KICKER}
-                className="font-semibold uppercase text-ink-muted"
-              />
-              {startedAt ? (
-                <View className="mt-[3px] flex-row items-center">
-                  <RollingPhrase
-                    template={t('{done} of {total} sets', { total })}
-                    values={{ done }}
-                    lineHeight={19}
-                    duration={450}
-                    style={PHRASE_STYLE}
-                    className="text-ink"
-                  />
-                  <Text
-                    maxFontSizeMultiplier={1.3}
-                    style={SUBLINE}
-                    className="tabular-nums text-ink"
-                  >
-                    {' · '}
-                  </Text>
-                  <ElapsedClock startedAt={startedAt} />
-                </View>
-              ) : (
-                <Text style={SUBLINE} className="mt-[3px] tabular-nums text-ink">
-                  {t('{total} sets planned · not started', { total })}
-                </Text>
-              )}
-            </>
-          )}
-        </View>
-
-        {moving ? (
-          <Pressable
-            onPress={moving.onDrop}
-            hitSlop={10}
-            accessibilityRole="button"
-            accessibilityLabel={moving.dropLabel}
-            className="h-[36px] items-center justify-center rounded-pill bg-green px-lg"
-          >
-            <Text className="text-label font-semibold text-on-acc">{moving.dropLabel}</Text>
-          </Pressable>
-        ) : workoutNumber != null ? (
-          <View
-            accessibilityLabel={t('Workout {number}', { number: workoutNumber })}
-            style={{
-              height: 28,
-              paddingHorizontal: 10,
-              justifyContent: 'center',
-              borderRadius: radius.pill,
-              backgroundColor: tint(0.14),
-              borderWidth: 1,
-              borderColor: tint(0.3),
-            }}
-          >
-            <Text
-              maxFontSizeMultiplier={1.3}
-              style={{ fontSize: 12.5 }}
-              className="font-semibold tabular-nums text-green-bright"
-            >
-              {`#${workoutNumber}`}
-            </Text>
-          </View>
-        ) : null}
-
-        {/* 46, the back circle's size, so the bar is symmetric — and captioned,
-            because it is where adding an exercise and the rest switch live now
-            (redesign #4): an icon that leads somewhere says where. */}
-        {onMenu && !moving ? (
-          <View style={{ marginLeft: 4 }}>
-            <CaptionedIconButton
-              icon={<Icon name="more" size={22} color={palette.ink} />}
-              caption={t('Options')}
-              accessibilityLabel={t('Session options')}
-              onPress={onMenu}
-            />
-          </View>
-        ) : null}
+          {title}
+        </Text>
+        <Text maxFontSizeMultiplier={1.3} style={{ color: palette.inkMuted }} className="text-meta">
+          {t(sessionMetaLine({ workoutNumber, startedAt, total }))}
+        </Text>
       </View>
 
-      {children ? <View className="pb-md pl-[66px] pr-md">{children}</View> : null}
-
-      <ProgressLine fraction={fraction} />
-    </GlassBar>
+      <View
+        style={{
+          paddingVertical: 14,
+          paddingHorizontal: 16,
+          borderRadius: radius.card,
+          backgroundColor: card.fill,
+          borderWidth: 1,
+          borderColor: card.border,
+          gap: 10,
+        }}
+      >
+        <View className="flex-row" style={{ gap: 8 }}>
+          {stats.map((stat) =>
+            stat.label === 'Time' && startedAt ? (
+              <Stat key={stat.label} label={t('Time')}>
+                <ElapsedClock startedAt={startedAt} />
+              </Stat>
+            ) : (
+              <Stat key={stat.label} label={t(stat.label)} value={stat.value} unit={stat.unit} />
+            ),
+          )}
+        </View>
+        <ProgressBar fraction={fraction} />
+      </View>
+    </View>
   );
 }
 
+/** One of the three numbers: a 13 px label over a 30 px numeral. */
+function Stat({
+  label,
+  value,
+  unit,
+  children,
+}: {
+  label: string;
+  value?: string;
+  unit?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <View
+      accessible
+      accessibilityLabel={value != null ? `${label} ${value}${unit ?? ''}` : undefined}
+      style={{ flex: 1, minWidth: 0, gap: 2 }}
+    >
+      <Text maxFontSizeMultiplier={1.3} style={{ color: palette.inkMuted }} className="text-meta">
+        {label}
+      </Text>
+      {children ?? (
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={NUMERAL}>
+          {value}
+          {unit ? <Text style={UNIT}>{unit}</Text> : null}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+const NUMERAL = {
+  ...numFont(700),
+  fontSize: 30,
+  lineHeight: 34,
+  letterSpacing: -0.5,
+  color: palette.ink,
+} as const;
+const UNIT = { ...uiFont(600), fontSize: 14, letterSpacing: 0, color: palette.inkSecondary };
+
 /**
- * The share of sets done, as a 2 dp line along the bar's bottom edge.
- *
- * A full-width line SCALED from its left edge rather than a width animated from
- * 0% to 100%. Width is layout: it can only run on the JS thread, and it re-lays
- * the bar out on every frame of the 600 ms glide that follows each ✓, which is
- * exactly when the session's JS is busiest. `scaleX` on a solid line draws the
- * same thing on the native driver.
+ * The share of sets done: a 4 dp gradient bar, SCALED from its left edge rather
+ * than a width animated — width is layout, which runs on the JS thread and re-lays
+ * the card out on every frame of the glide after each `Log`.
  */
-function ProgressLine({ fraction }: { fraction: number }) {
+function ProgressBar({ fraction }: { fraction: number }) {
   const scale = useMotionScale();
   const clamped = Math.max(0, Math.min(1, fraction));
   const progress = useRef(new Animated.Value(clamped)).current;
@@ -263,30 +278,49 @@ function ProgressLine({ fraction }: { fraction: number }) {
   }, [clamped, scale, progress]);
 
   return (
-    <View style={{ height: 2, backgroundColor: tint(0.22) }}>
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no"
+      style={{
+        height: 4,
+        borderRadius: 2,
+        overflow: 'hidden',
+        backgroundColor: 'rgba(236,241,238,0.08)',
+      }}
+    >
       <Animated.View
         style={{
-          height: 2,
-          backgroundColor: palette.greenBright,
+          height: 4,
+          width: '100%',
           transformOrigin: 'left',
           transform: [{ scaleX: progress }],
         }}
-      />
+      >
+        <LinearGradient {...gradientBar()} style={{ flex: 1 }} />
+      </Animated.View>
     </View>
   );
 }
 
-/** `12:04`, or `1:12:04` past an hour. Ticks once a second, and only itself. */
+/** `42:10`, or `1:12:04` past an hour. Ticks once a second, and only itself. */
 function ElapsedClock({ startedAt }: { startedAt: string }) {
+  const t = useT();
   const startMs = useMemo(() => new Date(startedAt).getTime(), [startedAt]);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const interval = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(interval);
   }, []);
+  const clock = formatElapsed(Number.isFinite(startMs) ? now - startMs : 0);
   return (
-    <Text maxFontSizeMultiplier={1.3} style={SUBLINE} className="tabular-nums text-ink">
-      {formatElapsed(Number.isFinite(startMs) ? now - startMs : 0)}
+    <Text
+      numberOfLines={1}
+      adjustsFontSizeToFit
+      minimumFontScale={0.6}
+      accessibilityLabel={t('Time {clock}', { clock })}
+      style={NUMERAL}
+    >
+      {clock}
     </Text>
   );
 }

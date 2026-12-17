@@ -12,6 +12,11 @@ import type { Exercise } from '../types/models';
  * and `+ New exercise` sat under the whole tree. Both are now above what they
  * add to; this pins the order on the real screen so a later edit cannot quietly
  * sink them again. Order is read from the rendered text, top to bottom.
+ *
+ * 4.1: the tree became chips (`Push` selected here, through the same `expanded`
+ * set), and `New exercise` became the pinned `Create exercise` — the one primary
+ * action, at the foot of the screen on purpose. Its test now pins that it is
+ * there, not that it is above the list.
  */
 
 const METRICS = {
@@ -75,12 +80,9 @@ it('puts "Add exercise to chest" above the chest exercises', () => {
   expect(add).toBeLessThan(tree.indexOf('Pec flies'));
 });
 
-it('puts "New exercise" above the muscle tree', () => {
-  const tree = renderLibrary('');
-
-  const create = tree.indexOf('New exercise');
-  expect(create).toBeGreaterThan(-1);
-  expect(create).toBeLessThan(tree.indexOf('Add exercise to chest'));
+it('always offers "Create exercise", the pinned primary action', () => {
+  expect(renderLibrary('')).toContain('Create exercise');
+  expect(renderLibrary('pec', [chest[1]])).toContain('Create exercise');
 });
 
 it('puts "Create …" above the search results', () => {

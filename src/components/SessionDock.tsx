@@ -1,108 +1,210 @@
 /**
- * SessionDock — the bar at the foot of a running workout (redesign #5).
+ * SessionDock — the foot of a running workout (4.1).
  *
  *   ╭────────────────────────────────────────────╮
- *   │ ╭──── ◎ Focus ────╮ ╭───── Finish ──────╮  │   ← glass bar, two equal halves
- *   │ ╰─────────────────╯ ╰───────────────────╯  │
+ *   │ 1:28   Rest            Next: set 3 · 80 × 6│  ← the docked timer, when one runs
+ *   │ ( −15 s )( +15 s )( Pause )(▓ Skip ▓)      │     (`RestTimerPill` / `SetTimerPill`)
+ *   ╰────────────────────────────────────────────╯
+ *   ╭▓▓▓▓▓▓▓▓▓▓▓▓▓ ✓ Finish workout ▓▓▓▓▓▓▓▓▓▓▓▓▓╮  ← the one primary, pinned
  *   ╰────────────────────────────────────────────╯
  *
- * It replaced the floating pair, where `Focus` was a 64 dp gradient pill and
- * `Finish` a 52 dp ghost beside it. The pair's argument — different weight and
- * geometry, so a thumb trained on `Focus` cannot end the workout by habit — is
- * kept by colour alone: `Focus` carries the accent fill, `Finish` the glass.
- * The redesign asked for the two to be EQUAL in size, because a 52 dp ghost
- * floating beside a big pill read as a footnote and people hunted for how to
- * end the session.
+ * It replaced the 2.9 split dock — `Focus` and `Finish` as two equal halves of
+ * a glass bar — with the family rule: ONE primary action per screen, a full-width
+ * 60 dp gradient pill pinned 24 dp above the safe area, the same place on every
+ * pushed screen. `Focus mode` moved into the list as its own labelled button,
+ * where it no longer shares a slot with the button that ends the workout; the
+ * muscle-memory guard the split dock kept by colour is now kept by distance.
  *
- * Each half is ≥ 52 dp tall — past the 48 a mid-workout target needs. One item
- * (every set logged: `Finish workout` alone) takes the whole bar.
+ * THE TIMER DOCKS HERE TOO. The rest countdown used to sit at the top of the list,
+ * where it was read; at the bottom it is read AND pressed, by the thumb that has
+ * just pressed `Log`, and the big numerals still lead the card. The dock reports
+ * its height (`onHeight`) so the list can pad its foot and nothing hides under it.
+ *
+ * `SessionButton` is the session's one button shape — 64 dp by default, a label
+ * always — exported so the set table, the timers and focus mode press the same
+ * thing.
  */
 
-import { Text, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { Text, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { glass, palette } from '../theme/tokens';
-import { BubblePressable } from './bubbles';
-import { GlassBar } from './glass';
+import { uiFont, numFont } from '../lib/fonts';
+import { chip, ctaSlot, dangerTint, onFill, palette, success } from '../theme/tokens';
 import { Icon, type IconName } from './Icon';
+import { pressedStyle } from './motion';
 import { GradientFill } from './primitives';
+import { Pressable } from './Pressable';
 
-export interface DockItem {
+/** The gap between the docked timer and the primary pill. */
+const DOCK_GAP = 12;
+
+export interface DockPrimary {
   label: string;
   icon?: IconName;
   onPress: () => void;
-  /** The accent fill — the thing to do. At most one per dock. */
-  primary?: boolean;
 }
 
-/** The bar's own height: two 52 dp halves and 6 dp of glass round them. */
-/**
- * 66, not 64: the bar's 1 dp edge sits inside its box, so 64 left 50 dp under the
- * 6 dp padding for 52 dp buttons, and `overflow: hidden` clipped their bottom 2.
- */
-export const DOCK_HEIGHT = 66;
-
-export function SessionDock({ items, bottom }: { items: readonly DockItem[]; bottom: number }) {
+export function SessionDock({
+  primary,
+  children,
+  onHeight,
+}: {
+  /** The one primary action. Null hides the pill (mid-move, under a sheet). */
+  primary: DockPrimary | null;
+  /** The docked timer, when one runs. */
+  children?: ReactNode;
+  /** The dock's full height, so the list can clear it. */
+  onHeight?: (height: number) => void;
+}) {
   const insets = useSafeAreaInsets();
   return (
-    <GlassBar
-      radius={32}
+    <View
+      pointerEvents="box-none"
+      onLayout={(e) => onHeight?.(e.nativeEvent.layout.height + ctaSlot.bottomPushed)}
       style={{
         position: 'absolute',
-        left: 16,
-        right: 16,
-        bottom: bottom + insets.bottom,
-        height: DOCK_HEIGHT,
-        padding: 6,
-        flexDirection: 'row',
-        gap: 6,
+        left: ctaSlot.side,
+        right: ctaSlot.side,
+        bottom: ctaSlot.bottomPushed + insets.bottom,
+        gap: DOCK_GAP,
       }}
     >
-      {items.map((item) => (
-        <DockButton key={item.label} item={item} />
-      ))}
-    </GlassBar>
+      {children}
+      {primary ? (
+        <SessionButton
+          label={primary.label}
+          icon={primary.icon}
+          tone="gradient"
+          height={ctaSlot.height}
+          fontSize={17}
+          onPress={primary.onPress}
+        />
+      ) : null}
+    </View>
   );
 }
 
-function DockButton({ item }: { item: DockItem }) {
-  const ink = item.primary ? palette.onAcc : palette.ink;
+export type SessionButtonTone = 'chip' | 'gradient' | 'ink' | 'success' | 'danger' | 'outline';
+
+/**
+ * One labelled session button. `tone`:
+ *   chip      ink at 7 % — every secondary action
+ *   gradient  the commit fill — `Log` on the next set, `Skip`, `Done`, the primary
+ *   ink       a light fill, dark text — the one emphasised non-commit (`Start now`)
+ *   success   the done tint — `Done ✓` on a logged row
+ *   danger    coral on coral — `Remove`, `Stop rounds`
+ *   outline   a 1.5 dp c2 edge — `Focus mode`
+ */
+export function SessionButton({
+  label,
+  onPress,
+  tone = 'chip',
+  height = 64,
+  flex = false,
+  width,
+  icon,
+  fontSize = 16,
+  numeric = false,
+  disabled = false,
+  accessibilityLabel,
+  accessibilityHint,
+  radius,
+  children,
+}: {
+  label: string;
+  onPress: () => void;
+  tone?: SessionButtonTone;
+  height?: number;
+  /** Share the row with its siblings. */
+  flex?: boolean | number;
+  width?: number;
+  icon?: IconName;
+  fontSize?: number;
+  /** Manrope tabular, for `−15 s` / `+ 2.5 kg`. */
+  numeric?: boolean;
+  disabled?: boolean;
+  accessibilityLabel?: string;
+  accessibilityHint?: string;
+  /** Defaults to a pill. */
+  radius?: number;
+  /** Extra content after the label (a caption). */
+  children?: ReactNode;
+}) {
+  const ink = buttonInk(tone);
+  const surface: ViewStyle = {
+    height,
+    width,
+    flex: flex === true ? 1 : flex === false ? undefined : flex,
+    borderRadius: radius ?? height / 2,
+    overflow: 'hidden',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    gap: 8,
+    opacity: disabled ? 0.4 : 1,
+    ...buttonSurface(tone),
+  };
   return (
-    <BubblePressable
-      // BubblePressable already plays the tap haptic.
-      onPress={item.onPress}
-      radius="pill"
-      bubbleColor={item.primary ? palette.onAcc : palette.greenBright}
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
       accessibilityRole="button"
-      accessibilityLabel={item.label}
-      style={{
-        flex: 1,
-        height: 52,
-        borderRadius: 26,
-        overflow: 'hidden',
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: 12,
-        ...(item.primary
-          ? null
-          : { backgroundColor: glass.raised, borderWidth: 1, borderColor: glass.raisedEdge }),
-      }}
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={disabled ? { disabled } : undefined}
+      style={(state) => [surface, disabled ? null : pressedStyle(state)]}
     >
-      {item.primary ? <GradientFill /> : null}
-      {item.icon ? (
-        <View style={{ marginRight: 8 }}>
-          <Icon name={item.icon} size={18} color={ink} />
-        </View>
-      ) : null}
+      {tone === 'gradient' ? <GradientFill radius={radius ?? height / 2} /> : null}
+      {icon ? <Icon name={icon} size={fontSize + 3} color={ink ?? palette.ink} /> : null}
+      {/* The danger hue reaches this label through its class, never an import:
+          `lib/destructive.ts` keeps the token itself to the confirm sheet. */}
       <Text
-        maxFontSizeMultiplier={1.3}
         numberOfLines={1}
-        style={{ color: ink }}
-        className="text-body font-semibold"
+        maxFontSizeMultiplier={1.3}
+        className={tone === 'danger' ? 'text-danger' : undefined}
+        style={{
+          ...(numeric ? numFont(700) : uiFont(tone === 'chip' || tone === 'outline' ? 600 : 700)),
+          fontSize,
+          ...(ink ? { color: ink } : null),
+        }}
       >
-        {item.label}
+        {label}
       </Text>
-    </BubblePressable>
+      {children}
+    </Pressable>
   );
+}
+
+/** The label's colour; undefined = the `text-danger` class carries it. */
+function buttonInk(tone: SessionButtonTone): string | undefined {
+  switch (tone) {
+    case 'gradient':
+    case 'ink':
+      return onFill;
+    case 'success':
+      return palette.acc;
+    case 'danger':
+      return undefined;
+    default:
+      return palette.ink;
+  }
+}
+
+function buttonSurface(tone: SessionButtonTone): ViewStyle {
+  switch (tone) {
+    case 'gradient':
+      return {};
+    case 'ink':
+      return { backgroundColor: palette.ink };
+    case 'success':
+      return { backgroundColor: success.fill, borderWidth: 1, borderColor: success.border };
+    case 'danger':
+      return { backgroundColor: dangerTint.fill };
+    case 'outline':
+      return { borderWidth: 1.5, borderColor: palette.green };
+    default:
+      return { backgroundColor: chip };
+  }
 }

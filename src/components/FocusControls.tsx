@@ -31,6 +31,7 @@ import { Pressable } from './Pressable';
 
 import { commit, tap, undo as undoFeedback } from '../lib/feedback';
 import { acceptsDone, undoAction } from '../lib/focusPress';
+import { numFont, uiFont } from '../lib/fonts';
 import { useMotionScale } from '../hooks/useMotionScale';
 import { gradientFill, palette, tint } from '../theme/tokens';
 import { SpecularEdge } from './glass';
@@ -124,7 +125,9 @@ export function FocusDone({
   };
 
   return (
-    <View className="h-focus-done w-focus-done self-center">
+    /* 4.1: a full-width 176 dp pill with its word in 40 px numerals — the
+       circle it replaced was 176 dp too, but a third of the screen's width. */
+    <View className="h-focus-done items-center justify-center self-stretch">
       {rippleKey != null ? <Ripple key={rippleKey} size={176} /> : null}
       <Pressable
         onPress={handlePress}
@@ -132,10 +135,10 @@ export function FocusDone({
         onPressOut={press.onPressOut}
         accessibilityRole="button"
         accessibilityLabel={label}
+        style={{ alignSelf: 'stretch' }}
       >
         <Animated.View
           style={{
-            width: 176,
             height: 176,
             borderRadius: 9999,
             transform: press.style.transform,
@@ -146,8 +149,10 @@ export function FocusDone({
               flex: 1,
               borderRadius: 9999,
               overflow: 'hidden',
+              flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'center',
+              gap: 14,
               borderWidth: 1,
               borderColor: tint(0.5),
             }}
@@ -160,11 +165,11 @@ export function FocusDone({
             {/* The check never changes meaning anywhere in this app; this is the
                 same mark the set row carries, at the size a thumb aiming from
                 above needs. */}
-            <Icon name="check" size={56} color={palette.onAcc} />
+            <Icon name="check" size={44} color={palette.onAcc} />
             <Text
-              maxFontSizeMultiplier={1.3}
-              style={{ marginTop: 6, fontSize: 15, letterSpacing: 2 }}
-              className="font-bold uppercase text-on-acc"
+              maxFontSizeMultiplier={1.2}
+              numberOfLines={1}
+              style={{ ...numFont(800), fontSize: 40, color: palette.onAcc }}
             >
               {label}
             </Text>
@@ -242,14 +247,14 @@ function FocusUndoRow({ onPress }: { onPress: (() => void) | null }) {
       accessibilityLabel={t('Undo the last logged set')}
       accessibilityState={{ disabled: onPress == null }}
       style={({ pressed }) => [{ opacity: onPress == null ? 0.25 : pressed ? 0.45 : 1 }]}
-      className="h-hit items-center justify-center"
+      className="items-center justify-center"
     >
-      <View className="h-[36px] items-center justify-center rounded-pill border border-ink-muted/50 px-lg">
+      <View className="h-[56px] items-center justify-center rounded-pill border border-ink-muted/50 px-xl">
         <Text
           maxFontSizeMultiplier={1.3}
-          className="text-micro font-semibold uppercase text-ink-muted"
+          style={{ ...uiFont(600), fontSize: 16, color: palette.ink }}
         >
-          {t('undo last set')}
+          {t('Undo last set')}
         </Text>
       </View>
     </Pressable>

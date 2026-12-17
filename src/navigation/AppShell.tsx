@@ -19,7 +19,7 @@
  *
  * The training, which the app opens on and where Back arms the exit; the
  * routines (with the exercise library behind their `Routines | Exercises`
- * switch); the past (Log | Graphs | Calendar); and Settings, one page. From
+ * switch); the past (Log | Calendar | Progress); and Settings, one page. From
  * 3.0 to 4.0 the routines and the history were PUSHED from captioned glyphs in
  * the Workout corner, and `Workout settings` was pushed from a row in Settings.
  * Each of those was a place a newcomer had to be shown once; a named slot on
@@ -144,8 +144,6 @@ import {
   type SectionTab,
   type ShellRoute,
 } from '../lib/sectionNav';
-import { BackPill } from '../components/ScreenHeader';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { pushedSlot } from '../theme/tokens';
 import { seedUser } from '../data/seed';
 import { emptyWorkoutRoutine } from '../lib/workoutHome';
@@ -595,6 +593,12 @@ export function AppShell() {
     }
     if (route?.name === 'session') {
       leaveSession();
+      return;
+    }
+    // 4.1: the library is the second half of Routines, so Back from it lands on
+    // the routine list first — the same place its on-screen Back goes.
+    if (route?.name === 'routines' && libraryHalf === 'exercises') {
+      setLibraryHalf('routines');
       return;
     }
     // The picker's own ‹ reopens the workout it was adding to; hardware back and
@@ -1586,12 +1590,12 @@ export function AppShell() {
 
     if (top?.name === 'settings') {
       return (
-        <PushedWithBack onBack={pop}>
-          <SettingsHomeScreen
-            onOpenAiSettings={() => push({ name: 'aiSettings' })}
-            onOpenBody={() => push({ name: 'body' })}
-          />
-        </PushedWithBack>
+        <SettingsHomeScreen
+          onBack={pop}
+          onOpenAiSettings={() => push({ name: 'aiSettings' })}
+          onOpenAi={(prompt) => openAi('Workout', prompt)}
+          onOpenBody={() => push({ name: 'body' })}
+        />
       );
     }
 
@@ -1665,6 +1669,7 @@ export function AppShell() {
           }}
           onOpenBody={() => push({ name: 'body' })}
           onOpenMuscles={() => push({ name: 'muscles' })}
+          onOpenExercise={(exerciseId) => push({ name: 'exerciseHistory', exerciseId })}
           /* A calendar day's `Open ›` (redesign #12): the same door Home's recent
              rows use, so the Log opens with that workout expanded. */
           onOpenWorkout={(workoutId) => {
@@ -1782,6 +1787,7 @@ function WorkoutHistory({
   onAddExercise,
   onOpenBody,
   onOpenMuscles,
+  onOpenExercise,
   onOpenWorkout,
 }: {
   view: WorkoutHistoryView;
@@ -1807,6 +1813,7 @@ function WorkoutHistory({
   onAddExercise: HistoryScreenProps['onAddExercise'];
   onOpenBody: () => void;
   onOpenMuscles: () => void;
+  onOpenExercise: (exerciseId: ID) => void;
   /** Open one workout in the Log — a calendar day's preview row. */
   onOpenWorkout: (workoutId: ID) => void;
 }) {
@@ -1829,7 +1836,7 @@ function WorkoutHistory({
         options={VIEWS.map((option) => ({ ...option, label: t(option.label) }))}
         value={view}
         onChange={setView}
-        accessibilityLabel={t('Show the log or the graphs')}
+        accessibilityLabel={t('Show the log, the calendar or your progress')}
       />
     </View>
   );
@@ -1843,6 +1850,7 @@ function WorkoutHistory({
         toolbar={toolbar}
         footInset={footInset}
         onOpenBody={onOpenBody}
+        onOpenExercise={onOpenExercise}
       />
     );
   }
@@ -1879,6 +1887,7 @@ function WorkoutHistory({
       onRestoreWorkout={onRestoreWorkout}
       onAddExercise={onAddExercise}
       onOpenMuscles={onOpenMuscles}
+      onOpenBody={onOpenBody}
       toolbar={toolbar}
     />
   );
@@ -1895,8 +1904,8 @@ type WorkoutHistoryView = 'log' | 'graphs' | 'calendar';
 
 const VIEWS = [
   { value: 'log' as const, label: 'Log' },
-  { value: 'graphs' as const, label: 'Graphs' },
   { value: 'calendar' as const, label: 'Calendar' },
+  { value: 'graphs' as const, label: 'Progress' },
 ];
 
 type LibraryProps = React.ComponentProps<typeof ExerciseLibraryScreen>;
@@ -1958,23 +1967,6 @@ function LibraryTab({
           onCancel={onCancelDelete}
         />
       ) : null}
-    </View>
-  );
-}
-
-/**
- * A `‹ Back` row over a screen that was a tab root until 4.1 and has no back of
- * its own yet (Settings). Interim: the screen pass gives it a `ScreenHeader`
- * with `onBack`, and this wrapper goes.
- */
-function PushedWithBack({ onBack, children }: { onBack: () => void; children: ReactNode }) {
-  const insets = useSafeAreaInsets();
-  return (
-    <View className="flex-1 bg-bg">
-      <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 4 }}>
-        <BackPill onPress={onBack} />
-      </View>
-      <View className="flex-1">{children}</View>
     </View>
   );
 }

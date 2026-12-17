@@ -105,22 +105,21 @@ import { isTimed as isTimedExercise } from '../lib/setTimer';
 import { workNumeralSize } from '../lib/focusType';
 import { maxLabel, showsMaxLabel } from '../lib/maxReps';
 import { holdDoneEnding } from '../lib/focusPress';
-import {
-  countStepUnitLabel,
-  findDraftSet,
-  nudgeSet,
-  nudgeSteps,
-  resolvePatch,
-  type SetPatch,
-} from '../lib/setNudge';
-import { countUnitLabel, formatCount, formatWeight, unitLabel } from '../lib/units';
+import { findDraftSet, nudgeSet, resolvePatch, type SetPatch } from '../lib/setNudge';
+import { numFont, uiFont } from '../lib/fonts';
+import { resolveRest } from '../lib/rest';
+import { countStepUnit, stepLabel } from '../lib/sessionCopy';
+import { setNumbers } from '../lib/sessionLast';
+import { countHeader } from '../lib/sessionRow';
+import { stepperStep } from '../lib/setRowLayout';
+import { countUnitLabel, formatClock, formatCount, formatWeight, unitLabel } from '../lib/units';
 import { useRestTimer } from '../hooks/useRestTimer';
 import { useSetTimer } from '../hooks/useSetTimer';
 import { useActiveWorkout, useSessionProgress } from '../state/activeWorkoutStore';
 import { useSettings } from '../state/settingsStore';
 import { useLanguage, usePlural, useT } from '../hooks/useT';
 import { useMotionScale } from '../hooks/useMotionScale';
-import { curve, focusGlow, motion, palette } from '../theme/tokens';
+import { chip, curve, focusGlow, motion, palette } from '../theme/tokens';
 import { FocusBottom, FocusDone, FocusFinish } from './FocusControls';
 import { Lamps } from './glass';
 import { Icon } from './Icon';
@@ -170,7 +169,6 @@ interface FocusModeProps {
 
 export function FocusMode({ unitSystem, elapsedMinutes, onClose, onFinish }: FocusModeProps) {
   const t = useT();
-  const lang = useLanguage();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
 
@@ -383,19 +381,6 @@ export function FocusMode({ unitSystem, elapsedMinutes, onClose, onFinish }: Foc
   /* --- the router. See the file header. ------------------------------- */
   const holdTarget = timer.timer ? focusTarget(session, timer.timer) : null;
   const current = plan.current;
-  /*
-   * WHERE YOU ARE, in the one line at the top: the set position while there is
-   * work, `resting` while the clock runs, and nothing once the session is done —
-   * the body says that itself, in a larger voice.
-   */
-  const kicker = holdTarget
-    ? describeSetPosition(holdTarget, lang)
-    : rest.isActive
-      ? t('Resting')
-      : current
-        ? describeSetPosition(current, lang)
-        : '';
-
   const body = holdTarget ? (
     /* A clock is running: it is the subject, wherever the cursor is. */
     <FocusHold
@@ -477,22 +462,14 @@ export function FocusMode({ unitSystem, elapsedMinutes, onClose, onFinish }: Foc
         style={{ paddingTop: insets.top + 8 }}
         className="flex-row items-center px-md pb-sm"
       >
-        <CloseButton
+        <ExitButton
           onPress={() => {
             tap();
             close();
           }}
-          label={t('Leave focus mode')}
-          hint={t('Swipe down, or tap')}
+          hint={t('Or swipe down')}
         />
-        <Text
-          numberOfLines={1}
-          maxFontSizeMultiplier={1.3}
-          className="flex-1 text-center text-micro font-semibold uppercase text-ink-faint"
-        >
-          {kicker}
-        </Text>
-        <View className="w-hit" />
+        <View className="flex-1" />
       </View>
 
       {body}
@@ -547,30 +524,36 @@ function Lift({
   const insets = useSafeAreaInsets();
   const { exercise } = target.entry;
   const lines = workLines(target, unitSystem, lang);
+  const restSetting = useSettings((st) => st.restSecondsBetweenSets);
   const countsMax = showsMaxLabel(exercise, target.set, target.isMaxTest);
 
-  /* The width a number has: the gutters, the two circles and their gaps, and —
-     on the count line — the `×` in front of it. */
-  const beside = 2 * (CIRCLE + GAP);
+  /* The width a number has: the gutters and, on the count line, the `×`. The
+     4.1 steppers sit UNDER their number, so the numeral has the full width. */
   const sizes = lines.map((line, index) =>
     workNumeralSize(
       [line],
-      width - 32 - beside - (index === lines.length - 1 && lines.length > 1 ? 24 : 0),
+      width - 48 - (index === lines.length - 1 && lines.length > 1 ? 24 : 0),
       NUMERAL,
     ),
   );
-  /* And the height: two lines of it must leave room for the name, DONE and undo
-     on a short phone — the screen does not scroll. */
+  /* And the height: every field's label and stepper row, the name, Done and
+     undo must fit a short phone — the screen does not scroll. */
   const sheet = screen - insets.top - insets.bottom;
-  /* The open ± panel takes its height out of the same budget: added on top of
-     numbers already sized to fill it, it pushed undo and DONE off a short phone. */
+  /* The open number panel takes its height out of the same budget. */
   const panel = nudgeOpen ? nudgePanelHeight(exercise.requiresWeight) : 0;
-  const byHeight = Math.floor((sheet - LIFT_FURNITURE - panel) / (lines.length * 1.1));
+  const perField = FIELD_LABEL + STEPPER + 8;
+  const byHeight = Math.floor(
+    (sheet - LIFT_FURNITURE - panel - lines.length * perField) / (lines.length * 1.1),
+  );
   const numeral = Math.max(40, Math.min(NUMERAL, byHeight, ...sizes));
   const lineHeight = Math.round(numeral * 1.1);
 
-  const weightStep = nudgeSteps('weight', exercise.countUnit, unitSystem).coarse;
-  const countStep = nudgeSteps('count', exercise.countUnit, unitSystem).fine;
+  /* The user's weight step (the exercise's increment, else the app's) and one
+     rep / fifteen seconds — `lib/setRowLayout.ts`' `stepperStep`. */
+  const weightStep = stepperStep('weight', exercise, unitSystem);
+  const countStep = stepperStep('count', exercise, unitSystem);
+  const weightUnit = unitLabel(unitSystem, lang);
+  const countUnit = countStepUnit(exercise.countUnit, countStep);
   const nudge = (field: 'weight' | 'count', delta: number) => {
     tap();
     onPatch((live) => nudgeSet(live, field, delta, unitSystem));
@@ -581,49 +564,57 @@ function Lift({
     exercise.requiresWeight
       ? t('{weight} {unit} by', {
           weight: formatWeight(target.set.weightKg, unitSystem, exercise.loadMode),
-          unit: unitLabel(unitSystem, lang),
+          unit: weightUnit,
         })
       : '',
     countsMax
       ? `${maxLabel(lang)}.`
       : `${formatCount(target.set.count, exercise.countUnit)} ${countUnitLabel(exercise.countUnit, lang)}.`,
-    t('Adjust.'),
+    t('Type a number.'),
   ]
     .filter(Boolean)
     .join(' ');
+  const rest = resolveRest(exercise, restSetting).seconds;
+  const position = describeSetPosition(target, lang);
+  const kicker = position.charAt(0).toUpperCase() + position.slice(1);
+  const numbers = setNumbers(target.set, exercise, unitSystem);
+  const logs =
+    rest > 0
+      ? t('Logs {numbers}, then rests {clock}', { numbers, clock: formatClock(rest) })
+      : t('Logs {numbers}', { numbers });
 
   return (
     <>
-      <View className="flex-1 items-center">
-        <View className="mt-[22px] items-center self-stretch px-xl">
+      <View className="flex-1 items-center px-[24px]">
+        <Text
+          maxFontSizeMultiplier={1.3}
+          style={{ ...uiFont(600), fontSize: 15, color: palette.acc, marginTop: 12 }}
+        >
+          {kicker}
+        </Text>
+        <View className="mt-xs items-center self-stretch">
           <RunningText
             text={exercise.name}
             fadeColor={palette.bg}
             containerStyle={{ maxWidth: '100%' }}
             maxFontSizeMultiplier={1.3}
-            style={{ fontSize: 22, lineHeight: 28 }}
-            className="font-medium text-ink"
+            style={{ ...numFont(700), fontSize: 28, lineHeight: 34, color: palette.ink }}
           />
         </View>
-        {/* What this exercise did last time. Reference, not instruction — the
-            same `ink-faint` clause the expanded card carries. */}
-        <Text numberOfLines={1} className="mt-xs px-lg text-label tabular-nums text-ink-faint">
+        {/* What this exercise did last time. Reference, not instruction. */}
+        <Text
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.3}
+          style={{ ...uiFont(400), fontSize: 15, color: palette.inkSecondary, marginTop: 2 }}
+        >
           {target.entry.lastSessionShort
-            ? t('last: {what}', { what: target.entry.lastSessionShort })
-            : ' '}
+            ? t('Last time: {what}', { what: target.entry.lastSessionShort })
+            : t('First time on this one')}
         </Text>
 
         {exercise.requiresWeight ? (
-          <View className="mt-[22px] flex-row items-center" style={{ gap: GAP }}>
-            <StepCircle
-              label={formatStep(-weightStep)}
-              fontSize={13}
-              onPress={() => nudge('weight', -weightStep)}
-              accessibilityLabel={t('{step} {unit}', {
-                step: formatStep(-weightStep),
-                unit: unitLabel(unitSystem, lang),
-              })}
-            />
+          <View className="mt-md items-center self-stretch">
+            <FieldLabel text={t('Load')} />
             <Pressable
               onPress={onToggleNudge}
               accessibilityRole="button"
@@ -637,8 +628,8 @@ function Lift({
                 duration={450}
                 style={[
                   {
+                    ...numFont(800),
                     fontSize: numeral,
-                    fontWeight: '600',
                     letterSpacing: -3,
                     color: palette.greenBright,
                   },
@@ -648,47 +639,32 @@ function Lift({
               <Text
                 allowFontScaling={false}
                 style={{
+                  ...uiFont(600),
                   fontSize: UNIT,
                   lineHeight: UNIT_LINE,
                   marginLeft: 6,
                   marginBottom: unitDrop(numeral, lineHeight),
-                  // `acc`, not c2: text on black is always the accent.
                   color: palette.acc,
                 }}
-                className="font-semibold"
               >
                 {lines[0].unit}
               </Text>
             </Pressable>
-            <StepCircle
-              label={formatStep(weightStep)}
-              fontSize={13}
-              onPress={() => nudge('weight', weightStep)}
-              accessibilityLabel={t('{step} {unit}', {
-                step: formatStep(weightStep),
-                unit: unitLabel(unitSystem, lang),
-              })}
-            />
+            <View className="flex-row self-stretch" style={{ gap: 12 }}>
+              <StepButton
+                label={stepLabel(-weightStep, weightUnit)}
+                onPress={() => nudge('weight', -weightStep)}
+              />
+              <StepButton
+                label={stepLabel(weightStep, weightUnit)}
+                onPress={() => nudge('weight', weightStep)}
+              />
+            </View>
           </View>
         ) : null}
 
-        <View
-          className={
-            exercise.requiresWeight
-              ? 'mt-[6px] flex-row items-center'
-              : 'mt-[22px] flex-row items-center'
-          }
-          style={{ gap: GAP }}
-        >
-          <StepCircle
-            label={formatStep(-countStep)}
-            fontSize={15}
-            onPress={() => nudge('count', -countStep)}
-            accessibilityLabel={t('{step} {unit}', {
-              step: formatStep(-countStep),
-              unit: countStepUnitLabel(exercise.countUnit, lang),
-            })}
-          />
+        <View className="mt-md items-center self-stretch">
+          <FieldLabel text={t(countHeader(exercise.countUnit) === 'REPS' ? 'Reps' : 'Count')} />
           <Pressable
             onPress={onToggleNudge}
             accessibilityRole="button"
@@ -696,56 +672,38 @@ function Lift({
             accessibilityLabel={spoken}
             className="flex-row items-end"
           >
-            {exercise.requiresWeight ? (
-              <Text
-                allowFontScaling={false}
-                style={{
-                  fontSize: 24,
-                  lineHeight: 28,
-                  marginRight: 6,
-                  marginBottom: unitDrop(numeral, lineHeight, 24, 28),
-                  color: palette.inkFaint,
-                }}
-              >
-                ×
-              </Text>
-            ) : null}
             <RollingNumber
               value={lines[lines.length - 1].value}
               lineHeight={lineHeight}
               duration={450}
-              style={{
-                fontSize: numeral,
-                fontWeight: '600',
-                letterSpacing: -3,
-                color: palette.ink,
-              }}
+              style={{ ...numFont(800), fontSize: numeral, letterSpacing: -3, color: palette.ink }}
             />
             {lines[lines.length - 1].unit ? (
               <Text
                 allowFontScaling={false}
                 style={{
+                  ...uiFont(600),
                   fontSize: UNIT,
                   lineHeight: UNIT_LINE,
                   marginLeft: 6,
                   marginBottom: unitDrop(numeral, lineHeight),
-                  color: palette.inkFaint,
+                  color: palette.inkSecondary,
                 }}
-                className="font-semibold"
               >
                 {lines[lines.length - 1].unit}
               </Text>
             ) : null}
           </Pressable>
-          <StepCircle
-            label={formatStep(countStep)}
-            fontSize={15}
-            onPress={() => nudge('count', countStep)}
-            accessibilityLabel={t('{step} {unit}', {
-              step: formatStep(countStep),
-              unit: countStepUnitLabel(exercise.countUnit, lang),
-            })}
-          />
+          <View className="flex-row self-stretch" style={{ gap: 12 }}>
+            <StepButton
+              label={stepLabel(-countStep, countUnit)}
+              onPress={() => nudge('count', -countStep)}
+            />
+            <StepButton
+              label={stepLabel(countStep, countUnit)}
+              onPress={() => nudge('count', countStep)}
+            />
+          </View>
         </View>
 
         {nudgeOpen ? (
@@ -755,30 +713,61 @@ function Lift({
             unitSystem={unitSystem}
             onChange={onPatch}
           />
-        ) : null}
+        ) : (
+          <Text
+            maxFontSizeMultiplier={1.3}
+            style={{ ...uiFont(400), fontSize: 14, color: palette.inkMuted, marginTop: 10 }}
+          >
+            {t('Tap a number to type it')}
+          </Text>
+        )}
       </View>
 
       <FocusBottom onUndo={onUndo}>
-        <FocusDone onPress={onDone} label={t('done')} delayMs={DONE_DELAY_MS} />
+        <Text
+          maxFontSizeMultiplier={1.3}
+          style={{
+            ...uiFont(400),
+            fontSize: 14,
+            color: palette.inkSecondary,
+            textAlign: 'center',
+            marginBottom: 8,
+          }}
+        >
+          {logs}
+        </Text>
+        <FocusDone onPress={onDone} label={t('Done')} delayMs={DONE_DELAY_MS} />
       </FocusBottom>
     </>
   );
 }
 
-/** The work view's numerals, at most; the size the design draws them at. */
-const NUMERAL = 84;
-/** Their units: `KG`, `REPS`. */
-const UNIT = 18;
-const UNIT_LINE = 22;
-/** A ± circle, and the air between it and its number. */
-const CIRCLE = 48;
-const GAP = 14;
+/** `Load`, `Reps` — what each big number is. */
+function FieldLabel({ text }: { text: string }) {
+  return (
+    <Text
+      maxFontSizeMultiplier={1.3}
+      style={{ ...uiFont(600), fontSize: 15, lineHeight: FIELD_LABEL, color: palette.inkSecondary }}
+    >
+      {text}
+    </Text>
+  );
+}
+
+/** The work view's numerals, at most: reps at the design's 120. */
+const NUMERAL = 120;
+/** Their units: `kg`. */
+const UNIT = 20;
+const UNIT_LINE = 24;
+/** A field label's line, and a stepper's height — the in-session 64. */
+const FIELD_LABEL = 20;
+const STEPPER = 64;
 /**
- * What the work view spends on things that are not the numbers: the top band,
- * the name and `last:`, their margins, the undo row and the 176 dp DONE with its
- * padding. The rest is the numbers' to share.
+ * What the work view spends on things that are not the numbers or the fields:
+ * the top band, the set line, name and `Last time`, the hint, the logs line,
+ * the undo row and the 176 dp Done with its padding.
  */
-const LIFT_FURNITURE = 52 + 28 + 18 + 22 + 6 + 4 + 44 + 8 + 176 + 24 + 24;
+const LIFT_FURNITURE = 72 + 20 + 34 + 22 + 28 + 26 + 56 + 8 + 176 + 24 + 24;
 
 /**
  * The ± panel `FocusNudge` draws under the numbers: its `mt-md`, the count pill,
@@ -802,51 +791,36 @@ function unitDrop(size: number, line: number, unit = UNIT, unitLine = UNIT_LINE)
   return Math.max(0, Math.round(numeralBase - unitBase));
 }
 
-/** `−2`, `+2.5`: a real minus sign, and no trailing zeros. */
-function formatStep(delta: number): string {
-  const body = String(Number(Math.abs(delta).toFixed(2)));
-  return delta < 0 ? `−${body}` : `+${body}`;
-}
-
-/** One 48 dp ± beside a number. Sinks to 0.86 under the thumb. */
-function StepCircle({
-  label,
-  fontSize,
-  onPress,
-  accessibilityLabel,
-}: {
-  label: string;
-  fontSize: number;
-  onPress: () => void;
-  accessibilityLabel: string;
-}) {
-  const press = usePressScale(0.86);
+/**
+ * One labelled stepper: `− 2.5 kg`, `+ 1 rep`. Half the row, 64 tall, the word
+ * on it and the same words spoken. Sinks to 0.9 under the thumb.
+ */
+function StepButton({ label, onPress }: { label: string; onPress: () => void }) {
+  const press = usePressScale(0.9);
   return (
     <StylePressable
       onPress={onPress}
       onPressIn={press.onPressIn}
       onPressOut={press.onPressOut}
-      hitSlop={6}
+      hitSlop={4}
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
+      accessibilityLabel={label}
+      style={{ flex: 1 }}
     >
       <Animated.View
         style={{
-          width: CIRCLE,
-          height: CIRCLE,
-          borderRadius: 9999,
+          height: STEPPER,
+          borderRadius: 20,
           alignItems: 'center',
           justifyContent: 'center',
-          borderWidth: 1,
-          borderColor: palette.hairline,
-          backgroundColor: 'rgba(236,241,238,0.03)',
+          backgroundColor: chip,
           transform: press.style.transform,
         }}
       >
         <Text
-          maxFontSizeMultiplier={1.3}
-          style={{ fontSize, color: palette.inkMuted }}
-          className="font-semibold tabular-nums"
+          maxFontSizeMultiplier={1.2}
+          numberOfLines={1}
+          style={{ ...numFont(700), fontSize: 20, color: palette.ink }}
         >
           {label}
         </Text>
@@ -855,41 +829,43 @@ function StepCircle({
   );
 }
 
-/** The ⌄ in the corner: a 44 dp glass circle, the way out of focus mode. */
-function CloseButton({
-  onPress,
-  label,
-  hint,
-}: {
-  onPress: () => void;
-  label: string;
-  hint: string;
-}) {
-  const press = usePressScale(0.88);
+/**
+ * `⌄ Exit focus` — the way out, a labelled 56 dp pill. The top band is also a
+ * drag (swipe down) and Android's back leaves too; focus mode is never a trap.
+ */
+function ExitButton({ onPress, hint }: { onPress: () => void; hint: string }) {
+  const t = useT();
+  const press = usePressScale(0.92);
   return (
     <Pressable
       onPress={onPress}
       onPressIn={press.onPressIn}
       onPressOut={press.onPressOut}
-      hitSlop={10}
+      hitSlop={6}
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={t('Exit focus')}
       accessibilityHint={hint}
     >
       <Animated.View
         style={{
-          width: 44,
-          height: 44,
+          height: 56,
+          paddingLeft: 16,
+          paddingRight: 20,
           borderRadius: 9999,
+          flexDirection: 'row',
           alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: 'rgba(236,241,238,0.055)',
-          borderWidth: 1,
-          borderColor: 'rgba(236,241,238,0.07)',
+          gap: 6,
+          backgroundColor: chip,
           transform: press.style.transform,
         }}
       >
-        <Icon name="chevron-down" size={20} color={palette.inkMuted} />
+        <Icon name="chevron-down" size={20} color={palette.ink} />
+        <Text
+          maxFontSizeMultiplier={1.3}
+          style={{ ...uiFont(600), fontSize: 16, color: palette.ink }}
+        >
+          {t('Exit focus')}
+        </Text>
       </Animated.View>
     </Pressable>
   );
@@ -934,7 +910,7 @@ function SessionComplete({
           {t('{count} {sets} logged', {
             count: loggedCount,
             // `few` is Russian's own third form, so it is the Russian word.
-            sets: countedSets(loggedCount, { one: t('set'), few: 'подхода', many: t('sets') }),
+            sets: countedSets(loggedCount, { one: t('set'), many: t('sets') }),
           })}
           {elapsedMinutes == null ? '' : ` · ${t('{minutes} min', { minutes: elapsedMinutes })}`}
         </Text>

@@ -578,7 +578,7 @@ function validateProposal(raw: unknown, ctx: ValidateContext): RoutineProposal |
       /*
        * An edit of a routine the phone cannot find is still a complete routine —
        * the prompt asks for every row. Offered as a NEW one rather than dropped:
-       * the user gets the card, Review & edit, and Add, instead of a sentence
+       * the user gets the card, Edit numbers, and Add, instead of a sentence
        * claiming a change nothing on screen can apply.
        */
       proposal.kind = 'new';

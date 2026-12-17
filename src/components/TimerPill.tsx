@@ -106,11 +106,19 @@
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Animated, Easing, Pressable, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import Svg, { Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg';
 
 import { useMotionScale } from '../hooks/useMotionScale';
-import { gradientBar, palette, tint } from '../theme/tokens';
-import { SpecularEdge } from './glass';
+import { numFont, uiFont } from '../lib/fonts';
+import {
+  chip,
+  dangerTint,
+  gradientBar,
+  gradientFill,
+  onFill,
+  palette,
+  timerShadow,
+  tint,
+} from '../theme/tokens';
 import { usePressScale } from './motion';
 import { RollingNumber } from './RollingNumber';
 
@@ -205,12 +213,21 @@ export function cardTone(inverted: boolean): PillTone {
   return inverted ? FINAL : CARD;
 }
 
-/** The card's corner — the design's 26, between `hero` and `navPill`. */
-const CARD_RADIUS = 26;
+/** The docked bar's corner — the design's 24. */
+const CARD_RADIUS = 24;
+/** The docked bar's own fill: near-opaque, so the rows scrolling under it never read through. */
+const DOCK_FILL = 'rgba(18,24,21,0.97)';
+const DOCK_EDGE = 'rgba(236,241,238,0.1)';
 
 interface TimerPillProps {
-  /** Solid `acc` slab instead of the lit card. */
+  /** Solid `acc` slab instead of the docked card. */
   inverted?: boolean;
+  /** The big numerals — `PillClock`. */
+  clock: ReactNode;
+  /** What this countdown is: `Rest`, `Get ready`, `Plank · set 1 of 2`. */
+  label: string;
+  /** What it is for: `Next: set 3 · 80 kg × 6`. */
+  aside?: string | null;
   /**
    * Fraction of the phase left to run, 0–1. `null` draws no bar at all — an
    * open-ended count-up has nothing to drain, and a track with no fill on it
@@ -229,133 +246,127 @@ interface TimerPillProps {
    * is on each change. Usually the deadline itself.
    */
   drainKey?: string | number | null;
-  /** The row of chips under the bar. */
+  /** The row of labelled 64 dp controls. */
   controls?: ReactNode;
-  /** The kicker row and the clock. */
-  children: ReactNode;
+  /** Plain sentences under the controls: what the clock will do next. */
+  notes?: readonly string[];
+  /** A second row under the notes — `Cancel set`. */
+  footer?: ReactNode;
 }
 
+/**
+ * THE 4.1 DOCKED BAR.
+ *
+ *   ╭──────────────────────────────────────────────╮
+ *   │ 1:28   Rest            Next: set 3 · 80 × 6  │  ← 52 px Manrope, label and aside
+ *   │        ▓▓▓▓▓▓▓▓▓▓▓▓▓░░░░░░░░░░░░░░░░░░░░░░░ │  ← the drain, beside the clock
+ *   │ ( −15 s )( +15 s )( Pause )( Skip )          │  ← four labelled 64 dp buttons
+ *   ╰──────────────────────────────────────────────╯
+ *
+ * The 4.0 lit card stacked kicker, 68 px clock, drain and 44 dp chips at the TOP
+ * of the list. Docked above `Finish workout` the bar is pressed by the thumb that
+ * just pressed `Log`, so the controls grew to the 64 dp in-session floor and every
+ * one of them says its word — the ⏸ glyph that stood for `Pause` is gone. The
+ * clock moved to the left of the label so the bar stays two rows tall; at 52 px
+ * it is still the largest type on the screen. The final-ten slab and the
+ * continuous drain are unchanged.
+ */
 export function TimerPill({
   inverted = false,
+  clock,
+  label,
+  aside,
   remainingFraction,
   drainMs = null,
   drainKey = null,
   controls,
-  children,
+  notes,
+  footer,
 }: TimerPillProps) {
   const tone = cardTone(inverted);
   const hasDrain = remainingFraction != null;
 
   return (
-    // Under the header, inset by the page gutter, with air above and below it.
     <View
-      className="mx-lg mb-sm mt-md"
+      accessibilityRole="timer"
       style={{
         borderRadius: CARD_RADIUS,
-        // The slab glows harder: it is the one moment the card is an alarm.
+        backgroundColor: inverted ? tone.surface : DOCK_FILL,
+        borderWidth: 1,
+        borderColor: inverted ? tone.border : DOCK_EDGE,
+        padding: 14,
+        gap: 10,
+        ...timerShadow,
       }}
     >
-      <View
-        style={{
-          borderRadius: CARD_RADIUS,
-          overflow: 'hidden',
-          backgroundColor: tone.surface,
-          borderWidth: 1,
-          borderColor: tone.border,
-          paddingTop: 18,
-          paddingHorizontal: 18,
-          paddingBottom: 16,
-        }}
-      >
-        {inverted ? null : <CornerLamp />}
-        <SpecularEdge color="rgba(236,241,238,0.14)" radius={CARD_RADIUS} />
-
-        {children}
-
-        {hasDrain ? (
-          <DrainLine
-            fraction={remainingFraction}
-            drainMs={drainMs}
-            drainKey={drainKey}
-            inverted={inverted}
-          />
-        ) : null}
-
-        {controls ? (
-          <View className="mt-[14px] flex-row items-center" style={{ gap: 8 }}>
-            {controls}
+      <View className="flex-row items-center" style={{ gap: 14, minHeight: 52 }}>
+        {clock}
+        <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+          <View className="flex-row items-center justify-between" style={{ gap: 8 }}>
+            <Text
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.3}
+              style={{ ...uiFont(600), fontSize: 13, color: inverted ? tone.label : palette.acc }}
+            >
+              {label}
+            </Text>
+            {aside ? (
+              <Text
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.3}
+                style={{
+                  ...uiFont(400),
+                  fontSize: 13,
+                  color: inverted ? tone.secondary : palette.inkSecondary,
+                  flexShrink: 1,
+                }}
+              >
+                {aside}
+              </Text>
+            ) : null}
           </View>
-        ) : null}
+          {hasDrain ? (
+            <DrainLine
+              fraction={remainingFraction}
+              drainMs={drainMs}
+              drainKey={drainKey}
+              inverted={inverted}
+            />
+          ) : null}
+        </View>
       </View>
-    </View>
-  );
-}
 
-/** The c3 lamp in the card's top-right corner: 240 dp, 26 %, off the edge. */
-function CornerLamp() {
-  return (
-    <View
-      pointerEvents="none"
-      style={{ position: 'absolute', top: -80, right: -60, width: 240, height: 240 }}
-    >
-      <Svg width={240} height={240}>
-        <Defs>
-          <RadialGradient id="restLamp" cx="50%" cy="50%" r="50%">
-            <Stop offset="0%" stopColor={palette.c3} stopOpacity={0.26} />
-            <Stop offset="65%" stopColor={palette.c3} stopOpacity={0} />
-          </RadialGradient>
-        </Defs>
-        <Ellipse cx={120} cy={120} rx={120} ry={120} fill="url(#restLamp)" />
-      </Svg>
-    </View>
-  );
-}
-
-/**
- * The kicker row over the clock: what this countdown is, in `acc`, and — on the
- * right — what it is for ("Next: set 4"). Both run to one line.
- */
-export function PillKicker({
-  label,
-  aside,
-  tone,
-}: {
-  label: string;
-  aside?: string | null;
-  tone: PillTone;
-}) {
-  return (
-    <View className="flex-row items-center" style={{ gap: 8 }}>
-      <Text
-        numberOfLines={1}
-        maxFontSizeMultiplier={1.3}
-        style={{ color: tone.label }}
-        className="flex-1 text-micro font-semibold uppercase"
-      >
-        {label}
-      </Text>
-      {aside ? (
-        <Text
-          numberOfLines={1}
-          maxFontSizeMultiplier={1.3}
-          style={{ color: tone.secondary, fontSize: 13.5, lineHeight: 18, maxWidth: '60%' }}
-        >
-          {aside}
-        </Text>
+      {controls ? (
+        <View className="flex-row items-center" style={{ gap: 8 }}>
+          {controls}
+        </View>
       ) : null}
+
+      {notes?.map((note) => (
+        <Text
+          key={note}
+          maxFontSizeMultiplier={1.3}
+          style={{
+            ...uiFont(400),
+            fontSize: 13,
+            lineHeight: 18,
+            color: inverted ? tone.secondary : palette.inkSecondary,
+          }}
+        >
+          {note}
+        </Text>
+      ))}
+      {footer}
     </View>
   );
 }
 
 /**
- * The numerals. The biggest text in the app, and the only text sized in a style
- * rather than a class — see the file header.
+ * The numerals. The biggest text in the session, and sized in a style rather
+ * than a class — see the file header. `count` is the get-ready digit, a step
+ * bigger: a bare 5 · 4 · 3 you read from the floor while you get into position.
  *
- * `count` is the get-ready number: a bare 5 · 4 · 3 · 2 · 1 you should be able to
- * read from the floor while you get into position, so it is bigger still.
- *
- * `breathe` is accepted and ignored: the final-ten pulse it switched on is gone
- * (see the file header).
+ * `breathe` is accepted and ignored: the final-ten pulse it switched on is gone.
  */
 export function PillClock({
   value,
@@ -370,107 +381,115 @@ export function PillClock({
   breathe?: boolean;
   accessibilityLabel: string;
 }) {
-  const fontSize = variant === 'count' ? 104 : 68;
-  const lineHeight = variant === 'count' ? 108 : 70;
-  /* Memoized: the pill re-renders every second, and `RollingNumber` is memoized
+  const fontSize = variant === 'count' ? 60 : 52;
+  const lineHeight = variant === 'count' ? 62 : 54;
+  /* Memoized: the bar re-renders every second, and `RollingNumber` is memoized
      on its props — an inline style re-rendered all forty of its digit `Text`s. */
   const clockStyle = useMemo(
-    () => ({ fontSize, letterSpacing: -2.5, fontWeight: '600' as const, color: tone.clock }),
+    () => ({ ...numFont(800), fontSize, letterSpacing: -1.5, color: tone.clock }),
     [fontSize, tone.clock],
   );
-  return (
-    <View style={{ marginTop: 6, marginBottom: 12, alignSelf: 'flex-start' }}>
-      {variant === 'clock' ? (
-        <RollingNumber
-          value={String(value)}
-          lineHeight={lineHeight}
-          accessibilityLabel={accessibilityLabel}
-          style={clockStyle}
-        />
-      ) : (
-        <Text
-          accessibilityLabel={accessibilityLabel}
-          allowFontScaling={false}
-          numberOfLines={1}
-          style={{
-            fontSize,
-            lineHeight,
-            letterSpacing: -2.5,
-            fontWeight: '600',
-            fontVariant: ['tabular-nums'],
-            color: tone.clock,
-          }}
-        >
-          {value}
-        </Text>
-      )}
-    </View>
+  return variant === 'clock' ? (
+    <RollingNumber
+      value={String(value)}
+      lineHeight={lineHeight}
+      accessibilityLabel={accessibilityLabel}
+      style={clockStyle}
+    />
+  ) : (
+    <Text
+      accessibilityLabel={accessibilityLabel}
+      allowFontScaling={false}
+      numberOfLines={1}
+      style={{ ...clockStyle, lineHeight }}
+    >
+      {value}
+    </Text>
   );
 }
 
 /**
- * One control chip on the card: 44 tall, a glass pill, 15 / 600 text. `flex`
- * shares the row (`+15 s`, `Skip`); `width` fixes it (the 52 dp pause). Sinks to
- * 0.9 under the finger — the card is read from across a gym, and the press has
- * to be visible from there too.
+ * One labelled control on the bar: 64 tall, radius 18, 16 / 600. `flex` shares
+ * the row; `emphasis` is the one control you most likely want — `ink` (a light
+ * fill: `Skip`, `Start now`), `gradient` (it logs: `Done`) or `danger` (it stops a
+ * chain: `Stop rounds`). Sinks to 0.9 under the finger: the bar is read from
+ * across a gym, and the press has to be visible from there too.
  */
 export function PillControl({
   onPress,
   tone,
+  label,
   accessibilityLabel,
-  flex = false,
-  width,
-  children,
+  flex = 1,
+  emphasis,
 }: {
   onPress: () => void;
   tone: PillTone;
-  accessibilityLabel: string;
-  flex?: boolean;
-  width?: number;
-  children: ReactNode;
+  label: string;
+  accessibilityLabel?: string;
+  flex?: number;
+  emphasis?: 'ink' | 'gradient' | 'danger';
 }) {
   const press = usePressScale(0.9);
+  const final = tone === FINAL;
+  const fill = final
+    ? tone.chipFill
+    : emphasis === 'ink'
+      ? palette.ink
+      : emphasis === 'danger'
+        ? dangerTint.fill
+        : emphasis === 'gradient'
+          ? undefined
+          : chip;
+  const ink = final
+    ? tone.primary
+    : emphasis === 'ink' || emphasis === 'gradient'
+      ? onFill
+      : palette.ink;
   return (
     <Pressable
       onPress={onPress}
       onPressIn={press.onPressIn}
       onPressOut={press.onPressOut}
-      hitSlop={6}
+      hitSlop={4}
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      style={flex ? { flex: 1 } : undefined}
+      accessibilityLabel={accessibilityLabel ?? label}
+      style={{ flex }}
     >
       <Animated.View
         style={{
-          height: 44,
-          width,
-          paddingHorizontal: width ? 0 : 14,
-          borderRadius: 9999,
+          height: 64,
+          borderRadius: 18,
           overflow: 'hidden',
-          backgroundColor: tone.chipFill,
-          borderWidth: 1,
+          backgroundColor: fill,
+          borderWidth: final ? 1 : 0,
           borderColor: tone.chipBorder,
           alignItems: 'center',
           justifyContent: 'center',
-          flexDirection: 'row',
+          paddingHorizontal: 6,
           transform: press.style.transform,
         }}
       >
-        {tone.chipFill && tone !== FINAL ? (
-          <SpecularEdge color="rgba(236,241,238,0.12)" radius={9999} />
+        {emphasis === 'gradient' && !final ? (
+          <LinearGradient
+            {...gradientFill()}
+            style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+          />
         ) : null}
-        {typeof children === 'string' ? (
-          <Text
-            maxFontSizeMultiplier={1.3}
-            numberOfLines={1}
-            style={{ color: tone.primary, fontSize: 15, fontWeight: '600' }}
-            className="tabular-nums"
-          >
-            {children}
-          </Text>
-        ) : (
-          children
-        )}
+        <Text
+          maxFontSizeMultiplier={1.2}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.8}
+          className={emphasis === 'danger' && !final ? 'text-danger' : undefined}
+          style={{
+            ...(emphasis ? uiFont(700) : numFont(600)),
+            fontSize: 16,
+            ...(emphasis === 'danger' && !final ? null : { color: ink }),
+          }}
+        >
+          {label}
+        </Text>
       </Animated.View>
     </Pressable>
   );

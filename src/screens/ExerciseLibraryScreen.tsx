@@ -1,110 +1,103 @@
 /**
- * ExerciseLibraryScreen — the library as a hierarchy you open, not a list you
- * scroll.
+ * ExerciseLibraryScreen — the library as a list you narrow, not a tree you open.
  *
  *   ┌──────────────────────────────────────────────┐
- *   │ ‹  LIBRARY                          [ Edit ] │
- *   │ ╭ Search exercises                         ╮ │
- *   │ ╭ + New exercise                           ╮ │
- *   │ RECENTLY USED                                │  ← the fastest pick, first
- *   │ ┌ Dips · Plank · Pull-ups …                ┐ │
- *   │ ALL EXERCISES                                │
- *   │ ┌──────────────────────────────────────────┐ │
- *   │ │ PUSH                            12    ⌄  │ │  ← cluster
- *   │ │   CHEST                          3    ⌄  │ │  ← muscle group
- *   │ │     + Add exercise to chest              │ │  ← first, always in reach
- *   │ │     Inclined dumbbell press              │ │  ← exercise (a bin in Edit)
- *   │ │     Dips                                 │ │
- *   │ │     Pec flies                            │ │
- *   │ │   SHOULDERS                      4    ›  │ │
- *   │ │   TRICEPS                        5    ›  │ │
- *   │ │ PULL                            18    ›  │ │
- *   │ │ LEGS                             6    ›  │ │
- *   │ │ CORE                             4    ›  │ │
- *   │ │ CARDIO                           2    ›  │ │
- *   │ └──────────────────────────────────────────┘ │
+ *   │ ( ‹ Back )                    ( Edit list )  │
+ *   │ Exercise library                             │
+ *   │ Search exercises                             │  ← a visible label
+ *   │ ╭ Name, muscle or equipment                ╮ │
+ *   │ ( ✓ All ) ( Push ) ( Pull ) ( Legs ) …       │  ← fill + ✓ when selected
+ *   │ Recently used  ( Dips ) ( Bench press ) …    │
+ *   │ Push                                    12   │
+ *   │ Bench press              80 kg × 6       ›   │  ← last top set, then ›
+ *   │ Chest · Weight & reps                        │
+ *   │ ╭──────────── + Create exercise ───────────╮ │  ← pinned
  *   └──────────────────────────────────────────────┘
  *
- * TWO MODES, ONE RULE: BROWSING IS A TREE, SEARCHING IS FLAT.
+ * TWO MODES, ONE RULE: BROWSING IS NARROWED BY A CHIP, SEARCHING IS FLAT.
  *
- * With no query the library is push / pull / legs, then the muscles inside, then
- * the movements — because the question being asked is "what have I got for chest
- * day", and the answer is a shape, not a list. Five collapsed rows show the whole
- * library at a glance and reach any exercise in two taps. The moment a query
- * exists the question changes to "where is the plank", which has one answer, and
- * a hierarchy between you and it is furniture. Same data, two questions, two
- * layouts.
+ * 4.0 browsed a two-level disclosure tree. 4.1 shows the list and puts the
+ * library's own grouping — push, pull, legs, core, cardio, skill — in a row of
+ * chips above it (`lib/libraryList.ts` says why, and why the chip lives in the
+ * shell's `expanded` set). A selected cluster lists its muscle groups, each
+ * starting with `Add exercise to <muscle>`: creating from inside `chest` files
+ * the new exercise under `chest` without picking the muscle twice, so a group
+ * with nothing in it is still drawn — it is a destination, not dead space. The
+ * moment a query exists the question is "where is the plank", and the answer is
+ * one flat ranked list with `Create “<query>”` above it.
  *
- * WHY EMPTY GROUPS ARE STILL DRAWN: every muscle group carries its own
- * `+ Add exercise`, and that row is the whole reason the tree exists rather than
- * a filter. Creating from inside `chest` files the new exercise under `chest`
- * without the user picking a muscle twice — so a group with nothing in it is a
- * destination, not dead space. A `chest` that disappears because you own no chest
- * exercises is a `chest` you cannot add one to.
+ * EVERY ROW ENDS WITH › and says what you did last time (`80 kg × 6`, or "Not
+ * done yet"). It opens what it opened before — the exercise's history from the
+ * library, the pick from the picker.
  *
- * DELETE IS A MODE, AND IT ASKS (U15). Every row used to carry a `−`, and in a
- * list you are PICKING from a minus reads as "deselect" — on the screen titled
- * `Add exercise`, the one mark beside the thing you came to add was the one that
- * removes it from everywhere. So rows only pick, and `Manage` in the header turns
- * the screen into the other thing: each row shows a bin, a tap on the row picks
- * nothing, and the header says `Done editing`. The rule is `exerciseRowControls`
- * in `lib/discoverability.ts`. Rejected: hiding the `−` in the picker only and
- * keeping it in the library (one screen, two habits), and swipe-to-delete (a
- * gesture with no mark — the thing U11 removes elsewhere).
+ * DELETE IS A MODE, AND IT ASKS (U15). In a list you are PICKING from, a mark
+ * beside each row reads as "deselect", so rows only pick, and `Edit list` turns
+ * the screen into the other thing: each row ends in a labelled `Delete` instead
+ * of ›, a tap on the row picks nothing, and the header says `Done editing`. The
+ * rule is `exerciseRowControls` in `lib/discoverability.ts`. It never deletes on
+ * the tap: the confirmation is the parent's, because deleting an exercise also
+ * edits every routine holding it — a sentence the parent can write and this
+ * screen cannot.
  *
- * It never deletes on the tap: the confirmation is the parent's, because deleting
- * an exercise also edits every routine holding it, and that is a sentence the
- * parent can write and this screen cannot. That is also why it is a confirm and
- * not an Undo toast — the routines it reaches into are not this screen's to put
- * back.
- *
- * The micro line under each name is the exercise's SHAPE — which inputs it will
- * render when you log it. `KG · REPS · ADDED BODYWEIGHT` tells you you'll get a
- * weight cell and a reps cell, and that the weight is what's on the belt rather
- * than the whole load; `TIME · COUNTDOWN` tells you picking this gets you a clock
- * that runs to zero. That is the only thing worth saying about an exercise in a
- * list, and it is the thing people actually get wrong when they pick one. The
- * muscles are said by the group above it instead of being repeated on every row.
+ * `Create exercise` is the one primary action, pinned at the foot like every
+ * screen's (it was a `+ New exercise` row at the top of the list).
  */
 
 import { memo, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { Pressable } from '../components/Pressable';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ScreenHeader } from '../components/ScreenHeader';
+import { BubblePressable } from '../components/bubbles';
 import { Icon } from '../components/Icon';
-import { pressedStyle, Reveal } from '../components/motion';
+import { switcherBack } from '../components/LibrarySwitch';
+import { pressedStyle } from '../components/motion';
+import { FieldWell, PrimaryButton, SelectChip } from '../components/primitives';
+import { RowPill } from '../components/ReorderRow';
 import { FADE_ON, RunningText } from '../components/RunningText';
-import { FieldWell, Kicker, ListCard, Separator } from '../components/primitives';
-import { useLanguage, usePlural, useT } from '../hooks/useT';
+import { ScreenHeader } from '../components/ScreenHeader';
+import { usePlural, useT } from '../hooks/useT';
 import { exerciseRowControls } from '../lib/discoverability';
-import { describeShape } from '../lib/exerciseShape';
-import { buildMuscleTree, clusterLabel, muscleLabel } from '../lib/muscles';
-import { palette } from '../theme/tokens';
-import type { Exercise, ID, MuscleGroup } from '../types/models';
+import { numFont, uiFont } from '../lib/fonts';
+import {
+  exerciseMeta,
+  filterFromExpanded,
+  formatTopSet,
+  lastTopSets,
+  togglesToSelect,
+  type LibraryFilter,
+  type TopSet,
+} from '../lib/libraryList';
+import { CLUSTERS, buildMuscleTree, clusterLabel, muscleLabel } from '../lib/muscles';
+import { useSettings } from '../state/settingsStore';
+import { useWorkoutHistory } from '../state/workoutHistoryStore';
+import { ctaSlot, palette } from '../theme/tokens';
+import type { Exercise, ID, MuscleGroup, UnitSystem } from '../types/models';
 
-/* Disclosure keys are strings so one Set can hold both levels of the tree. */
+/* Disclosure keys, kept: the shell's `expanded` set still holds the chip as a cluster key. */
 export const clusterKey = (cluster: string) => `cluster:${cluster}`;
 export const muscleKey = (muscle: string) => `muscle:${muscle}`;
-const UNFILED_KEY = 'cluster:unfiled';
 
 interface ExerciseLibraryScreenProps {
   query: string;
-  /** The whole live library. Browse mode builds its own tree from this. */
+  /** The whole live library. Browse mode builds its own sections from this. */
   exercises: Exercise[];
   /** `exercises` narrowed by `query` and ranked. Only used while searching. */
   matches: Exercise[];
   recentlyUsed: Exercise[];
-  /** Which clusters and muscle groups are open. Held by the parent so it
-   *  survives a trip to the create screen and back. */
+  /**
+   * Held by the parent so it survives a trip to the create screen and back.
+   * Since 4.1 it carries the selected chip (a cluster key) — `lib/libraryList.ts`.
+   */
   expanded: ReadonlySet<string>;
   onToggleExpanded: (key: string) => void;
   /** Absent when the library is a tab root rather than a pushed picker. */
   onBack?: () => void;
   /**
-   * Header label. Defaults to `Library` as a tab root and `Add exercise` as a
-   * picker; a caller with a more specific destination says so ("Add to workout"),
-   * because what a tap will DO is the one thing a picker has to be clear about.
+   * The picker's title. Defaults to `Add exercise` as a picker; a caller with a
+   * more specific destination says so ("Add to workout"). Ignored when the
+   * screen is the library reached from Routines (`switcher`): that one is
+   * `Exercise library`.
    */
   kicker?: string;
   onChangeQuery: (query: string) => void;
@@ -113,11 +106,12 @@ interface ExerciseLibraryScreenProps {
   onCreate: (name: string, muscle?: MuscleGroup) => void;
   onDelete: (exercise: Exercise) => void;
   /**
-   * Under the header — the `Routines | Exercises` switch when this is the
-   * exercises half of the Routines tab (U23, 4.0). Absent in the picker.
+   * The Routines screen's `LibrarySwitch` when this is the library reached from
+   * it. Not drawn here since 4.1; it supplies the Back that returns to the list
+   * (`switcherBack`).
    */
   switcher?: ReactNode;
-  /** The scroll's foot — clear of the nav pill when this is the tab's half. */
+  /** The scroll's foot — at least clear of the pinned `Create exercise`. */
   footInset?: number;
 }
 
@@ -138,56 +132,88 @@ export function ExerciseLibraryScreen({
   footInset = 40,
 }: ExerciseLibraryScreenProps) {
   const t = useT();
+  const counted = usePlural();
+  const insets = useSafeAreaInsets();
   /* Local: leaving the screen ends the mode, which is what a mode should do. */
   const [editing, setEditing] = useState(false);
   const controls = exerciseRowControls(editing);
   /*
    * The rows' two handlers, stable across renders so `ExerciseRow` can be
    * memoized: the query lives in the shell, so every keystroke re-rendered every
-   * matching row — name marquee, shape line and all — to type one letter. The
-   * shell's own handlers are fresh on each of its renders, hence the ref.
+   * matching row to type one letter. The shell's handlers are fresh on each of
+   * its renders, hence the ref.
    */
   const rowActions = useRef({ onPick, onDelete });
   rowActions.current = { onPick, onDelete };
   const pickRow = useCallback((id: ID) => rowActions.current.onPick(id), []);
   const deleteRow = useCallback((exercise: Exercise) => rowActions.current.onDelete(exercise), []);
-  const counted = usePlural();
-  const lang = useLanguage();
+
   const trimmed = query.trim();
+  const filter = filterFromExpanded(expanded);
   const { clusters, unfiled } = useMemo(() => buildMuscleTree(exercises), [exercises]);
+  const workouts = useWorkoutHistory((s) => s.workouts);
+  const tops = useMemo(() => lastTopSets(workouts), [workouts]);
+  const unitSystem = useSettings((s) => s.unitSystem);
+
+  const select = (next: LibraryFilter) => {
+    for (const key of togglesToSelect(expanded, next)) onToggleExpanded(key);
+  };
+
+  const fromRoutines = switcher != null;
+  const back = switcherBack(switcher) ?? onBack;
+  const title = editing
+    ? t('Editing the library')
+    : fromRoutines || !onBack
+      ? t('Exercise library')
+      : (kicker ?? t('Add exercise'));
+
+  const ctaBottom = insets.bottom + ctaSlot.bottomPushed;
+  const rowProps = {
+    unitSystem,
+    onPick: controls.pick ? pickRow : undefined,
+    onDelete: controls.remove ? deleteRow : undefined,
+  };
+  const rows = (list: readonly Exercise[]) =>
+    list.map((exercise) => (
+      <ExerciseRow key={exercise.id} exercise={exercise} top={tops[exercise.id]} {...rowProps} />
+    ));
+  const exerciseCount = (count: number) =>
+    t('{count} {exercises}', {
+      count,
+      exercises: counted(count, { one: t('exercise'), many: t('exercises') }),
+    });
 
   return (
     <View className="flex-1 bg-bg">
-      {/* No hairline under the header: the search field below is its own surface,
-          and two rules 16 apart read as a mistake. */}
       <ScreenHeader
-        kicker={
-          editing
-            ? t('Editing the library')
-            : (kicker ?? (onBack ? t('Add exercise') : t('Library')))
-        }
+        kicker={title}
         kickerTone={editing ? 'green' : 'faint'}
-        onBack={onBack}
+        onBack={back}
         action={
           exercises.length > 0 || editing
             ? editing
               ? { label: t('Done editing'), onPress: () => setEditing(false) }
-              : /* `Manage` (#17): `Edit` promised editing an exercise, and what
-                   it opens is the delete mode for the whole list. */
-                { label: t('Manage'), tone: 'muted', onPress: () => setEditing(true) }
+              : { label: t('Edit list'), tone: 'muted', onPress: () => setEditing(true) }
             : undefined
         }
-        bordered={false}
-      >
-        {switcher}
-      </ScreenHeader>
+      />
 
-      <View className="mx-lg mb-md">
+      <View style={{ marginHorizontal: 20, marginBottom: 12 }}>
+        <Text
+          style={{
+            ...uiFont(400),
+            fontSize: 13,
+            lineHeight: 18,
+            marginBottom: 6,
+            color: palette.inkMuted,
+          }}
+        >
+          {t('Search exercises')}
+        </Text>
         <FieldWell
           value={query}
           size="body"
-          shape="pill"
-          placeholder={t('Search exercises, muscles, days')}
+          placeholder={t('Name, muscle or equipment')}
           onChangeText={onChangeQuery}
           accessibilityLabel={t('Search exercises')}
         />
@@ -195,378 +221,328 @@ export function ExerciseLibraryScreen({
 
       <ScrollView
         className="flex-1"
-        contentContainerStyle={{ paddingBottom: footInset }}
+        contentContainerStyle={{
+          paddingHorizontal: 20,
+          paddingBottom: Math.max(footInset, ctaBottom + ctaSlot.height + 32),
+        }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Browsing must not be a dead end for someone who doesn't yet know which
-            muscle their new movement belongs to. The in-group rows are the fast
-            path; this is the one that asks. Top of the list, not
-            under it: below five clusters it was off-screen the moment one opened. */}
         {trimmed ? null : (
-          <Pressable
-            onPress={() => onCreate('')}
-            accessibilityRole="button"
-            accessibilityLabel={t('New exercise')}
-            style={pressedStyle}
-            className="mx-lg mb-md h-row flex-row items-center justify-center rounded-surface border border-hairline bg-surface-alt"
+          <View
+            accessibilityRole="radiogroup"
+            accessibilityLabel={t('Filter by muscle group')}
+            style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 6 }}
           >
-            <Icon name="plus" size={14} color={palette.greenBright} />
-            <Text className="ml-sm text-label font-medium text-green-bright">
-              {t('New exercise')}
-            </Text>
-          </Pressable>
+            <SelectChip
+              label={t('All')}
+              selected={filter === 'all'}
+              onPress={() => select('all')}
+            />
+            {CLUSTERS.map((cluster) => (
+              <SelectChip
+                key={cluster}
+                label={clusterLabel(cluster)}
+                selected={filter === cluster}
+                onPress={() => select(cluster)}
+              />
+            ))}
+          </View>
         )}
 
-        {/* RECENTLY USED, ABOVE THE TREE. It is the fastest pick on the screen —
-            most sessions re-add something from last time — and under five
-            clusters it was the one list nobody scrolled down to. Not while
-            searching (the ranked matches are the answer then) and not while
-            editing: it is a list of shortcuts to PICK, and edit mode picks
-            nothing. */}
+        {/* RECENTLY USED, ABOVE THE LIST: the fastest pick on the screen. Not
+            while searching (the ranked matches are the answer then) and not
+            while editing — it is a list of shortcuts to PICK. */}
         {recentlyUsed.length > 0 && !editing && !trimmed ? (
-          <>
-            <Kicker className="mx-lg mb-sm mt-md">{t('Recently used')}</Kicker>
-            <ListCard className="mx-lg mb-xl">
-              {recentlyUsed.map((exercise, index) => (
-                <View key={exercise.id}>
-                  {index > 0 ? <Separator /> : null}
-                  <Pressable
-                    onPress={() => onPick(exercise.id)}
-                    accessibilityRole="button"
-                    accessibilityLabel={exercise.name}
-                    style={pressedStyle}
-                    className="h-row flex-row items-center px-lg"
+          <View style={{ marginBottom: 18 }}>
+            <Text
+              style={{
+                ...uiFont(400),
+                fontSize: 13,
+                lineHeight: 18,
+                marginBottom: 6,
+                color: palette.inkMuted,
+              }}
+            >
+              {t('Recently used')}
+            </Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {recentlyUsed.map((exercise) => (
+                <BubblePressable
+                  key={exercise.id}
+                  onPress={() => onPick(exercise.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel={exercise.name}
+                  style={(state) => [
+                    pressedStyle(state),
+                    {
+                      height: 44,
+                      paddingHorizontal: 14,
+                      borderRadius: 22,
+                      borderWidth: 1,
+                      borderColor: 'rgba(236,241,238,0.12)',
+                      justifyContent: 'center',
+                      maxWidth: '100%',
+                    },
+                  ]}
+                >
+                  <Text
+                    numberOfLines={1}
+                    style={{ ...uiFont(500), fontSize: 14, color: palette.ink }}
                   >
-                    <Text numberOfLines={1} className="flex-1 text-body font-medium text-ink">
-                      {exercise.name}
-                    </Text>
-                  </Pressable>
-                </View>
+                    {exercise.name}
+                  </Text>
+                </BubblePressable>
               ))}
-            </ListCard>
-            <Kicker className="mx-lg mb-sm">{t('All exercises')}</Kicker>
-          </>
+            </View>
+          </View>
         ) : null}
 
         {trimmed ? (
-          /* Searching: one flat, ranked list. */
           <>
-            {/* Creating from the query names the exercise from what you typed. The
-                moment you learn the thing you want doesn't exist is the moment
-                you're looking at the empty result, so the door is right here — and above
-                the matches, not under them, where a long partial-match list pushed it
+            {/* Creating from the query names the exercise from what you typed —
+                above the matches, where a long partial-match list cannot push it
                 off-screen. */}
-            <Pressable
+            <ActionRow
+              label={t('Create “{name}”', { name: trimmed })}
               onPress={() => onCreate(trimmed)}
-              accessibilityRole="button"
-              accessibilityLabel={t('Create “{name}”', { name: trimmed })}
-              style={pressedStyle}
-              className="mx-lg mb-md h-row flex-row items-center rounded-surface border border-hairline bg-surface-alt px-lg"
-            >
-              <Icon name="plus" size={14} color={palette.greenBright} />
-              {/* One line, shrinking: the row is a fixed `h-row`, and a long query
-                  ran straight out of the pill's right edge. */}
-              <Text numberOfLines={1} className="ml-md flex-1 text-body font-medium text-ink">
-                {t('Create “{name}”', { name: trimmed })}
-              </Text>
-            </Pressable>
-            <Kicker className="mx-lg mb-sm mt-sm">
-              {t('{count} {matches}', {
+            />
+            <SectionHeading
+              title={t('{count} {matches}', {
                 count: matches.length,
-                // `few` is Russian's own third form, so it is the Russian word.
-                matches: counted(matches.length, {
-                  one: t('match'),
-                  few: 'совпадения',
-                  many: t('matches'),
-                }),
+                matches: counted(matches.length, { one: t('match'), many: t('matches') }),
               })}
-            </Kicker>
-            {matches.length > 0 ? (
-              <ListCard className="mx-lg">
-                {matches.map((exercise, index) => (
-                  <View key={exercise.id}>
-                    {index > 0 ? <Separator /> : null}
-                    <ExerciseRow
-                      exercise={exercise}
-                      indent={0}
-                      onPick={controls.pick ? pickRow : undefined}
-                      onDelete={controls.remove ? deleteRow : undefined}
-                    />
-                  </View>
-                ))}
-              </ListCard>
-            ) : null}
+            />
+            {rows(matches)}
           </>
-        ) : (
-          /* Browsing: the tree. */
-          <ListCard className="mx-lg">
-            {clusters.map((node, index) => {
-              const open = expanded.has(clusterKey(node.cluster));
-              return (
+        ) : filter === 'all' ? (
+          <>
+            {clusters
+              .filter((node) => node.total > 0)
+              .map((node) => (
                 <View key={node.cluster}>
-                  {index > 0 ? <Separator inset={0} /> : null}
-
-                  <DisclosureRow
-                    label={clusterLabel(node.cluster, lang)}
-                    count={node.total}
-                    open={open}
-                    indent={0}
-                    onPress={() => onToggleExpanded(clusterKey(node.cluster))}
+                  <SectionHeading
+                    title={clusterLabel(node.cluster)}
+                    meta={exerciseCount(node.total)}
                   />
-
-                  {open ? (
-                    <Reveal>
-                      {node.groups.map((group) => {
-                        const groupOpen = expanded.has(muscleKey(group.muscle));
-                        return (
-                          <View key={group.muscle}>
-                            <Separator inset={16} />
-                            <DisclosureRow
-                              label={muscleLabel(group.muscle, lang)}
-                              count={group.exercises.length}
-                              open={groupOpen}
-                              indent={1}
-                              onPress={() => onToggleExpanded(muscleKey(group.muscle))}
-                            />
-
-                            {groupOpen ? (
-                              <Reveal>
-                                {/* First, not last: in a long group the footer
-                                    sat below the fold, so the one action the
-                                    tree exists for was the hardest to reach. */}
-                                <Separator inset={40} />
-                                <AddToGroupRow
-                                  muscle={group.muscle}
-                                  onPress={() => onCreate('', group.muscle)}
-                                />
-
-                                {group.exercises.map((exercise) => (
-                                  <View key={exercise.id}>
-                                    <Separator inset={40} />
-                                    <ExerciseRow
-                                      exercise={exercise}
-                                      indent={2}
-                                      onPick={controls.pick ? pickRow : undefined}
-                                      onDelete={controls.remove ? deleteRow : undefined}
-                                    />
-                                  </View>
-                                ))}
-                              </Reveal>
-                            ) : null}
-                          </View>
-                        );
-                      })}
-                    </Reveal>
-                  ) : null}
+                  {rows(node.groups.flatMap((group) => group.exercises))}
                 </View>
-              );
-            })}
-
-            {/* Exercises with no muscles set — every one created before the
-                library had a hierarchy. Listed, not hidden: an exercise you
+              ))}
+            {/* Exercises with no muscles set. Listed, not hidden: an exercise you
                 cannot find is worse than one filed under nothing. */}
             {unfiled.length > 0 ? (
               <View>
-                <Separator inset={0} />
-                <DisclosureRow
-                  label={t('Unfiled')}
-                  count={unfiled.length}
-                  open={expanded.has(UNFILED_KEY)}
-                  indent={0}
-                  onPress={() => onToggleExpanded(UNFILED_KEY)}
-                />
-                {expanded.has(UNFILED_KEY) ? (
-                  <Reveal>
-                    {unfiled.map((exercise) => (
-                      <View key={exercise.id}>
-                        <Separator inset={16} />
-                        <ExerciseRow
-                          exercise={exercise}
-                          indent={1}
-                          onPick={controls.pick ? pickRow : undefined}
-                          onDelete={controls.remove ? deleteRow : undefined}
-                        />
-                      </View>
-                    ))}
-                  </Reveal>
-                ) : null}
+                <SectionHeading title={t('Unfiled')} meta={exerciseCount(unfiled.length)} />
+                {rows(unfiled)}
               </View>
             ) : null}
-          </ListCard>
+          </>
+        ) : (
+          clusters
+            .filter((node) => node.cluster === filter)
+            .flatMap((node) => node.groups)
+            .map((group) => (
+              <View key={group.muscle}>
+                <SectionHeading
+                  title={muscleLabel(group.muscle)}
+                  meta={exerciseCount(group.exercises.length)}
+                />
+                {/* First, not last: in a long group the footer sat below the fold. */}
+                {editing ? null : (
+                  <ActionRow
+                    label={t('Add exercise to {muscle}', {
+                      muscle: muscleLabel(group.muscle).toLowerCase(),
+                    })}
+                    onPress={() => onCreate('', group.muscle)}
+                  />
+                )}
+                {rows(group.exercises)}
+              </View>
+            ))
         )}
       </ScrollView>
+
+      {/* THE ONE PRIMARY ACTION, pinned where every screen keeps it. */}
+      <LinearGradient
+        pointerEvents="none"
+        colors={['rgba(6,8,7,0)', palette.bg, palette.bg]}
+        locations={[0, 0.3, 1]}
+        style={{
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: ctaBottom + ctaSlot.height + 26,
+        }}
+      />
+      <View
+        style={{ position: 'absolute', left: ctaSlot.side, right: ctaSlot.side, bottom: ctaBottom }}
+      >
+        <PrimaryButton label={t('Create exercise')} icon="plus" onPress={() => onCreate('')} />
+      </View>
     </View>
   );
 }
 
 /* ------------------------------------------------------------------ */
 
-/** Left padding per depth: cluster 16, muscle 32, exercise 48. */
-const INDENT = ['pl-lg', 'pl-[32px]', 'pl-[48px]'] as const;
-
-/**
- * A collapsible header row — one for clusters, one for muscle groups.
- *
- * Both levels use the same component and differ only in indent and type size, so
- * the tree reads as one control rather than two that resemble each other. The
- * chevron points DOWN when open and RIGHT when closed, which is the only
- * convention for this that nobody has to be taught.
- *
- * The count is on the row rather than inside the section, because it is the whole
- * value of the collapsed state: `TRICEPS 5` answers "have I got triceps work"
- * without opening anything.
- */
-function DisclosureRow({
-  label,
-  count,
-  open,
-  indent,
-  onPress,
-}: {
-  label: string;
-  count: number;
-  open: boolean;
-  indent: 0 | 1;
-  onPress: () => void;
-}) {
-  const t = useT();
-  const counted = usePlural();
-  const isCluster = indent === 0;
-
+/** A section's 17 px heading, with a meta count at its right. */
+function SectionHeading({ title, meta }: { title: string; meta?: string }) {
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityState={{ expanded: open }}
-      accessibilityLabel={`${label}, ${t('{count} {exercises}', {
-        count,
-        // `few` is Russian's own third form, so it is the Russian word.
-        exercises: counted(count, {
-          one: t('exercise'),
-          few: 'упражнения',
-          many: t('exercises'),
-        }),
-      })}`}
-      style={pressedStyle}
-      className={[
-        'h-row flex-row items-center pr-lg',
-        INDENT[indent],
-        // The open cluster lifts onto surface-alt so the eye can find where the
-        // section it is reading actually begins.
-        open && isCluster ? 'bg-surface-alt' : '',
-      ].join(' ')}
+    <View
+      style={{
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'baseline',
+        marginTop: 14,
+        paddingBottom: 4,
+      }}
     >
       <Text
-        numberOfLines={1}
-        className={[
-          'flex-1 uppercase',
-          // Cluster at Label, muscle at Micro: one step of type size is enough to
-          // read as a level, and the app has no third uppercase size to spend.
-          isCluster
-            ? 'text-label font-semibold text-ink'
-            : 'text-micro font-semibold text-ink-muted',
-        ].join(' ')}
+        accessibilityRole="header"
+        style={{ ...uiFont(600), fontSize: 17, lineHeight: 22, color: palette.ink }}
       >
-        {label}
+        {title}
       </Text>
-
-      <Text className="ml-md text-label font-medium tabular-nums text-ink-faint">{count}</Text>
-
-      <View className="ml-md w-[16px] items-center">
-        <Icon
-          name={open ? 'chevron-down' : 'chevron-right'}
-          size={16}
-          color={open ? palette.greenBright : palette.inkFaint}
-        />
-      </View>
-    </Pressable>
+      {meta ? (
+        <Text style={{ ...uiFont(400), fontSize: 13, color: palette.inkMuted }}>{meta}</Text>
+      ) : null}
+    </View>
   );
 }
 
 /**
- * One exercise: name and shape — and, in edit mode only, a bin that asks.
- *
- * Which of the two it offers is `exerciseRowControls`: a row picks or deletes,
- * never both. The bin is 44 wide and sits hard against the right edge.
+ * `+ Add exercise to chest` / `+ Create “plank”` — a row that MAKES something,
+ * in the accent, with its plus. Naming the group is the promise that the new
+ * exercise lands HERE rather than wherever the create screen defaults to.
+ */
+function ActionRow({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <BubblePressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={(state) => [
+        pressedStyle(state),
+        {
+          minHeight: 52,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 8,
+          borderBottomWidth: 1,
+          borderBottomColor: palette.hairline,
+        },
+      ]}
+    >
+      <Icon name="plus" size={16} color={palette.greenBright} />
+      <Text
+        numberOfLines={1}
+        style={{ ...uiFont(600), fontSize: 15, flex: 1 }}
+        className="text-acc"
+      >
+        {label}
+      </Text>
+    </BubblePressable>
+  );
+}
+
+/**
+ * One exercise: name, plain meta line, last top set, ›. In edit mode the row
+ * picks nothing and ends in a labelled `Delete` that asks (`onDelete`).
  */
 const ExerciseRow = memo(function ExerciseRow({
   exercise,
-  indent,
+  top,
+  unitSystem,
   onPick,
   onDelete,
 }: {
   exercise: Exercise;
-  indent: 0 | 1 | 2;
+  top: TopSet | undefined;
+  unitSystem: UnitSystem;
   /** Absent in edit mode: the row picks nothing while it is a delete list. */
   onPick?: (id: ID) => void;
   /** Present in edit mode only (U15). */
   onDelete?: (exercise: Exercise) => void;
 }) {
   const t = useT();
-  const lang = useLanguage();
-  const shape = describeShape(exercise, lang);
+  const meta = exerciseMeta(exercise);
+  const last = formatTopSet(top, exercise, unitSystem);
 
   return (
-    <View className={['h-row-lg flex-row items-center pr-xs', INDENT[indent]].join(' ')}>
-      <Pressable
+    <View
+      style={{
+        minHeight: 64,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        borderBottomWidth: 1,
+        borderBottomColor: palette.hairline,
+      }}
+    >
+      <BubblePressable
         onPress={onPick ? () => onPick(exercise.id) : undefined}
         disabled={!onPick}
         accessibilityRole={onPick ? 'button' : 'text'}
-        accessibilityLabel={`${exercise.name}. ${shape}.`}
-        className="flex-1 justify-center"
-        style={(state) => [pressedStyle(state), { minWidth: 0 }]}
+        accessibilityLabel={[exercise.name, meta, last ?? t('Not done yet')].join('. ')}
+        style={(state) => [
+          pressedStyle(state),
+          {
+            flex: 1,
+            minWidth: 0,
+            minHeight: 64,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 12,
+          },
+        ]}
       >
-        <RunningText
-          text={exercise.name}
-          fadeColor={FADE_ON.card}
-          className="text-body font-medium text-ink"
-        />
-        <Text
-          numberOfLines={1}
-          className="mt-[2px] text-micro font-semibold uppercase text-ink-faint"
-        >
-          {shape}
-        </Text>
-      </Pressable>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <RunningText
+            text={exercise.name}
+            fadeColor={FADE_ON.page}
+            style={{ ...uiFont(500), fontSize: 15, lineHeight: 20, color: palette.ink }}
+          />
+          {meta ? (
+            <Text
+              numberOfLines={1}
+              style={{
+                ...uiFont(400),
+                fontSize: 13,
+                lineHeight: 18,
+                marginTop: 2,
+                color: palette.inkMuted,
+              }}
+            >
+              {meta}
+            </Text>
+          ) : null}
+        </View>
+        {onDelete ? null : (
+          <>
+            <Text
+              numberOfLines={1}
+              style={
+                last
+                  ? { ...numFont(600), fontSize: 15, color: palette.inkSecondary }
+                  : { ...uiFont(400), fontSize: 13, color: palette.inkFaint }
+              }
+            >
+              {last ?? t('Not done yet')}
+            </Text>
+            <Icon name="chevron-right" size={16} color={palette.inkFaint} />
+          </>
+        )}
+      </BubblePressable>
 
       {onDelete ? (
-        <Pressable
+        <RowPill
+          label={t('Delete')}
+          spoken={t('Delete {name}', { name: exercise.name })}
           onPress={() => onDelete(exercise)}
-          hitSlop={6}
-          accessibilityRole="button"
-          accessibilityLabel={t('Delete {name}', { name: exercise.name })}
-          style={pressedStyle}
-          className="h-hit w-hit items-center justify-center rounded-pill border border-hairline"
-        >
-          <Icon name="trash" size={17} color={palette.inkMuted} />
-        </Pressable>
+          tone="danger"
+        />
       ) : null}
     </View>
   );
 });
-
-/**
- * `+ Add exercise to chest` — the first row of an open muscle group.
- *
- * Naming the group in the label is not redundancy: this row is what makes the
- * tree worth navigating instead of filtering, and the label is the promise that
- * the exercise will land HERE rather than wherever the create screen defaults to.
- */
-function AddToGroupRow({ muscle, onPress }: { muscle: MuscleGroup; onPress: () => void }) {
-  const t = useT();
-  const lang = useLanguage();
-  const label = t('Add exercise to {muscle}', { muscle: muscleLabel(muscle, lang).toLowerCase() });
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={pressedStyle}
-      className="h-row flex-row items-center pl-[48px] pr-lg"
-    >
-      <Icon name="plus" size={14} color={palette.greenBright} />
-      <Text className="ml-sm text-label font-medium text-green-bright">{label}</Text>
-    </Pressable>
-  );
-}

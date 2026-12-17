@@ -1,55 +1,54 @@
 /**
- * SetRow — the most important 56 dp in the app.
+ * SetRow — the most important 64 dp in the app (4.1).
  *
- *   ┌──── 80 ────┬─────────┬─────────┬ 48 ┐
- *   │      [W]   │  20 kg  │ 8 reps  │ (✓)│  ← a warm-up: no number
- *   │      [1]   │  80 kg  │ 8 reps  │ (✓)│  ← up next: the lit row, the solid ✓
- *   │      [2]   │  80 kg  │ 8 reps  │ (✓)│
- *   └────────────┴─────────┴─────────┴────┘
- *   edit mode:  ⋮⋮ [1] │ 80 kg │ 8 reps │ (−)
+ *   ┌ 40 ┬─── 1fr ───┬── 62 ──┬─ 52 ─┬──── 72 ────┐
+ *   │[W] │ 40 × 10   │   40   │  10  │  Done ✓    │  ← logged warm-up: amber W, tinted row
+ *   │[3] │ 80 × 6    │   80   │   6  │ ▓▓ Log ▓▓  │  ← up next: c2 ring, gradient Log
+ *   │[4] │ 80 × 5    │   80   │   6  │    Log     │  ← later: chip Log, still one tap
+ *   │[1] │ (Start)   │        │ 1:00 │    Log     │  ← a timed set: the clock is a word
+ *   └────┴───────────┴────────┴──────┴────────────┘
  *
- * The grid is `lib/setRowLayout.ts` (80 | 1fr | 1fr | 48, gap 6), and the 2.9
- * redesign (#1) is the reason for every part of it:
+ * The grid and the three Log states are `lib/sessionRow.ts`; LAST is
+ * `lib/sessionLast.ts`. What the row itself decides:
  *
- *   • A NUMBER THAT DOES SOMETHING LOOKS LIKE IT. The set number, the weight and
- *     the reps are all WELLS (`ValueWell`) — a 40 dp sunken field with a hairline
- *     — where they used to be bare text, two of which were secretly buttons.
- *   • TAPPING WEIGHT OR REPS ALWAYS OPENS THE INLINE EDITOR — on every row, the
- *     lit up-next one included. The up-next row used to open focus mode instead,
- *     and long-pressing it did too; the row you were about to lift was the one row
- *     whose numbers you could not nudge in place, and nothing on it said so.
- *     Focus mode keeps its one labelled door (the dock's `Focus`) and no hidden
- *     ones. `lib/inlineEditor.ts` holds the rule.
- *   • THE 30 dp LEAD SLOT IS A SPACER rather than nothing, so the weight well's
- *     left edge is the same on every row. Edit mode puts the ⋮⋮ grip in it.
- *   • ONE SOLID GREEN THING PER ROW, AT MOST: the up-next row's ✓. Its row is lit
- *     (`acc` at 7 % with an `acc` edge) so the set to do next is findable at arm's
- *     length; a logged ✓ goes soft (`acc` at 14 %) because the log is history and
- *     the lit row below is what the eye should land on next.
- *   • A WARM-UP READS ONE STEP SMALLER (17 against 19) — it is a set that does
- *     not count, out of the volume and the set count, and its numbers step back
- *     with it. Its well reads `W`, and the working sets number around it: W 1 2 3.
- *   • THE ✓ IS CAUGHT, AND THE ROW FLASHES — on the transition only, so opening a
+ *   • LOG IS ONE TAP, AND A WORD. The wells are prefilled from last session, so a
+ *     set that repeats it is exactly one press of `Log` — never slower than the
+ *     4.0 ✓ it replaced, and now 72 × 52 with its name on it. Pressed again on a
+ *     logged row (`Done ✓`) it takes the set back, as the ✓ did.
+ *   • THE SET TAG IS THE DOOR TO THE SET'S TOOLS. A visible tap on `3` opens
+ *     `Move up · Move down · Remove` under the row (the card draws them). 4.0 hid
+ *     reordering behind edit mode's long-pressed ⋮⋮; nothing here needs a hold.
+ *   • A WARM-UP IS AMBER, NOT GREY. `W` in the warm-up colour inside a 1.5 dp
+ *     warm-up edge — the 4.0 muted `W` read as "disabled".
+ *   • DONE IS TINT PLUS WORDS. A logged row takes the success tint and its Log cell
+ *     says `Done ✓`: state is never colour alone.
+ *   • THE WELLS DROP THEIR UNITS. The column headers say KG and REPS once; the
+ *     wells carry only numerals, at 21 px Manrope, which is what lets the weight
+ *     well be a fixed 62. The SPOKEN labels keep the unit (`Weight 80 kg`,
+ *     `1:30 min`) — a screen reader has no column header to lean on.
+ *   • A TIMED SET'S CLOCK TAKES THE LAST CELL as a labelled `Start` / `Stop` while
+ *     the set is open, and LAST comes back once it is logged. `Log` stays: a hold
+ *     done away from the phone still logs in one tap.
+ *   • THE LOG IS CAUGHT, AND THE ROW FLASHES — on the transition only, so opening a
  *     finished card is not a light show.
- *   • A TIMED SET grows a ▶ left of the ✓ and keeps the ✓: ▶ is "run the clock",
- *     ✓ is "I did this", and a hold done away from the phone still logs in one tap.
  */
 
-import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pressable, Text, View, type ViewStyle } from 'react-native';
+import { memo, useEffect, useRef, useState } from 'react';
+import { Text, View, type ViewStyle } from 'react-native';
 
 import { commit, tap, undo } from '../lib/feedback';
 import type { DraftSet } from '../lib/draft';
 import type { Exercise, UnitSystem } from '../types/models';
+import { numFont, uiFont } from '../lib/fonts';
 import { maxLabel, showsMaxLabel } from '../lib/maxReps';
+import { countColumnWidth, logCell, SESSION_ROW, setTag } from '../lib/sessionRow';
 import { countUnitLabel, formatCount, formatWeight, unitLabel } from '../lib/units';
-import { SET_ROW, UNIT_FONT_SIZE, valueFontSize } from '../lib/setRowLayout';
 import { useLanguage, useT } from '../hooks/useT';
 
-import { palette, tint } from '../theme/tokens';
-import { Icon } from './Icon';
-import { Flash, Pop } from './motion';
-import { RemoveRowButton, ValueWell } from './primitives';
+import { chip, field, onFill, palette, radius, success, tint, warmup } from '../theme/tokens';
+import { Flash, Pop, pressedStyle } from './motion';
+import { GradientFill, ValueWell } from './primitives';
+import { Pressable } from './Pressable';
 
 export type SetField = 'weight' | 'count';
 
@@ -67,36 +66,24 @@ interface SetRowProps {
   maxTest?: boolean;
   exercise: Exercise;
   unitSystem: UnitSystem;
-  /** THE next set of the whole session. Lights the row — see the file header. */
+  /** THE next set of the whole session. Rings the row and fills its Log. */
   isUpNext?: boolean;
+  /** What this row did last session (`formatLast`), or `—`. */
+  last?: string;
   /** Which field (if any) is open in the inline editor: its well gets the outline. */
   focusedField: SetField | null;
-  /** This exercise is clock-driven: render the ▶. */
+  /** This exercise is clock-driven: the LAST cell becomes `Start`. */
   isTimed?: boolean;
-  /** The clock is running for THIS set. */
+  /** The clock is running for THIS set: `Start` reads `Stop`. */
   isTiming?: boolean;
   onFocusField: (field: SetField) => void;
   onToggleComplete: () => void;
   /** Start the clock, or — while it runs — stop it and log what it read. */
   onPressTimer?: () => void;
-  /**
-   * EDIT MODE. Present = the row is drawn as `⋮⋮ | set | weight | reps | −`: the
-   * grip takes the lead slot, the `−` (`RemoveRowButton`) takes the ✓'s, and
-   * the `−` removes THIS row. Absent everywhere outside edit mode.
-   */
-  onRemove?: () => void;
-  /**
-   * Edit mode's grip, when the card implements drag-to-reorder: a long press on
-   * the ⋮⋮ calls this. Absent = the grip is drawn as a mark only. Ignored outside
-   * edit mode.
-   */
-  onGripLongPress?: () => void;
-  /**
-   * Replaces the default ⋮⋮ entirely, for a card whose drag needs its own
-   * responder on the handle (a PanResponder, a gesture-handler view). It is drawn
-   * in the 30 dp slot as given. Ignored outside edit mode.
-   */
-  grip?: ReactNode;
+  /** The set tag was tapped: open or close this set's tools. */
+  onPressTag?: () => void;
+  /** This set's tools are open under it — the tag shows it is the selected one. */
+  toolsOpen?: boolean;
 }
 
 function SetRowComponent({
@@ -106,20 +93,19 @@ function SetRowComponent({
   exercise,
   unitSystem,
   isUpNext = false,
+  last = '—',
   focusedField,
   isTimed = false,
   isTiming = false,
   onFocusField,
   onToggleComplete,
   onPressTimer,
-  onRemove,
-  onGripLongPress,
-  grip,
+  onPressTag,
+  toolsOpen = false,
 }: SetRowProps) {
   const t = useT();
   const lang = useLanguage();
   const done = set.isCompleted;
-  const editing = onRemove != null;
   /*
    * THE MOMENT A SET IS LOGGED, as opposed to the fact that it is: the pop and the
    * flash are keyed on the transition, so a row that mounts logged renders at rest.
@@ -131,23 +117,16 @@ function SetRowComponent({
     if (!done) setLoggedAt(null);
     wasDone.current = done;
   }, [done]);
-  /* A logged set is not "up next" however the card labels it. */
-  const lit = isUpNext && !done;
+  const cell = logCell(set, isUpNext);
+  const lit = cell === 'next';
   const countsMax = showsMaxLabel(exercise, set, maxTest);
   /*
-   * The states table: logged and lit read full ink at 700; an un-logged row reads
-   * muted at 600 — except a value the user has already changed from the carried
-   * one, which is a fact now and reads ink (still 600, still not logged).
+   * Logged and lit read full ink; an unlogged row reads secondary — except a value
+   * the user has already changed from the carried one, which is a fact now.
    */
-  const strong = done || lit;
-  const valueColor = strong || !set.isPrefilled ? palette.ink : palette.inkMuted;
-  const valueStyle = {
-    fontSize: valueFontSize(set.isWarmup),
-    fontWeight: strong ? ('700' as const) : ('600' as const),
-    color: valueColor,
-  };
+  const valueColor = done || lit || !set.isPrefilled ? palette.ink : palette.inkSecondary;
 
-  const handleComplete = () => {
+  const handleLog = () => {
     // Medium impact on completion, light on undo — the hand can tell them apart.
     if (done) undo();
     else commit();
@@ -160,64 +139,35 @@ function SetRowComponent({
     ? maxLabel(lang).toUpperCase()
     : formatCount(set.count, exercise.countUnit);
   const countUnit = countsMax ? '' : countUnitLabel(exercise.countUnit, lang);
+  const showsClock = isTimed && !done;
 
   const rowStyle: ViewStyle = {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: SET_ROW.height,
-    gap: SET_ROW.gap,
+    height: SESSION_ROW.height,
+    gap: SESSION_ROW.gap,
+    paddingHorizontal: 4,
     borderRadius: ROW_RADIUS,
-    borderWidth: 1,
-    borderColor: lit ? tint(0.45) : 'transparent',
-    backgroundColor: lit ? tint(0.07) : 'transparent',
+    borderWidth: lit ? 1.5 : 0,
+    borderColor: lit ? palette.green : 'transparent',
+    backgroundColor: done ? DONE_ROW : lit ? LIT_ROW : 'transparent',
   };
 
   return (
-    <View>
-      <View style={rowStyle}>
-        {/* The flash. First child so everything paints over it; it takes nothing. */}
-        {loggedAt != null ? <Flash key={loggedAt} radius={ROW_RADIUS} /> : null}
+    <View style={rowStyle}>
+      {/* The flash. First child so everything paints over it; it takes nothing. */}
+      {loggedAt != null ? <Flash key={loggedAt} radius={ROW_RADIUS} /> : null}
 
-        {/* THE LEAD COLUMN, 80 dp whatever is in it: grip / spacer, 6, set well. */}
-        <View style={{ width: SET_ROW.toggle, alignItems: 'center' }}>
-          {editing ? (grip ?? <Grip onLongPress={onGripLongPress} />) : null}
-        </View>
-        <SetWell warmup={set.isWarmup} workingNumber={workingNumber} lit={lit} />
+      <SetTag
+        warmup={set.isWarmup}
+        workingNumber={workingNumber}
+        selected={toolsOpen}
+        onPress={onPressTag}
+      />
 
-        {exercise.requiresWeight ? (
-          <ValueWell
-            onPress={() => onFocusField('weight')}
-            lit={focusedField === 'weight'}
-            emphasis={lit}
-            style={WELL_STYLE}
-            accessibilityLabel={t('Weight {weight} {unit}', {
-              weight: weightText,
-              unit: weightUnit,
-            })}
-          >
-            <WellValue value={weightText} style={valueStyle}>
-              <Unit text={weightUnit} />
-            </WellValue>
-          </ValueWell>
-        ) : null}
-
-        {/* Reps / rounds / minutes / metres. With no weight it takes both columns. */}
-        <ValueWell
-          onPress={() => onFocusField('count')}
-          lit={focusedField === 'count'}
-          emphasis={lit}
-          style={WELL_STYLE}
-          // `countText`, not the raw count: a timed set's count is seconds, and
-          // "90 min" read aloud for a 1:30 hold is a different set.
-          accessibilityLabel={countsMax ? maxLabel(lang) : `${countText} ${countUnit}`}
-        >
-          <WellValue value={countText} style={valueStyle}>
-            {countUnit ? <Unit text={countUnit} /> : null}
-          </WellValue>
-        </ValueWell>
-
-        {/* Run the clock: timed work only, until logged, and not while editing. */}
-        {isTimed && !done && !editing ? (
+      {/* LAST — or, on an open timed set, the clock's own button. */}
+      <View style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}>
+        {showsClock ? (
           <Pressable
             onPress={() => {
               tap();
@@ -231,191 +181,232 @@ function SetRowComponent({
                     count: formatCount(set.count, exercise.countUnit),
                   })
             }
-            style={{
-              width: SET_ROW.logCircle,
-              height: SET_ROW.logCircle,
-              borderRadius: 9999,
-              alignItems: 'center',
-              justifyContent: 'center',
-              borderWidth: isTiming ? 0 : 1,
-              borderColor: palette.hairline,
-              backgroundColor: isTiming ? palette.acc : 'transparent',
-            }}
-          >
-            <Icon name="play" size={16} color={isTiming ? palette.onAcc : palette.acc} />
-          </Pressable>
-        ) : null}
-
-        {/* THE LOG COLUMN, 48: the ✓, or edit mode's `−` in its place. */}
-        <View style={{ width: SET_ROW.log, alignItems: 'center' }}>
-          {editing ? (
-            <RemoveRowButton onPress={onRemove} accessibilityLabel={t('Remove this set')} />
-          ) : (
-            <Pressable
-              onPress={handleComplete}
-              hitSlop={4}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: done }}
-              accessibilityLabel={done ? t('Undo set') : t('Complete set')}
-              style={{
-                width: SET_ROW.logCircle,
-                height: SET_ROW.logCircle,
-                borderRadius: 9999,
+            style={(state) => [
+              {
+                height: 52,
+                borderRadius: radius.row,
+                backgroundColor: isTiming ? palette.ink : chip,
                 alignItems: 'center',
                 justifyContent: 'center',
-                // Un-logged: a hairline ring. Lit and logged are fills, no ring.
-                borderWidth: lit || done ? 0 : 1,
-                borderColor: palette.hairline,
-                backgroundColor: lit ? palette.acc : 'transparent',
-              }}
+              },
+              pressedStyle(state),
+            ]}
+          >
+            <Text
+              maxFontSizeMultiplier={1.2}
+              numberOfLines={1}
+              style={{ ...uiFont(700), fontSize: 15, color: isTiming ? onFill : palette.ink }}
             >
-              {done ? (
-                /* The soft fill, caught: it pops in when THIS tap logged it. */
-                loggedAt != null ? (
-                  <Pop key={loggedAt} duration={360} style={DONE_FILL}>
-                    <Icon name="check" size={20} color={palette.acc} />
-                  </Pop>
-                ) : (
-                  <View style={DONE_FILL}>
-                    <Icon name="check" size={20} color={palette.acc} />
-                  </View>
-                )
-              ) : (
-                <Icon name="check" size={20} color={lit ? palette.onAcc : palette.inkMuted} />
-              )}
-            </Pressable>
-          )}
-        </View>
+              {isTiming ? t('Stop') : t('Start')}
+            </Text>
+          </Pressable>
+        ) : (
+          <Text
+            accessibilityLabel={t('Last time {last}', { last })}
+            maxFontSizeMultiplier={1.2}
+            numberOfLines={2}
+            style={{
+              ...numFont(600),
+              fontSize: SESSION_ROW.lastFont,
+              lineHeight: 18,
+              color: palette.inkMuted,
+            }}
+          >
+            {last}
+          </Text>
+        )}
       </View>
+
+      {exercise.requiresWeight ? (
+        <ValueWell
+          onPress={() => onFocusField('weight')}
+          lit={focusedField === 'weight'}
+          width={SESSION_ROW.kg}
+          style={WELL_STYLE}
+          accessibilityLabel={t('Weight {weight} {unit}', {
+            weight: weightText,
+            unit: weightUnit,
+          })}
+        >
+          <WellValue value={weightText} color={valueColor} />
+        </ValueWell>
+      ) : null}
+
+      {/* Reps / rounds / minutes / metres. With no weight it takes both columns. */}
+      <ValueWell
+        onPress={() => onFocusField('count')}
+        lit={focusedField === 'count'}
+        width={countColumnWidth(exercise.requiresWeight)}
+        style={WELL_STYLE}
+        // `countText`, not the raw count: a timed set's count is seconds, and
+        // "90 min" read aloud for a 1:30 hold is a different set.
+        accessibilityLabel={countsMax ? maxLabel(lang) : `${countText} ${countUnit}`}
+      >
+        <WellValue value={countText} color={valueColor} />
+      </ValueWell>
+
+      <LogButton cell={cell} loggedAt={loggedAt} onPress={handleLog} />
     </View>
   );
 }
 
 /**
- * The set well: 44 × 40, the working number, or `W` for a warm-up — muted, since
- * it is a set that does not count. A number is muted too, and ink on the lit row,
- * where it is the label of the numbers about to be lifted.
+ * The Log cell: 72 × 52, one tap in every state — see `lib/sessionRow.ts`.
+ * Spoken as a checkbox, as the ✓ was, so `Complete set` / `Undo set` and the
+ * checked state still reach a screen reader.
  */
-function SetWell({
-  warmup,
-  workingNumber,
-  lit,
+function LogButton({
+  cell,
+  loggedAt,
+  onPress,
 }: {
-  warmup: boolean;
-  workingNumber: number | null;
-  lit: boolean;
+  cell: ReturnType<typeof logCell>;
+  loggedAt: number | null;
+  onPress: () => void;
 }) {
   const t = useT();
-  const label = warmup || workingNumber == null ? t('Warm-up') : t('Set {n}', { n: workingNumber });
-  return (
-    <ValueWell
-      width={SET_ROW.setWell}
-      emphasis={lit}
-      style={{ paddingHorizontal: 4 }}
-      accessibilityLabel={label}
+  const done = cell === 'done';
+  const label = (
+    <Text
+      maxFontSizeMultiplier={1.2}
+      numberOfLines={1}
+      style={{
+        ...uiFont(700),
+        fontSize: done ? 14 : 16,
+        color: cell === 'next' ? onFill : done ? palette.acc : palette.ink,
+      }}
     >
-      <Text
-        allowFontScaling={false}
-        numberOfLines={1}
-        className="tabular-nums"
-        style={{ fontSize: 17, fontWeight: '700', color: lit ? palette.ink : palette.inkMuted }}
-      >
-        {warmup || workingNumber == null ? 'W' : String(workingNumber)}
-      </Text>
-    </ValueWell>
+      {done ? t('Done ✓') : t('Log')}
+    </Text>
   );
-}
-
-/**
- * Edit mode's ⋮⋮ — the visible twin of the drag (redesign §1). A mark only unless
- * the card wires `onGripLongPress`; 44 tall so it is a real target when it is one.
- */
-function Grip({ onLongPress }: { onLongPress?: () => void }) {
-  const t = useT();
-  const glyph = <Icon name="grip" size={18} color={palette.inkMuted} />;
-  if (!onLongPress) {
-    return (
-      <View
-        accessible
-        accessibilityLabel={t('Reorder this set')}
-        style={{ height: 44, justifyContent: 'center' }}
-      >
-        {glyph}
-      </View>
-    );
-  }
   return (
     <Pressable
-      onLongPress={onLongPress}
-      delayLongPress={200}
-      hitSlop={{ left: 7, right: 7 }}
-      accessibilityRole="button"
-      accessibilityLabel={t('Reorder this set')}
-      style={{ height: 44, justifyContent: 'center' }}
+      onPress={onPress}
+      hitSlop={6}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: done }}
+      accessibilityLabel={done ? t('Undo set') : t('Complete set')}
+      style={(state) => [
+        {
+          width: SESSION_ROW.log,
+          height: 52,
+          borderRadius: radius.row,
+          overflow: 'hidden',
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: done ? success.fill : cell === 'open' ? chip : undefined,
+          borderWidth: done ? 1 : 0,
+          borderColor: success.border,
+        },
+        pressedStyle(state),
+      ]}
     >
-      {glyph}
+      {cell === 'next' ? <GradientFill radius={radius.row} /> : null}
+      {/* The word pops in when THIS tap logged it. */}
+      {done && loggedAt != null ? (
+        <Pop key={loggedAt} duration={360}>
+          {label}
+        </Pop>
+      ) : (
+        label
+      )}
     </Pressable>
   );
 }
 
 /**
- * A value and the unit that rides beside it. The numeral
- * shrinks to fit before anything is cropped — the last resort under the width
- * budget `lib/setRowLayout.ts` tests at 360 dp.
+ * The set tag: a 32 dp rounded square with the working number, or an amber `W`.
+ * Tapping it opens the set's tools; selected = filled with ink and outlined, so
+ * the open row is marked by more than a colour.
  */
-function WellValue({
-  value,
-  style,
-  children,
+function SetTag({
+  warmup: isWarmup,
+  workingNumber,
+  selected,
+  onPress,
 }: {
-  value: string;
-  style: { fontSize: number; fontWeight: '600' | '700'; color: string };
-  children?: ReactNode;
+  warmup: boolean;
+  workingNumber: number | null;
+  selected: boolean;
+  onPress?: () => void;
 }) {
+  const t = useT();
+  const name =
+    isWarmup || workingNumber == null ? t('Warm-up') : t('Set {n}', { n: workingNumber });
+  const box: ViewStyle = {
+    width: SESSION_ROW.tag,
+    height: SESSION_ROW.tag,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: isWarmup ? warmup : selected ? palette.ink : palette.hairline,
+    backgroundColor: selected ? field : 'transparent',
+  };
+  const text = (
+    <Text
+      allowFontScaling={false}
+      numberOfLines={1}
+      className={isWarmup ? 'text-warmup' : undefined}
+      style={{
+        ...numFont(700),
+        fontSize: 15,
+        ...(isWarmup ? null : { color: selected ? palette.ink : palette.inkSecondary }),
+      }}
+    >
+      {setTag(isWarmup, workingNumber)}
+    </Text>
+  );
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', minWidth: 0 }}>
-      <Text
-        allowFontScaling={false}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.8}
-        className="tabular-nums"
-        style={[style, { flexShrink: 1 }]}
-      >
-        {value}
-      </Text>
-      {children ? <View style={{ marginLeft: SET_ROW.unitGap }}>{children}</View> : null}
+    <View style={{ width: SESSION_ROW.set, alignItems: 'center' }}>
+      {onPress ? (
+        <Pressable
+          onPress={() => {
+            tap();
+            onPress();
+          }}
+          hitSlop={{ top: 16, bottom: 16, left: 6, right: 6 }}
+          accessibilityRole="button"
+          accessibilityLabel={name}
+          accessibilityHint={t('Opens Move up, Move down and Remove for this set')}
+          accessibilityState={{ expanded: selected }}
+          style={(state) => [box, pressedStyle(state)]}
+        >
+          {text}
+        </Pressable>
+      ) : (
+        <View accessible accessibilityLabel={name} style={box}>
+          {text}
+        </View>
+      )}
     </View>
   );
 }
 
-function Unit({ text }: { text: string }) {
+/** A numeral that shrinks to fit before anything is cropped. */
+function WellValue({ value, color }: { value: string; color: string }) {
   return (
     <Text
-      maxFontSizeMultiplier={1.2}
+      allowFontScaling={false}
       numberOfLines={1}
-      style={{ fontSize: UNIT_FONT_SIZE, fontWeight: '600', color: palette.inkMuted }}
+      adjustsFontSizeToFit
+      minimumFontScale={0.7}
+      style={{ ...numFont(700), fontSize: 21, color, flexShrink: 1 }}
     >
-      {text}
+      {value}
     </Text>
   );
 }
 
-/** A set row's corner — the design's 14 for the lit row. */
-const ROW_RADIUS = 14;
+/** A set row's corner — the design's 16. */
+const ROW_RADIUS = 16;
+/** A logged row: c2 at 8 %. */
+const DONE_ROW = 'rgba(61,220,132,0.08)';
+/** The up-next row, inside its c2 ring. */
+const LIT_ROW = tint(0.07);
 
-/** The value wells' tighter padding — see `SET_ROW.wellPadding`. */
-const WELL_STYLE = { paddingHorizontal: SET_ROW.wellPadding };
-
-/** The logged mark: the whole circle, `acc`-soft. */
-const DONE_FILL: ViewStyle = {
-  width: SET_ROW.logCircle,
-  height: SET_ROW.logCircle,
-  borderRadius: 9999,
-  backgroundColor: tint(0.14),
-  alignItems: 'center',
-  justifyContent: 'center',
-};
+/** The wells: 52 tall, the design's 14 corner, tight padding for 102.5. */
+const WELL_STYLE = { height: 52, borderRadius: radius.row, paddingHorizontal: 4 };
 
 /**
  * Memoized: an 18-set session renders ~35 rows, and every tick of the rest timer

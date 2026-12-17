@@ -3,10 +3,15 @@
  * itself, and still draggable.
  *
  *   EXERCISE ORDER
- *   ⠿ 1  Squat
- *   ⠿ 2  Bench press          ← hold, then slide
- *   ⠿ 3  Row
- *   Hold a row, then slide it to change the order.
+ *   ⠿ 1  Squat                     ( Move down )
+ *   ⠿ 2  Bench press      ( Move up ) ( Move down )
+ *   ⠿ 3  Row               ( Move up )
+ *   Use Move up and Move down, or hold a row and slide it.
+ *
+ * 4.1: THE BUTTONS ARE THE WAY, THE HOLD IS THE SHORTCUT. A reorder that only
+ * a long press could do was a feature nobody could see; every row now carries
+ * worded `Move up` / `Move down` pills that move it one place, and the hold
+ * and slide stays for moving a row far in one go.
  *
  * ── WHY THE CARD IS THE EDITOR HERE, WHEN NOWHERE ELSE IT IS ───────────────
  *
@@ -37,14 +42,16 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { Text, View, type AccessibilityActionEvent } from 'react-native';
 
+import { BubblePressable } from './bubbles';
 import { Icon } from './Icon';
 import { Pressable } from './Pressable';
 import { ReorderRow } from './ReorderRow';
 import { pressedStyle } from './motion';
 import { useT } from '../hooks/useT';
+import { uiFont } from '../lib/fonts';
 import { useDragReorder, type CardLayout, type DragAutoScroll } from '../hooks/useDragReorder';
 import { moveKey, orderedRows, type OrderRow } from '../lib/ai/aiOrder';
-import { palette, radius } from '../theme/tokens';
+import { chip, palette, radius } from '../theme/tokens';
 
 export function AiOrderList({
   rows,
@@ -190,6 +197,24 @@ export function AiOrderList({
                 <Text numberOfLines={1} className="flex-1 text-label font-medium text-ink">
                   {row.name}
                 </Text>
+                {canDrag && lifted == null ? (
+                  <View className="flex-row" style={{ gap: 6, marginLeft: 6 }}>
+                    {index > 0 ? (
+                      <MovePill
+                        label={t('Move up')}
+                        accessibilityLabel={t('Move {name} up', { name: row.name })}
+                        onPress={() => onReorder(moveKey(keys, key, index - 1))}
+                      />
+                    ) : null}
+                    {index < keys.length - 1 ? (
+                      <MovePill
+                        label={t('Move down')}
+                        accessibilityLabel={t('Move {name} down', { name: row.name })}
+                        onPress={() => onReorder(moveKey(keys, key, index + 1))}
+                      />
+                    ) : null}
+                  </View>
+                ) : null}
               </Pressable>
             </ReorderRow>
           );
@@ -198,9 +223,45 @@ export function AiOrderList({
 
       {canDrag && !lifted ? (
         <Text className="mt-xs text-micro text-ink-faint">
-          {t('Hold a row, then slide it to change the order.')}
+          {t('Use Move up and Move down, or hold a row and slide it.')}
         </Text>
       ) : null}
     </View>
+  );
+}
+
+/** A worded pill that moves its row one place. */
+function MovePill({
+  label,
+  accessibilityLabel,
+  onPress,
+}: {
+  label: string;
+  accessibilityLabel: string;
+  onPress: () => void;
+}) {
+  return (
+    <BubblePressable
+      onPress={onPress}
+      radius="pill"
+      hitSlop={{ top: 4, bottom: 4 }}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      style={(state) => [
+        pressedStyle(state),
+        {
+          height: 36,
+          paddingHorizontal: 12,
+          borderRadius: radius.pill,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: chip,
+        },
+      ]}
+    >
+      <Text numberOfLines={1} style={{ ...uiFont(600), fontSize: 13, color: palette.ink }}>
+        {label}
+      </Text>
+    </BubblePressable>
   );
 }
