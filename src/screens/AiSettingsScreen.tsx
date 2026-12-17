@@ -56,10 +56,10 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import {
   GUTTER,
   Note,
-  PINNED_CTA_CLEARANCE,
   PinnedCta,
   SectionHeading,
   SmallPill,
+  usePinnedCtaClearance,
 } from '../components/SettingsKit';
 import { useLanguage, useT } from '../hooks/useT';
 import { DEFAULT_MODEL, checkKeyShape, maskKey } from '../lib/ai/gemini';
@@ -114,6 +114,7 @@ export function AiSettingsScreen({ from, onBack, onOpenChat }: AiSettingsScreenP
   const [models, setModels] = useState<string[] | null>(null);
   const [showingKey, setShowingKey] = useState(false);
   const canPaste = clipboardAvailable();
+  const ctaClearance = usePinnedCtaClearance();
 
   /* The test outlives nothing: leaving mid-test must not set state on a dead screen. */
   const alive = useRef(true);
@@ -238,7 +239,7 @@ export function AiSettingsScreen({ from, onBack, onOpenChat }: AiSettingsScreenP
 
       <KeyboardAwareScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingBottom: PINNED_CTA_CLEARANCE }}
+        contentContainerStyle={{ paddingBottom: ctaClearance }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >

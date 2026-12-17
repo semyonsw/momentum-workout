@@ -73,6 +73,7 @@ import { formatValue, kgToLb, unitLabel } from '../lib/units';
 import type { UnitSystem } from '../types/models';
 import { curve, glass, gradientFill, motion, palette, radius, tint } from '../theme/tokens';
 import { SpecularEdge } from './glass';
+import { useIsOverlay } from './overlay';
 import { Kicker, PrimaryButton } from './primitives';
 import { RollingNumber } from './RollingNumber';
 import { sparkle } from '../lib/feedback';
@@ -166,6 +167,12 @@ export function FinishSheet({
   const { height } = useWindowDimensions();
   const motionScale = useMotionScale();
   const efforts = effortLabels(t);
+  /* A modal like every other sheet: Android's back is "Keep training". Without
+     it nothing claimed the press, so the shell popped the session screen out
+     from under the open sheet — and over focus mode, focus mode's own listener
+     closed focus mode and left this question standing. Mounted after focus
+     mode, so its listener is the newer one and answers first. */
+  useIsOverlay(onDismiss);
 
   /* The sheet rises over a scrim that fades; `motion.sheet` on the base curve. */
   const scrim = useRef(new Animated.Value(motionScale === 0 ? 1 : 0)).current;

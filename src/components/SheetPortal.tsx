@@ -25,9 +25,10 @@
  *
  * ── WHERE THE HOST IS ─────────────────────────────────────────────────────
  *
- * One per navigation layer (`navigation/ShellStage.tsx`), inside that layer's
- * blur gate, so a portalled pane still draws its glass and leaves with its
- * screen. With no host above it — a render test of a lone component — a portal
+ * One per navigation layer: each root's (`navigation/ShellStage.tsx`, inside
+ * that layer's blur gate, so a portalled pane still draws its glass) and each
+ * pushed screen's (`navigation/PushHost.tsx` — Settings is one) — so a pane
+ * leaves with its screen. With no host above it — a render test of a lone component — a portal
  * draws its children in place, which is what they did before.
  */
 

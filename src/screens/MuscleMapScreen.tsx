@@ -46,6 +46,7 @@
 import { useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
 
 import { MonthButton } from '../components/DayPicker';
@@ -89,6 +90,7 @@ export function MuscleMapScreen({
   const t = useT();
   const lang = useLanguage();
   const today = useToday();
+  const insets = useSafeAreaInsets();
   const targets = useSettings((s) => s.weeklySetTargets);
   const thisWeek = weekStart(today);
   const lastWeek = shiftDay(thisWeek, -7);
@@ -157,7 +159,12 @@ export function MuscleMapScreen({
       />
       <ScrollView
         className="flex-1"
-        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 40 }}
+        contentContainerStyle={{
+          paddingHorizontal: 20,
+          paddingTop: 12,
+          // Edge to edge: nothing above a pushed screen clears the system bar.
+          paddingBottom: insets.bottom + 40,
+        }}
         showsVerticalScrollIndicator={false}
       >
         <ChoiceChips

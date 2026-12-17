@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, jest } from '@jest/globals';
 import { fireEvent, render } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import type { DraftEntry, DraftSet } from '../lib/draft';
 import { useSettings } from '../state/settingsStore';
@@ -58,9 +59,28 @@ const handlers = () => ({
   onPressTimer: jest.fn(),
 });
 
+/* A 360 dp phone — the narrow end the card has to fit. */
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => ({ width: 360, height: 780, scale: 3, fontScale: 1 }),
+}));
+
 beforeEach(() => {
   useSettings.setState({ language: 'en' });
 });
+
+type Host = ReturnType<ReturnType<typeof render>['getByText']>;
+
+/** The nearest ancestor laid out as a row — the line a button is drawn on. */
+function rowOf(node: Host): Host | null {
+  let at: Host | null = node.parent;
+  while (at) {
+    const style = StyleSheet.flatten(at.props.style);
+    if (typeof at.type === 'string' && style?.flexDirection === 'row') return at;
+    at = at.parent;
+  }
+  return null;
+}
 
 it('draws `+ Warm-up` on an open card and calls the toggle when pressed', () => {
   const onToggleWarmup = jest.fn();
@@ -115,4 +135,36 @@ it('labels a ladder’s max test on its row until it is logged', () => {
   );
   expect(view.getByText('Max reps — go all out')).toBeTruthy();
   expect(view.getByLabelText('MAX')).toBeTruthy();
+});
+
+/*
+ * At 360 dp `Move up | Move down | Remove exercise` and `Set 1 | Move up |
+ * Move down | Remove` clipped to `Move d…` / `Remove exer…` (single-line labels
+ * in equal shares — `buttonsShareRow`). The removal takes its own line.
+ */
+it('on a 360 dp phone the removal buttons get a line of their own', () => {
+  const view = render(
+    <ExerciseCard
+      {...handlers()}
+      entry={entry([row('a'), row('b'), row('c')])}
+      isExpanded
+      unitSystem="metric"
+      onMoveSet={jest.fn()}
+      onMoveEntry={jest.fn()}
+      canMoveUp
+      canMoveDown
+      onRemoveExercise={jest.fn()}
+    />,
+  );
+  const moveUp = view.getByLabelText('Move Bench press up');
+  const moveDown = view.getByLabelText('Move Bench press down');
+  const removeExercise = view.getByLabelText('Remove exercise');
+  expect(rowOf(moveUp)).toBe(rowOf(moveDown));
+  expect(rowOf(removeExercise)).not.toBe(rowOf(moveUp));
+
+  fireEvent.press(view.getByLabelText('Set 2'));
+  const [setUp] = view.getAllByLabelText('Move up');
+  const removeSet = view.getByLabelText('Remove this set');
+  expect(rowOf(removeSet)).not.toBe(rowOf(setUp));
+  expect(rowOf(view.getByText('Set 2'))).not.toBe(rowOf(setUp));
 });

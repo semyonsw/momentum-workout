@@ -144,3 +144,44 @@ export function entryMoves(
   const index = ids.indexOf(id);
   return { index, canMoveUp: index > 0, canMoveDown: index !== -1 && index < ids.length - 1 };
 }
+
+/** What the open card leaves its contents at a screen width. */
+export function cardInnerWidth(screenWidth: number): number {
+  return screenWidth - 2 * SESSION_ROW.gutter - 2 * SESSION_ROW.cardPadding;
+}
+
+/** `SessionButton`'s side padding, each side, and the gap between card buttons. */
+const BUTTON_PADDING = 12;
+const BUTTON_GAP = 8;
+/** The caption in front of a set's tools (`Set 3`) is drawn at 13. */
+const CAPTION_FONT = 13;
+
+/**
+ * Can these labelled buttons share ONE line of a card without a label clipping?
+ *
+ * The card's button rows are `flex` (equal shares, or `weights`) with
+ * single-line labels, so a label longer than its share draws as `Move d…`. The
+ * footer `Move up | Move down | Remove exercise` and a set's
+ * `Set 3 | Move up | Move down | Remove` did exactly that on 360–412 dp phones.
+ * When this says no, the card stacks the row — the danger button gets a line of
+ * its own — rather than shrink the type or the 48 dp targets. `leading` is a
+ * caption drawn before the buttons on the same line.
+ *
+ * An estimate (`textWidth`), like `lastFitsOneLine`: it errs wide, which costs
+ * a stacked row on a phone that might just have fitted, never a clipped label.
+ */
+export function buttonsShareRow(
+  labels: readonly string[],
+  fontSize: number,
+  rowWidth: number,
+  { weights, leading }: { weights?: readonly number[]; leading?: string } = {},
+): boolean {
+  if (labels.length === 0) return true;
+  const caption = leading ? textWidth(leading, CAPTION_FONT) + BUTTON_GAP : 0;
+  const shares = labels.map((_, i) => weights?.[i] ?? 1);
+  const total = shares.reduce((sum, w) => sum + w, 0);
+  const room = rowWidth - caption - BUTTON_GAP * (labels.length - 1);
+  return labels.every(
+    (label, i) => textWidth(label, fontSize) + 2 * BUTTON_PADDING <= (room * shares[i]) / total,
+  );
+}

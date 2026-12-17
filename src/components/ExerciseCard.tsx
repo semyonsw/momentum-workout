@@ -58,7 +58,7 @@
  */
 
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Text, View, useWindowDimensions } from 'react-native';
 
 import type { DraftEntry, DraftSet } from '../lib/draft';
 import { workingSetLabels } from '../lib/draft';
@@ -72,6 +72,8 @@ import { flushThen } from '../lib/typedFlush';
 import { formatLast, lastValuesForRows } from '../lib/sessionLast';
 import { cardProgress } from '../lib/sessionCopy';
 import {
+  buttonsShareRow,
+  cardInnerWidth,
   countHeader,
   SESSION_ROW,
   setTools,
@@ -175,6 +177,7 @@ function ExerciseCardComponent({
 }: ExerciseCardProps) {
   const t = useT();
   const lang = useLanguage();
+  const { width: screenWidth } = useWindowDimensions();
   /** Which set row has the editor open, and on which field. Card-local state. */
   const [openEditor, setFocus] = useState<{ setId: ID; field: SetField } | null>(null);
   /** Which set's tools are open under it. */
@@ -377,6 +380,20 @@ function ExerciseCardComponent({
   /* Expanded                                                          */
   /* ---------------------------------------------------------------- */
   const canMoveSets = onMoveSet != null && movableRange(entry.sets) != null;
+  /*
+   * ONE LINE ONLY WHEN EVERY LABEL FITS ON IT. The labels are single-line, so a
+   * share too narrow drew `Move d…` and `Remove exer…` on a 360–412 dp phone;
+   * when they would clip, the removal takes a line of its own (and a set's
+   * caption sits above its tools). `lib/sessionRow.ts`' `buttonsShareRow`.
+   */
+  const inner = cardInnerWidth(screenWidth);
+  const moveLabels = [t('Move up'), t('Move down')];
+  const footerOneLine = buttonsShareRow(
+    [...(moveButtons ? moveLabels : []), ...(onRemoveExercise ? [t('Remove exercise')] : [])],
+    15,
+    inner,
+    { weights: moveButtons ? [1, 1, 1.4] : undefined },
+  );
   const subline = [
     `${exerciseSubline(entry, unitSystem, lang)}${entry.exercise.isUnilateral ? ` · ${t('each side')}` : ''}`,
     t(cardProgress(completed, total)),
@@ -488,47 +505,21 @@ function ExerciseCardComponent({
 
               {tools ? (
                 <GrowIn duration={200}>
-                  <View
-                    style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}
-                  >
-                    <Text
-                      maxFontSizeMultiplier={1.3}
-                      style={{ ...uiFont(600), fontSize: 13, color: palette.inkSecondary }}
-                    >
-                      {setLabels[index] == null
+                  <SetToolsPanel
+                    caption={
+                      setLabels[index] == null
                         ? t('Warm-up')
-                        : t('Set {n}', { n: setLabels[index] ?? 0 })}
-                    </Text>
-                    {onMoveSet ? (
-                      <>
-                        <SessionButton
-                          label={t('Move up')}
-                          height={48}
-                          flex
-                          fontSize={14}
-                          disabled={!tools.canMoveUp}
-                          onPress={() => onMoveSet(set.localId, tools.index - 1)}
-                        />
-                        <SessionButton
-                          label={t('Move down')}
-                          height={48}
-                          flex
-                          fontSize={14}
-                          disabled={!tools.canMoveDown}
-                          onPress={() => onMoveSet(set.localId, tools.index + 1)}
-                        />
-                      </>
-                    ) : null}
-                    <SessionButton
-                      label={t('Remove')}
-                      tone="danger"
-                      height={48}
-                      flex
-                      fontSize={14}
-                      accessibilityLabel={t('Remove this set')}
-                      onPress={() => removeRow(set.localId)}
-                    />
-                  </View>
+                        : t('Set {n}', { n: setLabels[index] ?? 0 })
+                    }
+                    rowWidth={inner}
+                    canMoveUp={tools.canMoveUp}
+                    canMoveDown={tools.canMoveDown}
+                    onMoveUp={onMoveSet ? () => onMoveSet(set.localId, tools.index - 1) : undefined}
+                    onMoveDown={
+                      onMoveSet ? () => onMoveSet(set.localId, tools.index + 1) : undefined
+                    }
+                    onRemove={() => removeRow(set.localId)}
+                  />
                 </GrowIn>
               ) : null}
 
@@ -608,15 +599,18 @@ function ExerciseCardComponent({
         ) : null}
       </View>
 
-      {moveButtons || onRemoveExercise ? (
+      {moveButtons && !footerOneLine ? (
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>{moveButtons}</View>
+      ) : null}
+      {(moveButtons && footerOneLine) || onRemoveExercise ? (
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-          {moveButtons}
+          {footerOneLine ? moveButtons : null}
           {onRemoveExercise ? (
             <SessionButton
               label={t('Remove exercise')}
               tone="danger"
               height={48}
-              flex={moveButtons ? 1.4 : true}
+              flex={moveButtons && footerOneLine ? 1.4 : true}
               fontSize={15}
               accessibilityHint={t('Remove {name} from this workout', {
                 name: entry.exercise.name,
@@ -629,6 +623,95 @@ function ExerciseCardComponent({
           ) : null}
         </View>
       ) : null}
+    </View>
+  );
+}
+
+/**
+ * One set's tools: `Move up`, `Move down` (absent = no set moves) and `Remove`,
+ * after the set's caption. On one line when every label fits it
+ * (`buttonsShareRow`); otherwise the caption sits above, the moves share a line
+ * and `Remove` takes the next — the same order, nothing clipped.
+ */
+function SetToolsPanel({
+  caption,
+  rowWidth,
+  canMoveUp,
+  canMoveDown,
+  onMoveUp,
+  onMoveDown,
+  onRemove,
+}: {
+  caption: string;
+  rowWidth: number;
+  canMoveUp: boolean;
+  canMoveDown: boolean;
+  onMoveUp?: () => void;
+  onMoveDown?: () => void;
+  onRemove: () => void;
+}) {
+  const t = useT();
+  const moveLabels = [t('Move up'), t('Move down')];
+  const removeLabel = t('Remove');
+  const hasMoves = onMoveUp != null && onMoveDown != null;
+  const oneLine = buttonsShareRow([...(hasMoves ? moveLabels : []), removeLabel], 14, rowWidth, {
+    leading: caption,
+  });
+  const captionText = (
+    <Text
+      maxFontSizeMultiplier={1.3}
+      style={{ ...uiFont(600), fontSize: 13, color: palette.inkSecondary }}
+    >
+      {caption}
+    </Text>
+  );
+  const moves = hasMoves ? (
+    <>
+      <SessionButton
+        label={moveLabels[0]}
+        height={48}
+        flex
+        fontSize={14}
+        disabled={!canMoveUp}
+        onPress={onMoveUp}
+      />
+      <SessionButton
+        label={moveLabels[1]}
+        height={48}
+        flex
+        fontSize={14}
+        disabled={!canMoveDown}
+        onPress={onMoveDown}
+      />
+    </>
+  ) : null;
+  const remove = (
+    <SessionButton
+      label={removeLabel}
+      tone="danger"
+      height={48}
+      flex
+      fontSize={14}
+      accessibilityLabel={t('Remove this set')}
+      onPress={onRemove}
+    />
+  );
+  const line = { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 } as const;
+
+  if (oneLine) {
+    return (
+      <View style={line}>
+        {captionText}
+        {moves}
+        {remove}
+      </View>
+    );
+  }
+  return (
+    <View style={{ marginTop: 8 }}>
+      {captionText}
+      {moves ? <View style={line}>{moves}</View> : null}
+      <View style={line}>{remove}</View>
     </View>
   );
 }

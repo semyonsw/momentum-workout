@@ -10,6 +10,7 @@ import {
   SECTIONS,
   SHELL_ROOT,
   backAction,
+  edgeBackCaptures,
   edgeBackCommits,
   isRoot,
   navBarVisible,
@@ -25,6 +26,21 @@ describe('edgeBackCommits', () => {
     expect(edgeBackCommits(130, 0)).toBe(true);
     expect(edgeBackCommits(40, 0.9)).toBe(true);
     expect(edgeBackCommits(100, 0.3)).toBe(false);
+  });
+});
+
+describe('edgeBackCaptures', () => {
+  const swipe = { x0: 12, dx: 30, dy: 4, overlayOpen: false };
+  it('takes a clearly rightward move that started at the edge', () => {
+    expect(edgeBackCaptures(swipe)).toBe(true);
+    expect(edgeBackCaptures({ ...swipe, x0: 60 })).toBe(false);
+    expect(edgeBackCaptures({ ...swipe, dx: 8 })).toBe(false);
+    expect(edgeBackCaptures({ ...swipe, dy: 40 })).toBe(false);
+  });
+  // Back closes a sheet before it pops anything; the swipe is back, so it
+  // must not pop the screen out from under an open sheet.
+  it('never while a sheet is up', () => {
+    expect(edgeBackCaptures({ ...swipe, overlayOpen: true })).toBe(false);
   });
 });
 

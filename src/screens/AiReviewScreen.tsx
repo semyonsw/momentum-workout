@@ -53,11 +53,11 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import {
   GUTTER,
   LabelledStepper,
-  PINNED_CTA_CLEARANCE,
   PagePill,
   PinnedCta,
   SectionHeading,
   SmallPill,
+  usePinnedCtaClearance,
 } from '../components/SettingsKit';
 import { Sheet } from '../components/Sheet';
 import { formatReps, formatRow, movedOnly } from '../components/AiProposalCard';
@@ -99,6 +99,7 @@ export function AiReviewScreen({ proposalId, onBack, onAccept, onDiscard }: AiRe
   const [picking, setPicking] = useState(false);
   const [typing, setTyping] = useState<{ key: string; field: RowField } | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
+  const ctaClearance = usePinnedCtaClearance();
 
   if (!stored) {
     return (
@@ -134,7 +135,7 @@ export function AiReviewScreen({ proposalId, onBack, onAccept, onDiscard }: AiRe
 
       <KeyboardAwareScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingBottom: PINNED_CTA_CLEARANCE }}
+        contentContainerStyle={{ paddingBottom: ctaClearance }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >

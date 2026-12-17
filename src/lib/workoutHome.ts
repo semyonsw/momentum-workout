@@ -126,7 +126,9 @@ export function suggestedRoutine<C extends HeroCandidate>(
   choices: readonly C[],
   sequenceNext: C | null,
 ): C | null {
-  if (sequenceNext) return sequenceNext;
+  /* The order's turn wins — unless it falls on an empty routine, whose Start
+     would open a workout with nothing in it to log (4.1.1). */
+  if (sequenceNext && sequenceNext.exerciseCount > 0) return sequenceNext;
   const openable = choices.filter((choice) => choice.exerciseCount > 0);
   if (openable.length === 0) return null;
   let last = -1;

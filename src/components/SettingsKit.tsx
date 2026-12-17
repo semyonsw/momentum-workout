@@ -344,8 +344,18 @@ export function PagePill({
   );
 }
 
-/** What a scroll must leave under its last row to clear `PinnedCta`. */
-export const PINNED_CTA_CLEARANCE = ctaSlot.height + ctaSlot.bottomPushed + 32;
+/** `PinnedCta`'s height, its gap and 32 of air — before the safe area under it. */
+const PINNED_CTA_CLEARANCE = ctaSlot.height + ctaSlot.bottomPushed + 32;
+
+/**
+ * What a scroll must leave under its last row to clear `PinnedCta`. The pill
+ * sits above the SAFE AREA, so the clearance carries the inset too: 4.1.0's
+ * constant left it out, and on a phone with three-button navigation (48 dp)
+ * the pill covered the foot of the AI review and AI settings pages.
+ */
+export function usePinnedCtaClearance(): number {
+  return PINNED_CTA_CLEARANCE + useSafeAreaInsets().bottom;
+}
 
 /**
  * The screen's ONE primary action: the full-width 60 dp gradient pill, pinned

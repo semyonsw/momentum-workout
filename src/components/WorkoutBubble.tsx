@@ -144,6 +144,9 @@ export function WorkoutBubble({
     <FloatingBubble
       visible={visible}
       width={338}
+      /* The name column takes what the badge and the pill leave: a fixed 150
+         clipped `Resume` off the capsule's end on a 360 dp phone. */
+      fill={1}
       contentStyle={{ gap: 10 }}
       accessibilityLabel={spoken}
     >
@@ -180,13 +183,14 @@ export function WorkoutBubble({
         onPress={onTop}
         accessibilityRole="button"
         accessibilityLabel={t('Back to the top')}
-        style={{ width: 150 }}
       >
         <View className="flex-row items-center">
           <Text
             maxFontSizeMultiplier={1.3}
             numberOfLines={1}
-            style={{ fontSize: 12.5, letterSpacing: 1.1 }}
+            /* Gives way before the clock: an hour-long workout's clock ran out
+               of the column onto the Start pill. */
+            style={{ fontSize: 12.5, letterSpacing: 1.1, flexShrink: 1 }}
             className="font-semibold uppercase text-acc"
           >
             {inProgress ? `${t('In progress')} · ` : `${t('Up next')} · ${t('Workout')}`}

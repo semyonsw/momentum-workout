@@ -160,8 +160,14 @@ export function TrendChart({ points, formatValue = defaultFormat, flatWash }: Tr
     GUTTER + 18 + (index * (WIDTH - GUTTER - 40)) / Math.max(1, points.length - 1);
   const y = (value: number) => PLOT_BOTTOM - ((value - floor) / span) * (PLOT_BOTTOM - PLOT_TOP);
 
-  /* Three gridlines: the highest value, the lowest, and the midpoint. */
-  const gridlines = [max, floor + span / 2, floor];
+  /*
+   * Three gridlines: the top of the plot, its middle, its floor — the highest
+   * value, the midpoint and the lowest for a series that moves. Read off the
+   * plotted span, not `max`: for a flat run `max` IS the midpoint, and
+   * `[max, mid, floor]` drew the middle line twice (duplicate keys, a doubled
+   * label) and left the top of the plot without one.
+   */
+  const gridlines = [floor + span, floor + span / 2, floor];
 
   const polyline = points.map((p, i) => `${x(i)},${y(p.value)}`).join(' ');
   const lastIndex = points.length - 1;

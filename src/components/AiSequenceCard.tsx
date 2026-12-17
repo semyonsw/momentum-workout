@@ -86,6 +86,10 @@ export function AiSequenceCard({
                   style={{
                     flexDirection: 'row',
                     alignItems: 'center',
+                    // A routine name has no length limit: cap the chip at its
+                    // row so a long one is cut with an ellipsis, not run out of
+                    // the card.
+                    maxWidth: '100%',
                     height: 32,
                     paddingHorizontal: 10,
                     borderRadius: radius.pill,
@@ -100,7 +104,11 @@ export function AiSequenceCard({
                   >
                     {index + 1}
                   </Text>
-                  <Text numberOfLines={1} className="text-label font-medium text-ink">
+                  <Text
+                    numberOfLines={1}
+                    style={{ flexShrink: 1 }}
+                    className="text-label font-medium text-ink"
+                  >
                     {name}
                   </Text>
                   {next ? (

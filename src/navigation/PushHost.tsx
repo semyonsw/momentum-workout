@@ -33,7 +33,9 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 
-import { EDGE_BACK_PX, edgeBackCommits } from '../lib/sectionNav';
+import { isOverlayOpen } from '../components/overlay';
+import { SheetHost } from '../components/SheetPortal';
+import { edgeBackCaptures, edgeBackCommits } from '../lib/sectionNav';
 import { mayLeave } from './leaveGuard';
 import { palette } from '../theme/tokens';
 
@@ -170,12 +172,12 @@ export function PushHost({
     () =>
       PanResponder.create({
         onStartShouldSetPanResponderCapture: () => false,
+        /* Never while a sheet is up: back closes the sheet first, and the
+           swipe is back (`lib/sectionNav.edgeBackCaptures`). */
         onMoveShouldSetPanResponderCapture: (_e, g) =>
           depthRef.current > 0 &&
           phaseRef.current === 'idle' &&
-          g.x0 < EDGE_BACK_PX &&
-          g.dx > 10 &&
-          g.dx > 1.3 * Math.abs(g.dy),
+          edgeBackCaptures({ x0: g.x0, dx: g.dx, dy: g.dy, overlayOpen: isOverlayOpen() }),
         onPanResponderGrant: () => {
           rootsUnder.value = depthRef.current === 1 ? 1 : 0;
           setPhase('drag');
@@ -321,7 +323,11 @@ function Layer({
       style={[StyleSheet.absoluteFill, { backgroundColor: palette.bg }, style]}
       {...panHandlers}
     >
-      {children}
+      {/* Its own sheet host, as every root layer has one (`ShellStage`):
+          Settings is pushed since 4.1, and without this its portalled sheets
+          found no host and drew inside the page scroll — the 4.1.0 bug. In
+          the layer, so a sheet leaves with its screen on a pop. */}
+      <SheetHost>{children}</SheetHost>
     </Animated.View>
   );
 }

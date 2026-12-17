@@ -1,11 +1,11 @@
 /**
- * ShellStage — the roots (the app's section and Settings), and how one becomes
- * the other.
+ * ShellStage — the roots (Workout and History since 4.1; Settings is a pushed
+ * screen now, see `PushHost`), and how one becomes the other.
  *
  *   slide   section ↔ section the incoming one arrives from ±55% at .94, the
  *                            outgoing one leaves toward ∓32% at .9 and fades
  *
- * Every switch is a nav-bar tap, or back from Settings. There used to be a swipe
+ * Every switch is a nav-bar tap. There used to be a swipe
  * as well, with the current screen following the finger, and it is gone: the
  * finger's offset came in over the JS thread, one responder event at a time, so
  * the screen trembled whenever a render was running — which, at the start of a

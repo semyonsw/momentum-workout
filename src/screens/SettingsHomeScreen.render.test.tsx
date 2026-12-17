@@ -5,6 +5,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SettingsHomeScreen } from './SettingsHomeScreen';
 import { SheetHost } from '../components/SheetPortal';
 import { DEFAULT_SETTINGS, useSettings } from '../state/settingsStore';
+import { useWorkoutHistory } from '../state/workoutHistoryStore';
 
 /**
  * SMOKE: the 4.1 Settings page, as drawn. Its words are `lib/settingsDisplay`'s
@@ -99,6 +100,57 @@ it.each(['Rest between sets', 'Rest between exercises'])(
     expect(above).toEqual([]);
   },
 );
+
+/** Up from `node` to its sheet's modal root, then every scroll above that root. */
+function scrollsAboveSheet(start: { parent: unknown } | null): string[] | null {
+  type Node = { parent: Node | null; type: unknown; props: Record<string, unknown> };
+  let node = start as Node | null;
+  while (node && node.props.accessibilityViewIsModal !== true) node = node.parent;
+  if (!node) return null;
+  const above: string[] = [];
+  for (let at = node.parent; at; at = at.parent) {
+    if (typeof at.type === 'string' && /ScrollView/.test(at.type)) above.push(at.type);
+  }
+  return above;
+}
+
+/**
+ * Every row on the page that opens a sheet — the 93dc4f7 fix, held for ALL of
+ * them, not only the two rests: Training, Timers and sound, Bodyweight and the
+ * weigh-in reminder's time picker. `inside` is a control drawn in the sheet.
+ */
+it.each([
+  ['Rest between sets', 'Rest between sets: 15 s more'],
+  ['Weekly sets goal per muscle', 'Done'],
+  ['Timer buttons add or remove', 'Done'],
+  ['Get-ready countdown', 'Done'],
+  ['Beep for the last', 'Done'],
+  ['Bodyweight', 'Bodyweight: 2 kg more'],
+  ['At what time', 'Hours 06'],
+])('draws the %s sheet over the screen, outside every scroll', (row, inside) => {
+  useSettings.setState({ weighInReminderEnabled: true, weighInReminderTime: '06:00' });
+  const { view } = renderSettings();
+  act(() => {
+    fireEvent.press(view.getByLabelText(row));
+  });
+  expect(scrollsAboveSheet(view.getByLabelText(inside))).toEqual([]);
+});
+
+/** The data and Start-over confirms are drawn at the screen root. */
+it.each([
+  ['Reset settings', 'Reset every setting?'],
+  ['Delete all workout history', 'Delete all workout history?'],
+])('draws the %s confirm outside every scroll', (pill, title) => {
+  useWorkoutHistory.setState({
+    workouts: [{ id: 'w1' } as never],
+    countOnDisk: () => 1,
+  });
+  const { view } = renderSettings();
+  act(() => {
+    fireEvent.press(view.getByLabelText(pill));
+  });
+  expect(scrollsAboveSheet(view.getByText(title))).toEqual([]);
+});
 
 it('hides the chat rows when the shell passes no way in', () => {
   expect(renderSettings().view.queryByText('Ask the AI coach')).toBeNull();

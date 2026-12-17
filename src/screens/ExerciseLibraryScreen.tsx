@@ -56,8 +56,10 @@ import { FieldWell, PrimaryButton, SelectChip } from '../components/primitives';
 import { RowPill } from '../components/ReorderRow';
 import { FADE_ON, RunningText } from '../components/RunningText';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { useKeyboardOverlap } from '../hooks/useKeyboard';
 import { usePlural, useT } from '../hooks/useT';
 import { exerciseRowControls } from '../lib/discoverability';
+import { KEYBOARD_GAP } from '../lib/keyboard';
 import { numFont, uiFont } from '../lib/fonts';
 import {
   exerciseMeta,
@@ -168,6 +170,14 @@ export function ExerciseLibraryScreen({
       : (kicker ?? t('Add exercise'));
 
   const ctaBottom = insets.bottom + ctaSlot.bottomPushed;
+  /*
+   * The keyboard's share of the foot. Android moves nothing for it
+   * (`lib/keyboard.ts`), and this scroll ends at the screen's foot, so while the
+   * search field holds it the last matches sat under it and could not be
+   * scrolled up to be tapped. Not a `KeyboardAwareScrollView`: its field is
+   * above the scroll, and that one's reveal would pull the list back to the top.
+   */
+  const keyboard = useKeyboardOverlap();
   const rowProps = {
     unitSystem,
     onPick: controls.pick ? pickRow : undefined,
@@ -223,7 +233,11 @@ export function ExerciseLibraryScreen({
         className="flex-1"
         contentContainerStyle={{
           paddingHorizontal: 20,
-          paddingBottom: Math.max(footInset, ctaBottom + ctaSlot.height + 32),
+          paddingBottom: Math.max(
+            footInset,
+            ctaBottom + ctaSlot.height + 32,
+            keyboard > 0 ? keyboard + KEYBOARD_GAP : 0,
+          ),
         }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"

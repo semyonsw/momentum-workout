@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   SESSION_ROW,
+  buttonsShareRow,
+  cardInnerWidth,
   countColumnWidth,
   countHeader,
   entryMoves,
@@ -105,5 +107,41 @@ describe('exercise moves', () => {
       canMoveDown: false,
     });
     expect(entryMoves(['x'], 'x')).toEqual({ index: 0, canMoveUp: false, canMoveDown: false });
+  });
+});
+
+describe('a row of labelled buttons on a card', () => {
+  /*
+   * The open card's footer was `Move up | Move down | Remove exercise` (1 : 1 : 1.4)
+   * on one line and a set's tools `Set 3 | Move up | Move down | Remove` — both
+   * `numberOfLines={1}`, so on a 360–412 dp phone they drew `Move d…` and
+   * `Remove exer…`. The card stacks a row that does not fit instead.
+   */
+  it('measures the card from the screen, gutters and padding out', () => {
+    expect(cardInnerWidth(360)).toBe(360 - 2 * 16 - 2 * 14);
+  });
+
+  it('the exercise footer does not fit one line on a 360 or a 412 dp phone', () => {
+    const labels = ['Move up', 'Move down', 'Remove exercise'];
+    for (const screen of [360, 393, 412]) {
+      expect(buttonsShareRow(labels, 15, cardInnerWidth(screen), { weights: [1, 1, 1.4] })).toBe(
+        false,
+      );
+    }
+    // The move pair alone, and the removal alone, fit even at 360.
+    expect(buttonsShareRow(['Move up', 'Move down'], 15, cardInnerWidth(360))).toBe(true);
+    expect(buttonsShareRow(['Remove exercise'], 15, cardInnerWidth(360))).toBe(true);
+  });
+
+  it("a set's tools with their caption do not fit a 360 dp phone, and fit a tablet", () => {
+    const labels = ['Move up', 'Move down', 'Remove'];
+    expect(buttonsShareRow(labels, 14, cardInnerWidth(360), { leading: 'Set 3' })).toBe(false);
+    expect(buttonsShareRow(labels, 14, cardInnerWidth(800), { leading: 'Set 3' })).toBe(true);
+    expect(buttonsShareRow(['Move up', 'Move down'], 14, cardInnerWidth(360))).toBe(true);
+    expect(buttonsShareRow(['Remove'], 14, cardInnerWidth(360))).toBe(true);
+  });
+
+  it('an empty row trivially fits', () => {
+    expect(buttonsShareRow([], 15, 100)).toBe(true);
   });
 });

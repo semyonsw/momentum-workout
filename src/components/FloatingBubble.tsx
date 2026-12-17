@@ -88,6 +88,7 @@ export function FloatingBubble({
   underlay,
   onItemLayout,
   width,
+  fill,
 }: {
   visible: boolean;
   /** Laid out in a row inside the capsule, in order. */
@@ -103,6 +104,12 @@ export function FloatingBubble({
   onItemLayout?: (index: number, layout: { x: number; width: number }) => void;
   /** The capsule's width, capped at the screen minus 32. Absent = hug the contents. */
   width?: number;
+  /**
+   * The child (by index) that takes whatever width the others leave, and gives
+   * way first on a narrow phone. Without one, a fixed-width capsule clips its
+   * last child when the row does not fit.
+   */
+  fill?: number;
 }) {
   const insets = useSafeAreaInsets();
   const screen = useWindowDimensions();
@@ -192,6 +199,7 @@ export function FloatingBubble({
               return (
                 <View
                   key={index}
+                  style={index === fill ? FILL_ROW : undefined}
                   onLayout={
                     onItemLayout
                       ? (e) =>
@@ -214,6 +222,7 @@ export function FloatingBubble({
 }
 
 const FILL = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
+const FILL_ROW = { flex: 1, minWidth: 0 } as const;
 
 /**
  * The hero, stepping back while its bubble is up: opacity 1 → 0.45 over

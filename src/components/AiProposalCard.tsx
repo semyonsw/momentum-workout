@@ -28,13 +28,14 @@
  * its buttons, because a decision in a chat history is not a control.
  */
 
-import { Text, View } from 'react-native';
+import { Text, View, useWindowDimensions } from 'react-native';
 
 import { GlassSurface } from './glass';
 import { Icon } from './Icon';
 import { SmallPill } from './SettingsKit';
 import { useT } from '../hooks/useT';
 import { uiFont } from '../lib/fonts';
+import { proposalNumbersFitBesideName, proposalRowWidth } from '../lib/proposalRow';
 import {
   proposalTotals,
   rowStatus,
@@ -84,8 +85,7 @@ export function AiProposalCard({
   const isNew = proposal.kind === 'new';
   const totals = proposalTotals(proposal);
   const pending = status === 'pending';
-  const kg = t('kg');
-  const bw = t('BW');
+  const rowWidth = proposalRowWidth(useWindowDimensions().width);
   const applyLabel = isNew
     ? t('Add to routines')
     : totals.changes === 1
@@ -158,88 +158,137 @@ export function AiProposalCard({
               borderColor: 'rgba(236,241,238,0.045)',
             }}
           >
-            {proposal.rows.map((row, index) => {
-              const state = rowStatus(row);
-              const tagged = !isNew && state !== 'same';
-              const moved = movedOnly(row);
-              return (
-                <View
-                  key={row.key}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    paddingHorizontal: 12,
-                    paddingVertical: 9,
-                    borderTopWidth: index > 0 ? 1 : 0,
-                    borderTopColor: 'rgba(30,37,35,0.8)',
-                  }}
-                >
-                  <Text
-                    numberOfLines={1}
-                    style={{
-                      fontSize: 14,
-                      textDecorationLine: state === 'removed' ? 'line-through' : 'none',
-                    }}
-                    className={[
-                      'flex-1 pr-sm',
-                      state === 'removed' ? 'text-ink-faint' : 'text-ink',
-                    ].join(' ')}
-                  >
-                    {row.name}
-                  </Text>
-                  {state === 'changed' && row.was && !moved ? (
-                    <Text
-                      numberOfLines={1}
-                      style={{ fontSize: 12.5, textDecorationLine: 'line-through', marginRight: 6 }}
-                      className="tabular-nums text-ink-faint"
-                    >
-                      {formatRow(row.was, kg, bw)}
-                    </Text>
-                  ) : null}
-                  <Text
-                    numberOfLines={1}
-                    style={{
-                      fontSize: 13,
-                      textDecorationLine: state === 'removed' ? 'line-through' : 'none',
-                    }}
-                    className={[
-                      'font-semibold tabular-nums',
-                      state === 'removed'
-                        ? 'text-ink-faint'
-                        : state === 'same'
-                          ? 'text-ink-muted'
-                          : moved
-                            ? 'text-ink-muted'
-                            : 'text-green-bright',
-                    ].join(' ')}
-                  >
-                    {formatRow(row, kg, bw)}
-                  </Text>
-                  {tagged ? (
-                    <Text
-                      style={{ fontSize: 12.5, letterSpacing: 0.9, marginLeft: 8 }}
-                      className={[
-                        'font-semibold uppercase',
-                        state === 'removed' ? 'text-ink-muted' : 'text-green-bright',
-                      ].join(' ')}
-                    >
-                      {moved ? t('moved') : t(state)}
-                    </Text>
-                  ) : null}
-                </View>
-              );
-            })}
+            {proposal.rows.map((row, index) => (
+              <RowLine
+                key={row.key}
+                row={row}
+                isNew={isNew}
+                first={index === 0}
+                rowWidth={rowWidth}
+              />
+            ))}
           </View>
 
+          {/* Two rows, not three pills in one: in a chat card on a 360–412 dp
+              phone a third of the width leaves 58–76 dp for a label, and
+              "Edit numbers" / "Add to routines" were cut off. The commit
+              gets the full width under the two quieter answers. */}
           {pending ? (
-            <View className="mt-md flex-row" style={{ gap: 8 }}>
-              {onDiscard ? <SmallPill label={t('Not now')} onPress={onDiscard} grow /> : null}
-              <SmallPill label={t('Edit numbers')} onPress={onReview} grow />
-              <SmallPill label={applyLabel} tone="success" onPress={onAccept} grow />
+            <View className="mt-md" style={{ gap: 8 }}>
+              <View className="flex-row" style={{ gap: 8 }}>
+                {onDiscard ? <SmallPill label={t('Not now')} onPress={onDiscard} grow /> : null}
+                <SmallPill label={t('Edit numbers')} onPress={onReview} grow />
+              </View>
+              <View className="flex-row">
+                <SmallPill label={applyLabel} tone="success" onPress={onAccept} grow />
+              </View>
             </View>
           ) : null}
         </View>
       </GlassSurface>
+    </View>
+  );
+}
+
+/**
+ * One exercise: its name, then the numbers and the tag — beside the name where
+ * all of it fits, on a line of their own under it where it does not, so the
+ * name keeps the full width and nothing is cut (`lib/proposalRow.ts`).
+ */
+function RowLine({
+  row,
+  isNew,
+  first,
+  rowWidth,
+}: {
+  row: ProposalRow;
+  isNew: boolean;
+  first: boolean;
+  rowWidth: number;
+}) {
+  const t = useT();
+  const kg = t('kg');
+  const bw = t('BW');
+  const state = rowStatus(row);
+  const moved = movedOnly(row);
+  const was = state === 'changed' && row.was && !moved ? formatRow(row.was, kg, bw) : undefined;
+  const now = formatRow(row, kg, bw);
+  const tag = !isNew && state !== 'same' ? (moved ? t('moved') : t(state)) : undefined;
+  const oneLine = proposalNumbersFitBesideName({ name: row.name, was, now, tag }, rowWidth);
+  const struck = state === 'removed' ? 'line-through' : 'none';
+
+  const name = (
+    <Text
+      numberOfLines={1}
+      style={{ fontSize: 14, textDecorationLine: struck }}
+      className={[
+        oneLine ? 'flex-1 pr-sm' : '',
+        state === 'removed' ? 'text-ink-faint' : 'text-ink',
+      ].join(' ')}
+    >
+      {row.name}
+    </Text>
+  );
+  const numbers = (
+    <>
+      {was ? (
+        <Text
+          numberOfLines={1}
+          style={{ fontSize: 12.5, textDecorationLine: 'line-through', marginRight: 6 }}
+          className="tabular-nums text-ink-faint"
+        >
+          {was}
+        </Text>
+      ) : null}
+      <Text
+        numberOfLines={1}
+        style={{ fontSize: 13, textDecorationLine: struck }}
+        className={[
+          'font-semibold tabular-nums',
+          state === 'removed'
+            ? 'text-ink-faint'
+            : state === 'same' || moved
+              ? 'text-ink-muted'
+              : 'text-green-bright',
+        ].join(' ')}
+      >
+        {now}
+      </Text>
+      {tag ? (
+        <Text
+          style={{ fontSize: 12.5, letterSpacing: 0.9, marginLeft: 8 }}
+          className={[
+            'font-semibold uppercase',
+            state === 'removed' ? 'text-ink-muted' : 'text-green-bright',
+          ].join(' ')}
+        >
+          {tag}
+        </Text>
+      ) : null}
+    </>
+  );
+
+  return (
+    <View
+      style={{
+        flexDirection: oneLine ? 'row' : 'column',
+        alignItems: oneLine ? 'center' : 'stretch',
+        paddingHorizontal: 12,
+        paddingVertical: 9,
+        borderTopWidth: first ? 0 : 1,
+        borderTopColor: 'rgba(30,37,35,0.8)',
+      }}
+    >
+      {name}
+      {oneLine ? (
+        numbers
+      ) : (
+        <View
+          style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', marginTop: 2 }}
+        >
+          {numbers}
+        </View>
+      )}
     </View>
   );
 }

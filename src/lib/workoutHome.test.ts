@@ -145,6 +145,14 @@ describe('the hero (4.0)', () => {
     expect(suggestedRoutine([choice('push', 5, null), next], next)).toBe(next);
   });
 
+  /* 4.1.1: Home's Next-up card offered "Start" on an empty routine when the
+     routine order's turn fell on one — a Start that opens nothing to log. */
+  it('passes over the sequence’s turn when that routine is empty', () => {
+    const empty = choice('legs', 0, null);
+    const list = [choice('push', 5, null), empty];
+    expect(suggestedRoutine(list, empty)?.routineId).toBe('push');
+  });
+
   it('is the first openable routine when nothing has been trained', () => {
     const list = [choice('empty', 0, null), choice('push', 5, null), choice('pull', 4, null)];
     expect(suggestedRoutine(list, null)?.routineId).toBe('push');

@@ -159,6 +159,24 @@ export function edgeBackCommits(dx: number, vx: number): boolean {
   return dx > 120 || vx > 0.6;
 }
 
+/**
+ * Does a move become an edge-swipe back? Only a clearly rightward one that
+ * started at the edge — so every tap, the 46 dp back circle included, is
+ * untouched — and never while a sheet is up: Android back closes the sheet
+ * first (`backAction`), and the swipe is back. It used to pop the screen out
+ * from under the sheet, from a drag that began on the sheet's dimmed edge.
+ */
+export function edgeBackCaptures(move: {
+  x0: number;
+  dx: number;
+  dy: number;
+  overlayOpen: boolean;
+}): boolean {
+  return (
+    !move.overlayOpen && move.x0 < EDGE_BACK_PX && move.dx > 10 && move.dx > 1.3 * Math.abs(move.dy)
+  );
+}
+
 /** How long a first back press on the root keeps the second one armed. */
 export const EXIT_WINDOW_MS = 2000;
 

@@ -48,6 +48,7 @@
 
 import { useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChoiceChips, OpenRow, RecordBadge, SectionHead } from '../components/HistoryBits';
 import { ScreenHeader } from '../components/ScreenHeader';
@@ -112,6 +113,7 @@ export function ExerciseHistoryScreen({
 }: ExerciseHistoryScreenProps) {
   const t = useT();
   const lang = useLanguage();
+  const insets = useSafeAreaInsets();
   /* Memoized: the chart replays its entrance for every new `series`, so a series
      rebuilt on each render of this screen redrew the line from nothing on every
      unrelated settings write. */
@@ -197,7 +199,12 @@ export function ExerciseHistoryScreen({
 
       <ScrollView
         className="flex-1"
-        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40 }}
+        contentContainerStyle={{
+          paddingHorizontal: 20,
+          paddingTop: 16,
+          // Edge to edge: nothing above a pushed screen clears the system bar.
+          paddingBottom: insets.bottom + 40,
+        }}
         showsVerticalScrollIndicator={false}
       >
         {hasSessions && (bestSet || topE1rm != null) ? (
