@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { SettingsHomeScreen } from './SettingsHomeScreen';
+import { SheetHost } from '../components/SheetPortal';
 import { DEFAULT_SETTINGS, useSettings } from '../state/settingsStore';
 
 /**
@@ -31,14 +32,18 @@ afterEach(() => {
 
 function renderSettings(props: { onOpenAi?: (prompt?: string) => void } = {}) {
   const onBack = jest.fn();
+  /* Inside a `SheetHost`, as every screen is in the app (`ShellStage`), so a
+     sheet is drawn where the phone draws it. */
   const view = render(
     <SafeAreaProvider initialMetrics={METRICS}>
-      <SettingsHomeScreen
-        onBack={onBack}
-        onOpenAiSettings={jest.fn()}
-        onOpenBody={jest.fn()}
-        {...props}
-      />
+      <SheetHost>
+        <SettingsHomeScreen
+          onBack={onBack}
+          onOpenAiSettings={jest.fn()}
+          onOpenBody={jest.fn()}
+          {...props}
+        />
+      </SheetHost>
     </SafeAreaProvider>,
   );
   return { view, onBack };
@@ -67,6 +72,33 @@ it('opens a number as a sheet of worded buttons that still write it', () => {
   });
   expect(useSettings.getState().restSecondsBetweenExercises).toBe(165);
 });
+
+/**
+ * 4.1.0 BUG: a value sheet opened from a row was drawn INSIDE the page's scroll,
+ * so it filled the scroll's content instead of the screen — dimmed page, pane at
+ * the foot of the content, later sections painted over it. The sheet must sit
+ * outside every scroll view.
+ */
+it.each(['Rest between sets', 'Rest between exercises'])(
+  'draws the %s sheet over the screen, not inside the scroll',
+  (row) => {
+    const { view } = renderSettings();
+    act(() => {
+      fireEvent.press(view.getByLabelText(row));
+    });
+    /* Up from the button to the sheet's own modal root (the sheet scrolls its
+       own body, so a scroll INSIDE the sheet is expected), then check that
+       nothing above that root is a scroll. */
+    let node = view.getByLabelText(`${row}: 15 s more`).parent;
+    while (node && node.props.accessibilityViewIsModal !== true) node = node.parent;
+    expect(node).not.toBeNull();
+    const above: string[] = [];
+    for (let at = node?.parent ?? null; at; at = at.parent) {
+      if (typeof at.type === 'string' && /ScrollView/.test(at.type)) above.push(at.type);
+    }
+    expect(above).toEqual([]);
+  },
+);
 
 it('hides the chat rows when the shell passes no way in', () => {
   expect(renderSettings().view.queryByText('Ask the AI coach')).toBeNull();

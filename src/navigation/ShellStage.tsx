@@ -81,6 +81,7 @@ import {
 import Animated, { Easing, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 
 import { BlurGate } from '../components/glass';
+import { SheetHost } from '../components/SheetPortal';
 import { Arrived } from '../hooks/useArrived';
 import { SECTIONS, type SectionTab, type ShellRoute } from '../lib/sectionNav';
 import {
@@ -376,7 +377,11 @@ function StageLayer({
         <Animated.View style={[{ flex: 1 }, rise]}>
           <Arrived.Provider value={!waiting}>
             <LayerGate still={role === 'current' && kind === null}>
-              <Spare role={role}>{children as ReactElement}</Spare>
+              {/* Sheets opened from inside a scroll draw here, over the whole
+                  layer (`components/SheetPortal.tsx`). */}
+              <SheetHost>
+                <Spare role={role}>{children as ReactElement}</Spare>
+              </SheetHost>
             </LayerGate>
           </Arrived.Provider>
         </Animated.View>

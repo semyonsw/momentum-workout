@@ -33,6 +33,7 @@ import { BubblePressable } from './bubbles';
 import { pressedStyle } from './motion';
 import { Card, PrimaryButton, Separator, Toggle } from './primitives';
 import { Sheet, SheetCancel } from './Sheet';
+import { SheetPortal } from './SheetPortal';
 import { useT } from '../hooks/useT';
 import { numFont, uiFont } from '../lib/fonts';
 import { onOffLabel } from '../lib/settingsDisplay';
@@ -299,6 +300,10 @@ export function LabelledStepper({
 /**
  * The sheet a value row opens: a title, whatever controls it holds, and `Done`.
  * Every change is written as it is pressed, so `Done` only closes.
+ *
+ * Portalled: these sheets are opened from rows inside the Settings scroll, and a
+ * sheet drawn there fills the scroll's content instead of the screen — the 4.1.0
+ * bug where the rest sheet sat under the page (`SheetPortal.tsx`).
  */
 export function ValueSheet({
   title,
@@ -311,12 +316,14 @@ export function ValueSheet({
 }) {
   const t = useT();
   return (
-    <Sheet title={title} onDismiss={onDismiss}>
-      {children}
-      <View style={{ marginTop: 16 }}>
-        <SheetCancel label={t('Done')} onDismiss={onDismiss} variant="ghost" />
-      </View>
-    </Sheet>
+    <SheetPortal>
+      <Sheet title={title} onDismiss={onDismiss}>
+        {children}
+        <View style={{ marginTop: 16 }}>
+          <SheetCancel label={t('Done')} onDismiss={onDismiss} variant="ghost" />
+        </View>
+      </Sheet>
+    </SheetPortal>
   );
 }
 
