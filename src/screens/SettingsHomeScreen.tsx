@@ -66,6 +66,7 @@ import {
 } from '../components/SettingsKit';
 import { Lamps } from '../components/glass';
 import { useAi } from '../state/aiStore';
+import { PROVIDER_INFO } from '../lib/ai/providers';
 import { requestBackup, runBackupNow, type BackupRun } from '../hooks/useAutoBackup';
 import { describeBackupAge, failureNeedsFolder } from '../lib/autoBackup';
 import {
@@ -149,6 +150,7 @@ export function SettingsHomeScreen({
   const language = useLanguage();
   const insets = useSafeAreaInsets();
   const aiStatus = useAi((s) => s.status);
+  const aiProvider = useAi((s) => s.provider);
   const clearHistory = useWorkoutHistory((s) => s.clearHistory);
   const workouts = useWorkoutHistory((s) => s.workouts);
   const workoutCount = workouts.length;
@@ -343,7 +345,7 @@ export function SettingsHomeScreen({
   const asking = pending != null || confirmingReset || confirmingHistory;
   const aiLine =
     aiStatus === 'ready'
-      ? t('Google Gemini · connected')
+      ? t('{provider} · connected', { provider: PROVIDER_INFO[aiProvider].title })
       : aiStatus === 'error'
         ? t('Key failed the test')
         : t('Not connected');

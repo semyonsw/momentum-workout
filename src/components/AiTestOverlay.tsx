@@ -16,7 +16,8 @@
  *
  * Because it is the one moment the user hands a secret to the app and waits to
  * hear whether it worked, and a spinner on a button says neither what is being
- * checked nor which part failed. Three named steps do: "Reaching Google" failing
+ * checked nor which part failed. Three named steps do: "Reaching Google" (or
+ * OpenAI, or Anthropic — whichever key it is) failing
  * is the phone's connection, "Checking your key" is the key, and the hello is the
  * model. The screen that owns the test keeps this up for at least 2.5 s so the
  * steps can actually be read, even when Google answers in 0.4.
@@ -44,6 +45,7 @@ import { useIsOverlay } from './overlay';
 import { useMotionScale } from '../hooks/useMotionScale';
 import { TextButton } from './primitives';
 import { useT } from '../hooks/useT';
+import { PROVIDER_INFO, type ProviderId } from '../lib/ai/providers';
 import { success } from '../lib/feedback';
 import {
   focalType,
@@ -282,6 +284,8 @@ export interface AiTestOverlayProps {
   /** Steps done so far, 0–3. */
   step: number;
   maskedKey: string;
+  /** Whose key is being tested — named in the heading and the first step. */
+  provider?: ProviderId;
   model: string;
   latencyMs: number | null;
   /** "Try it on your workouts" / "Open the Tasks AI coach". */
@@ -295,6 +299,7 @@ export function AiTestOverlay({
   phase,
   step,
   maskedKey,
+  provider = 'google',
   model,
   latencyMs,
   ctaLabel,
@@ -310,7 +315,7 @@ export function AiTestOverlay({
   }, [phase]);
 
   const steps = [
-    t('Reaching Google'),
+    t('Reaching {company}', { company: PROVIDER_INFO[provider].company }),
     t('Checking your key'),
     t('Asking {model} to say hello', { model }),
   ];
@@ -340,7 +345,7 @@ export function AiTestOverlay({
             style={{ letterSpacing: 1.3 }}
             className="mt-xxl text-micro font-semibold uppercase text-green-bright"
           >
-            {t('Google Gemini')}
+            {PROVIDER_INFO[provider].title}
           </Text>
           <Text style={focalType.heroName} className="mt-sm font-semibold text-ink">
             {t('Testing your key')}

@@ -15,7 +15,7 @@
  * parameter so the suite can drive every branch without a network.
  */
 
-import type { HttpRequest } from './gemini';
+import type { HttpRequest } from './wire';
 
 export type TransportResult =
   { kind: 'response'; status: number; body: unknown } | { kind: 'timeout' } | { kind: 'network' };

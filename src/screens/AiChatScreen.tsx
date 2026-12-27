@@ -87,6 +87,7 @@ import {
   type ChangeEdit,
 } from '../state/aiActions';
 import { useAi, type AiMessage } from '../state/aiStore';
+import { PROVIDER_INFO } from '../lib/ai/providers';
 import { uiFont, PAGE_TITLE } from '../lib/fonts';
 import { chip, field, motion, onFill, palette, radius } from '../theme/tokens';
 
@@ -145,6 +146,7 @@ export function AiChatScreen({
   const proposals = useAi((s) => s.proposals);
   const pending = useAi((s) => s.pending[section]);
   const retrying = useAi((s) => s.retrying[section]);
+  const company = useAi((s) => PROVIDER_INFO[s.provider].company);
   const prompts = useAiPrompts();
   /* Filled in by the composer, which owns the draft — see `Composer`. */
   const clearDraft = useRef<() => void>(() => undefined);
@@ -340,7 +342,9 @@ export function AiChatScreen({
           ))}
 
           {pending ? (
-            <Typing caption={retrying ? t('Google is busy — asking again…') : reading} />
+            <Typing
+              caption={retrying ? t('{company} is busy — asking again…', { company }) : reading}
+            />
           ) : null}
         </ScrollView>
       </View>

@@ -117,7 +117,7 @@ const ASSISTANT = `## 4. AI coach
 ### Opening
 - The "AI" pill in the Workout screen's header, or Settings → "Ask the AI coach" (or "Weekly review"). Without a working key it opens AI coach settings first; after "Test & connect" succeeds, "Try it on your workouts" opens the chat.
 ### AI coach settings (Settings → "AI coach settings")
-- Google Gemini (the only provider). "Google AI API key" field (masked; "Show" / "Hide"), "Paste", "Clear key"; "Model" list (the chosen one is marked "Selected"); "What the AI coach can see"; the pinned "Test & connect" (or "Test again"); "Disconnect" (asks).
+- "AI provider": "Gemini", "OpenAI" or "Claude", each with its own key (the row marks which are "Connected"; switching keeps every chat). The chosen provider's key field — "Google AI API key", "OpenAI API key" or "Claude API key" (masked; "Show" / "Hide"), "Paste", "Clear key"; once connected the key in use shows masked with "Copy"; "Model" list (the chosen one is marked "Selected"); "What the AI coach can see"; the pinned "Test & connect" (or "Test again"); "Disconnect" (asks).
 ### AI chat ("Ask the AI coach")
 - Header: "Back", "Past chats", "New chat".
 - "Try asking" chips, including "App guide". Type in "Message the AI coach" and tap "Send"; to talk instead of type, tap the mic on your phone's keyboard. In "Past chats", each chat has "Delete" (with "Undo").

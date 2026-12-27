@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { HistoryScreen } from './HistoryScreen';
 import { useSettings } from '../state/settingsStore';
 import { workoutNumbers, type CompletedWorkout } from '../lib/completedWorkout';
+import { droppedBorderWidths } from '../lib/rowFrame';
 
 /**
  * SMOKE: the year's count beside the lifetime number, on the real History rows.
@@ -261,4 +262,72 @@ it('scrolls to the focused workout once its row has been measured, however late'
     }
   });
   expect(scroll.scrollTo).toHaveBeenCalledWith({ y: 592, animated: true });
+});
+
+/**
+ * REGRESSION: the blank card, the native half (4.1.2 on the phone). Opening a
+ * workout drew its lit edge and fill with nothing inside — not even its own
+ * title, which had been on screen a frame earlier. React had it all at opacity
+ * 1 (the test above); Android clipped it away, because the open frame dropped
+ * the closed row's `borderBottomWidth` (NaN on the native side) AND clipped
+ * (`overflow: 'hidden'` → a NaN padding box → an empty clip). `lib/rowFrame.ts`
+ * has the mechanism; this pins both halves on the real row.
+ */
+it('opens a workout without clipping it or dropping a border width', () => {
+  useSettings.setState({ language: 'en' });
+  const log = [legs('sat', new Date(2026, 11, 26, 18)), legs('mon', new Date(2026, 11, 21, 18))];
+  const noop = jest.fn();
+  const screen = render(
+    <SafeAreaProvider initialMetrics={METRICS}>
+      <HistoryScreen
+        workouts={log}
+        numbers={workoutNumbers(log)}
+        exercisesById={{}}
+        unitSystem="metric"
+        onDelete={noop}
+        onEditSet={noop}
+        onDeleteSet={() => true}
+        onEditWorkout={noop}
+        onAddSet={noop}
+        onRemoveExercise={() => true}
+        onSetNumber={noop}
+      />
+    </SafeAreaProvider>,
+  );
+  const frame = () =>
+    StyleSheet.flatten(screen.getByTestId('history-row-sat').props.style) as Record<
+      string,
+      unknown
+    >;
+  const closed = frame();
+  expect(screen.queryByText('Tap a set to correct it')).toBeNull();
+
+  fireEvent.press(screen.getByText('#2'));
+  act(() => {
+    jest.advanceTimersByTime(1000);
+  });
+  const open = frame();
+  expect(screen.getByText('Tap a set to correct it')).toBeTruthy();
+
+  // Lit and filled, as designed...
+  expect(open.borderWidth).toBe(1);
+  expect(open.backgroundColor).toBeTruthy();
+  // ...with no clip, and no width either state sets that the other leaves out.
+  expect(open.overflow).toBeUndefined();
+  expect(droppedBorderWidths(closed, open)).toEqual([]);
+  expect(droppedBorderWidths(open, closed)).toEqual([]);
+
+  // Nothing between the row's title or body and the scroll clips them.
+  for (const text of ['#2', 'Tap a set to correct it', 'Back squat']) {
+    let node = screen.getByText(text).parent;
+    while (node && node.type !== ScrollView) {
+      const flat = StyleSheet.flatten(node.props?.style) as { overflow?: unknown } | undefined;
+      expect(flat?.overflow).not.toBe('hidden');
+      node = node.parent;
+    }
+  }
+
+  // And closing again is just as safe.
+  fireEvent.press(screen.getByText('#2'));
+  expect(droppedBorderWidths(open, frame())).toEqual([]);
 });

@@ -3,8 +3,10 @@
  *
  *   ‹ Back
  *   AI coach                    Uses Google Gemini with your own key
+ *   AI provider
+ *   [ Gemini ✓ ] [ OpenAI ] [ Claude ]
  *   [ Connected and working · model · tested 18:44 · 0.8 s  (Disconnect) ]
- *   Google AI API key
+ *   Google AI API key            ← the chosen provider's key
  *   [ ••••••••••••••••••••                         Show ]
  *   ( Paste )  ( Clear key )
  *   Model
@@ -24,7 +26,7 @@
  * test passes; only then does `aiActions.testKey` put it in the keystore. So a
  * mistyped key is never stored, never half-connected, and never in any store a
  * backup could read — and on a failed test the field still holds what was typed,
- * with Google's own reason under it, so fixing one character is one character.
+ * with the provider's own reason under it, so fixing one character is one character.
  *
  * ── REACHED FROM THE CHAT, IT GOES BACK TO THE CHAT ────────────────────────
  *
@@ -45,11 +47,17 @@
  * words instead of copying nothing in silence. `Paste` on an empty clipboard
  * says so too; it used to be a button that did nothing.
  *
- * Only Google is live, so there is no provider row. It used to draw OpenAI and
- * Claude beside Gemini, disabled, marked `soon`: a control with one live option is
- * a label, and two greyed-out promises are clutter on the one screen a first-time
- * user must get through. The key's help line already names Google AI Studio. If a
- * second provider ships, the row comes back with two real choices in it.
+ * ── THREE PROVIDERS, ONE FORM ──────────────────────────────────────────────
+ *
+ * The provider row came back when it had real choices in it: Gemini, OpenAI
+ * and Claude, each with its own key in its own keystore slot. The row picks
+ * which one the chat uses AND which one the form below is about — so the key
+ * field, the masked key, Copy, the test, Disconnect and the model list are all
+ * the chosen provider's, through the same code as before rather than three
+ * copies of it. Switching keeps every chat; a provider that was connected
+ * before is still connected when it is picked again (`aiStore.setProvider`),
+ * and the row marks which ones are. The row is locked while a test runs: a
+ * verdict must land on the provider whose key was tested.
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -73,7 +81,8 @@ import {
   usePinnedCtaClearance,
 } from '../components/SettingsKit';
 import { useLanguage, useT } from '../hooks/useT';
-import { DEFAULT_MODEL, checkKeyShape, maskKey } from '../lib/ai/gemini';
+import { maskKey } from '../lib/ai/wire';
+import { PROVIDERS, PROVIDER_INFO, checkKeyShape, type ProviderId } from '../lib/ai/providers';
 import { getKey } from '../lib/ai/secureKey';
 import type { AiSection } from '../lib/ai/aiSchema';
 import { clipboardAvailable, copyStored, readClipboard, writeClipboard } from '../lib/clipboard';
@@ -108,6 +117,9 @@ export interface AiSettingsScreenProps {
 export function AiSettingsScreen({ from, onBack, onOpenChat }: AiSettingsScreenProps) {
   const t = useT();
   const lang = useLanguage();
+  const provider = useAi((s) => s.provider);
+  const connections = useAi((s) => s.connections);
+  const info = PROVIDER_INFO[provider];
   const status = useAi((s) => s.status);
   const model = useAi((s) => s.model);
   const lastError = useAi((s) => s.lastError);
@@ -156,7 +168,7 @@ export function AiSettingsScreen({ from, onBack, onOpenChat }: AiSettingsScreenP
       return;
     }
     let current = true;
-    void getKey()
+    void getKey(provider)
       .catch(() => null)
       .then((key) => {
         if (current) setSavedMasked(key ? maskKey(key) : null);
@@ -164,15 +176,34 @@ export function AiSettingsScreen({ from, onBack, onOpenChat }: AiSettingsScreenP
     return () => {
       current = false;
     };
-  }, [ready, lastTestedAt]);
+  }, [ready, lastTestedAt, provider]);
 
   /* Which models this key can use, asked once the key works — the list is on the page now. */
   useEffect(() => {
     if (!ready || models != null) return;
-    void listModels().then((found) => {
-      if (alive.current) setModels(found);
+    let current = true;
+    void listModels(provider).then((found) => {
+      if (alive.current && current) setModels(found);
     });
-  }, [models, ready]);
+    return () => {
+      current = false;
+    };
+  }, [models, ready, provider]);
+
+  /** Pick the AI: the form below becomes that provider's, with nothing typed carried over. */
+  function chooseProvider(next: ProviderId) {
+    if (next === provider || phase !== 'form' || running.current) return;
+    tap();
+    useAi.getState().setProvider(next);
+    const now = useAi.getState();
+    setKeyInput('');
+    setShowingKey(false);
+    setError(now.status === 'error' ? now.lastError : null);
+    setPasteEmpty(false);
+    setCopyState('idle');
+    setSavedMasked(null);
+    setModels(null);
+  }
 
   const typed = keyInput.trim();
   const canTest = typed !== '' || ready;
@@ -188,7 +219,7 @@ export function AiSettingsScreen({ from, onBack, onOpenChat }: AiSettingsScreenP
   }
 
   async function testOnce() {
-    const key = typed !== '' ? typed : ready ? await getKey().catch(() => null) : null;
+    const key = typed !== '' ? typed : ready ? await getKey(provider).catch(() => null) : null;
     if (!key) {
       // `Test again` with a key the keystore will not give back: say so, rather
       // than a button that does nothing.
@@ -197,8 +228,8 @@ export function AiSettingsScreen({ from, onBack, onOpenChat }: AiSettingsScreenP
       }
       return;
     }
-    // A key of the wrong shape never reaches Google, or the overlay.
-    const shape = checkKeyShape(key, lang);
+    // A key of the wrong shape never reaches the network, or the overlay.
+    const shape = checkKeyShape(provider, key, lang);
     if (shape) {
       setError(shape);
       return;
@@ -219,15 +250,19 @@ export function AiSettingsScreen({ from, onBack, onOpenChat }: AiSettingsScreenP
     const typedNew = typed !== '';
     const verdict = (failed: { error: string; transient?: boolean }) => {
       // Back to exactly what it was — the last verified test still stands.
-      if (wasReady && (typedNew || failed.transient)) useAi.setState({ status: 'ready' });
+      if (wasReady && (typedNew || failed.transient)) useAi.getState().markStillReady();
       else useAi.getState().markError(failed.error);
     };
     useAi.getState().markTesting();
 
     const started = Date.now();
-    const result = await testKey(key, (done) => {
-      if (alive.current) setStep(done);
-    });
+    const result = await testKey(
+      key,
+      (done) => {
+        if (alive.current) setStep(done);
+      },
+      provider,
+    );
     const left = MIN_TEST_MS - (Date.now() - started);
     if (left > 0) await sleep(left);
     if (!alive.current) {
@@ -266,7 +301,7 @@ export function AiSettingsScreen({ from, onBack, onOpenChat }: AiSettingsScreenP
   }
 
   async function copyKey() {
-    const outcome = await copyStored(getKey, writeClipboard);
+    const outcome = await copyStored(() => getKey(provider), writeClipboard);
     if (!alive.current) return;
     if (outcome === 'copied') tap();
     setCopyState(outcome);
@@ -299,9 +334,9 @@ export function AiSettingsScreen({ from, onBack, onOpenChat }: AiSettingsScreenP
     : typed !== ''
       ? glass.greenEdge
       : palette.hairline;
-  const modelList = (models && models.length > 0 ? models : [model, DEFAULT_MODEL]).filter(
-    (id, index, all) => all.indexOf(id) === index,
-  );
+  const modelList = (
+    models && models.length > 0 ? [...models, model] : [model, ...info.models]
+  ).filter((id, index, all) => all.indexOf(id) === index);
 
   return (
     <View className="flex-1 bg-bg">
@@ -309,7 +344,7 @@ export function AiSettingsScreen({ from, onBack, onOpenChat }: AiSettingsScreenP
       <Lamps section="Settings" />
       <ScreenHeader
         kicker={t('AI coach')}
-        subtitle={t('Uses Google Gemini with your own key')}
+        subtitle={t('Uses {provider} with your own key', { provider: info.title })}
         onBack={onBack}
       />
 
@@ -319,6 +354,66 @@ export function AiSettingsScreen({ from, onBack, onOpenChat }: AiSettingsScreenP
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
+        <SectionHeading first>{t('AI provider')}</SectionHeading>
+        <View
+          accessibilityRole="radiogroup"
+          className="flex-row"
+          style={{ marginHorizontal: GUTTER, marginBottom: 16, gap: 8 }}
+        >
+          {PROVIDERS.map((id) => {
+            const selected = id === provider;
+            const connected = (selected ? status : connections[id].status) === 'ready';
+            return (
+              <BubblePressable
+                key={id}
+                onPress={() => chooseProvider(id)}
+                disabled={phase !== 'form'}
+                radius={radius.row}
+                accessibilityRole="radio"
+                accessibilityState={{ selected, disabled: phase !== 'form' }}
+                accessibilityLabel={PROVIDER_INFO[id].label}
+                accessibilityHint={connected ? t('Connected') : undefined}
+                style={(state) => [
+                  pressedStyle(state),
+                  {
+                    flex: 1,
+                    minHeight: 64,
+                    paddingVertical: 10,
+                    paddingHorizontal: 8,
+                    borderRadius: radius.row,
+                    borderWidth: selected ? 1.5 : 1,
+                    borderColor: selected ? palette.green : card.border,
+                    backgroundColor: card.fill,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 2,
+                  },
+                ]}
+              >
+                <View className="flex-row items-center" style={{ gap: 4 }}>
+                  {selected ? <Icon name="check" size={14} color={palette.greenBright} /> : null}
+                  <Text
+                    numberOfLines={1}
+                    style={{ ...uiFont(600), fontSize: 15, color: palette.ink }}
+                  >
+                    {PROVIDER_INFO[id].label}
+                  </Text>
+                </View>
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    ...uiFont(400),
+                    fontSize: 13,
+                    color: connected ? palette.greenBright : palette.inkMuted,
+                  }}
+                >
+                  {connected ? t('Connected') : t('No key')}
+                </Text>
+              </BubblePressable>
+            );
+          })}
+        </View>
+
         {from && !ready ? (
           <View
             style={{
@@ -329,7 +424,7 @@ export function AiSettingsScreen({ from, onBack, onOpenChat }: AiSettingsScreenP
             }}
           >
             <Text style={{ ...uiFont(500), fontSize: 15, lineHeight: 21, color: palette.ink }}>
-              {t('Connect a Google AI key to use AI in your workouts.')}
+              {t('Connect an AI key to use AI in your workouts.')}
             </Text>
           </View>
         ) : null}
@@ -424,7 +519,7 @@ export function AiSettingsScreen({ from, onBack, onOpenChat }: AiSettingsScreenP
 
         <View style={{ marginHorizontal: GUTTER, gap: 6 }}>
           <Text style={{ ...uiFont(400), fontSize: 13, color: palette.inkMuted }}>
-            {t('Google AI API key')}
+            {t(info.keyLabel)}
           </Text>
           <View
             style={{
@@ -443,7 +538,7 @@ export function AiSettingsScreen({ from, onBack, onOpenChat }: AiSettingsScreenP
                 setError(null);
                 setPasteEmpty(false);
               }}
-              placeholder={ready ? t('A new key replaces the one in use') : 'AIza…'}
+              placeholder={ready ? t('A new key replaces the one in use') : info.keyPlaceholder}
               placeholderTextColor={palette.inkFaint}
               secureTextEntry={!showingKey}
               autoCorrect={false}
@@ -451,7 +546,7 @@ export function AiSettingsScreen({ from, onBack, onOpenChat }: AiSettingsScreenP
               autoComplete="off"
               spellCheck={false}
               importantForAutofill="no"
-              accessibilityLabel={t('Google AI API key')}
+              accessibilityLabel={t(info.keyLabel)}
               style={{
                 flex: 1,
                 fontFamily: 'monospace',
@@ -499,7 +594,7 @@ export function AiSettingsScreen({ from, onBack, onOpenChat }: AiSettingsScreenP
               accessibilityLiveRegion="polite"
               style={{ ...uiFont(400), fontSize: 13, lineHeight: 18, color: palette.ink }}
             >
-              {t('The clipboard is empty. Copy the key in Google AI Studio first.')}
+              {t(info.keySource)}
             </Text>
           ) : null}
 
@@ -522,9 +617,7 @@ export function AiSettingsScreen({ from, onBack, onOpenChat }: AiSettingsScreenP
           ) : null}
 
           <Text style={{ ...uiFont(400), fontSize: 13, lineHeight: 18, color: palette.inkMuted }}>
-            {t(
-              'Create one in Google AI Studio → Get API key. It is stored on this phone only and sent to nobody but Google.',
-            )}
+            {t(info.keyHelp)}
           </Text>
         </View>
 
@@ -566,7 +659,7 @@ export function AiSettingsScreen({ from, onBack, onOpenChat }: AiSettingsScreenP
                   >
                     {id}
                   </Text>
-                  {id === DEFAULT_MODEL ? (
+                  {id === info.defaultModel ? (
                     <Text style={{ ...uiFont(400), fontSize: 13, color: palette.inkMuted }}>
                       {t('Fast · recommended')}
                     </Text>
@@ -587,7 +680,7 @@ export function AiSettingsScreen({ from, onBack, onOpenChat }: AiSettingsScreenP
         <Note>
           {ready
             ? models == null
-              ? t('Asking Google which models this key can use…')
+              ? t('Asking {company} which models this key can use…', { company: info.company })
               : t('Changing the model is tested on your next question.')
             : t('Connect a key to see every model it can use.')}
         </Note>
@@ -607,7 +700,8 @@ export function AiSettingsScreen({ from, onBack, onOpenChat }: AiSettingsScreenP
             }}
           >
             {t(
-              'Never shared: your name, contacts, location or photos. Your questions go straight from this phone to Google.',
+              'Never shared: your name, contacts, location or photos. Your questions go straight from this phone to {company}.',
+              { company: info.company },
             )}
           </Text>
         </View>
@@ -640,6 +734,7 @@ export function AiSettingsScreen({ from, onBack, onOpenChat }: AiSettingsScreenP
           phase={phase}
           step={step}
           maskedKey={tested.masked}
+          provider={provider}
           model={model}
           latencyMs={tested.latencyMs}
           ctaLabel={t('Try it on your workouts')}

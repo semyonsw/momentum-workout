@@ -3,7 +3,8 @@
  * suggestion — the only place the AI reads other stores and the network.
  *
  *   testKey        shape check → GET /models → POST hello → key into the keystore
- *   sendMessage    context from the stores → Gemini → validated blocks → the chat
+ *   sendMessage    context from the stores → the active provider (Gemini, OpenAI
+ *                  or Claude, `lib/ai/providers.ts`) → validated blocks → the chat
  *   applyProposal  the next library, written through `libraryStore`, with an Undo
  *   applyChanges   a settings card — exercises, app settings, a weigh-in, a
  *                  set's kind — written through each store's own actions,
@@ -42,22 +43,25 @@ import { validateBlocks, type AiSection } from '../lib/ai/aiSchema';
 import { keepSteps } from '../lib/ai/sequenceCursor';
 import {
   CHAT_TIMEOUT_MS,
-  FALLBACK_MODEL,
   RETRY_DELAYS_MS,
   TEST_TIMEOUT_MS,
-  buildChatRequest,
-  buildHelloRequest,
-  buildListRequest,
-  checkKeyShape,
   isRetryable,
-  mapError,
   mapParseFailure,
-  mapTransportFailure,
-  parseChatResponse,
-  parseModelList,
-  wantsFallback,
   type HistoryTurn,
-} from '../lib/ai/gemini';
+} from '../lib/ai/wire';
+import {
+  PROVIDER_INFO,
+  buildChat,
+  buildModelListRequest,
+  buildTestRequests,
+  checkKeyShape,
+  fallbackModel,
+  mapError,
+  mapTransportFailure,
+  parseChat,
+  parseModelList,
+  type ProviderId,
+} from '../lib/ai/providers';
 import { clearKey, getKey, setKey } from '../lib/ai/secureKey';
 import { send } from '../lib/ai/transport';
 import { historyByExerciseId, workoutNumbers } from '../lib/completedWorkout';
@@ -109,52 +113,76 @@ export type TestResult =
  * overlay stays up is the SCREEN's business, not this function's: a test that
  * padded itself would report a latency it did not have.
  */
-export async function testKey(key: string, onStep: (done: 1 | 2 | 3) => void): Promise<TestResult> {
+export async function testKey(
+  key: string,
+  onStep: (done: 1 | 2 | 3) => void,
+  provider: ProviderId = useAi.getState().provider,
+): Promise<TestResult> {
   const language = lang();
-  const shape = checkKeyShape(key, language);
+  const shape = checkKeyShape(provider, key, language);
   if (shape) return { ok: false, error: shape };
   const model = useAi.getState().model;
   const trimmed = key.trim();
   const started = Date.now();
+  const requests = buildTestRequests(provider, trimmed, model);
 
-  const listed = await send(buildListRequest(trimmed), TEST_TIMEOUT_MS);
+  const listed = await send(requests.list, TEST_TIMEOUT_MS);
   if (listed.kind !== 'response') {
-    return { ok: false, error: mapTransportFailure(listed.kind, language), transient: true };
+    return {
+      ok: false,
+      error: mapTransportFailure(provider, listed.kind, language),
+      transient: true,
+    };
   }
   onStep(1);
   if (listed.status !== 200) {
-    return { ok: false, error: mapError(listed.status, listed.body, model, language) };
+    return { ok: false, error: mapError(provider, listed.status, listed.body, model, language) };
   }
   onStep(2);
 
-  const hello = await send(buildHelloRequest(trimmed, model), TEST_TIMEOUT_MS);
+  const hello = await send(requests.hello, TEST_TIMEOUT_MS);
   if (hello.kind !== 'response') {
-    return { ok: false, error: mapTransportFailure(hello.kind, language), transient: true };
+    return {
+      ok: false,
+      error: mapTransportFailure(provider, hello.kind, language),
+      transient: true,
+    };
   }
   if (hello.status !== 200) {
-    return { ok: false, error: mapError(hello.status, hello.body, model, language) };
+    return { ok: false, error: mapError(provider, hello.status, hello.body, model, language) };
   }
   onStep(3);
 
   const latencyMs = Date.now() - started;
-  if (!(await setKey(trimmed))) {
+  if (!(await setKey(trimmed, provider))) {
     return { ok: false, error: t('The key works, but this phone could not store it.', language) };
   }
   return { ok: true, latencyMs };
 }
 
-/** The models this key can chat with, for the picker. Empty on any failure. */
-export async function listModels(): Promise<string[]> {
-  const key = await getKey();
-  if (!key) return [];
-  const result = await send(buildListRequest(key, 100), TEST_TIMEOUT_MS);
+/**
+ * The models the picker offers. Gemini's are asked of Google with the stored
+ * key (empty on any failure, and the screen falls back to the default); OpenAI
+ * and Claude have a fixed list of current chat models (`PROVIDER_INFO`).
+ */
+export async function listModels(
+  provider: ProviderId = useAi.getState().provider,
+): Promise<string[]> {
+  if (provider !== 'google') return [...PROVIDER_INFO[provider].models];
+  const key = await getKey(provider);
+  const request = key ? buildModelListRequest(provider, key) : null;
+  if (!request) return [];
+  const result = await send(request, TEST_TIMEOUT_MS);
   if (result.kind !== 'response' || result.status !== 200) return [];
-  return parseModelList(result.body);
+  return parseModelList(provider, result.body);
 }
 
-/** `Disconnect`: the key leaves the keystore and the status goes off. Chats stay. */
+/**
+ * `Disconnect`: the ACTIVE provider's key leaves the keystore and its status goes
+ * off. The other providers' keys, and every chat, stay.
+ */
 export async function disconnect(): Promise<void> {
-  await clearKey();
+  await clearKey(useAi.getState().provider);
   useAi.getState().markOff();
 }
 
@@ -237,7 +265,7 @@ function fatesOf(messages: readonly AiMessage[]): SuggestionFate[] {
   return fates;
 }
 
-/** The chat so far, as Gemini wants it: user text, and the model's own JSON back. */
+/** The chat so far, as the providers want it: user text, and the model's own JSON back. */
 function historyOf(messages: readonly AiMessage[]): HistoryTurn[] {
   const turns: HistoryTurn[] = [];
   for (const message of messages) {
@@ -301,11 +329,16 @@ export async function sendMessage(
 
   store.setPending(section, true);
   try {
-    const key = await getKey();
+    // Read once: a provider switched while this turn is in flight does not
+    // change who is answering it.
+    const provider = useAi.getState().provider;
+    const key = await getKey(provider);
     if (!key || useAi.getState().status !== 'ready') {
       fail(
         section,
-        t('Connect a Google AI key in Settings first.', language),
+        t('Connect a {provider} key in Settings first.', language, {
+          provider: PROVIDER_INFO[provider].label,
+        }),
         question,
         stillAsked,
       );
@@ -318,7 +351,7 @@ export async function sendMessage(
     const note = suggestionNote(fatesOf(earlier));
     const asked = note ? `${note}\n\n${question}` : question;
     const request = (model: string, userText = asked) =>
-      buildChatRequest({
+      buildChat(provider, {
         key,
         model,
         systemPrompt: systemPrompt(language),
@@ -328,10 +361,10 @@ export async function sendMessage(
       });
 
     /*
-     * Google's bad moments are retried before anything is said — see
+     * The provider's bad moments are retried before anything is said — see
      * `RETRY_DELAYS_MS`. The chosen model twice more with a growing pause, then
-     * once on the fallback model; the answer that comes back is shown exactly as
-     * if the first try had worked.
+     * (Gemini only) once on the fallback model; the answer that comes back is
+     * shown exactly as if the first try had worked.
      */
     let model = chosen;
     let result = await send(request(model), CHAT_TIMEOUT_MS);
@@ -344,8 +377,9 @@ export async function sendMessage(
       await wait(delay);
       result = await send(request(model), CHAT_TIMEOUT_MS);
     }
-    if (wantsFallback(result, model) && stillAsked()) {
-      model = FALLBACK_MODEL;
+    const fallback = fallbackModel(provider, result, model);
+    if (fallback && stillAsked()) {
+      model = fallback;
       const second = await send(request(model), CHAT_TIMEOUT_MS);
       // A fallback that does not exist for this key is not news: the user is
       // told about THEIR model's failure, not about one they never picked.
@@ -353,11 +387,16 @@ export async function sendMessage(
       else model = chosen;
     }
     if (result.kind !== 'response') {
-      fail(section, mapTransportFailure(result.kind, language), question, stillAsked);
+      fail(section, mapTransportFailure(provider, result.kind, language), question, stillAsked);
       return;
     }
     if (result.status !== 200) {
-      fail(section, mapError(result.status, result.body, model, language), question, stillAsked);
+      fail(
+        section,
+        mapError(provider, result.status, result.body, model, language),
+        question,
+        stillAsked,
+      );
       return;
     }
 
@@ -370,7 +409,7 @@ export async function sendMessage(
      * could not read the answer.
      */
     const read = (body: unknown) => {
-      const parsed = parseChatResponse(body);
+      const parsed = parseChat(provider, body);
       const blocks = parsed.ok
         ? validateBlocks(parsed.json, {
             routineIds: context.routineIds,
@@ -459,7 +498,8 @@ export async function sendMessage(
   } catch {
     // Belt and braces: every call above resolves, but a chat that stays
     // "typing" forever is the one failure this file exists to rule out.
-    fail(section, mapTransportFailure('network', language), question, stillAsked);
+    const provider = useAi.getState().provider;
+    fail(section, mapTransportFailure(provider, 'network', language), question, stillAsked);
   } finally {
     useAi.getState().setPending(section, false);
   }

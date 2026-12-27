@@ -155,6 +155,7 @@ import {
 } from '../lib/historyWeeks';
 import { clusterLabel } from '../lib/muscles';
 import { clampSummary } from '../lib/summaryClamp';
+import { historyRowFrame } from '../lib/rowFrame';
 import {
   countStep,
   countUnitLabel,
@@ -1054,20 +1055,16 @@ function WorkoutRow({
     [turn],
   );
   return (
+    /* NO CLIP, AND THE SAME BORDER KEYS OPEN AND CLOSED: together the two drew
+       the open workout as a lit, empty card on Android — `lib/rowFrame.ts`. */
     <View
-      style={
-        isOpen
-          ? {
-              marginVertical: 6,
-              borderRadius: radius.card,
-              overflow: 'hidden',
-              borderWidth: 1,
-              // The open session is lit at the edge: the one being looked at.
-              borderColor: tint(0.26),
-              backgroundColor: card.fill,
-            }
-          : { borderBottomWidth: 1, borderBottomColor: palette.hairline }
-      }
+      testID={`history-row-${workout.id}`}
+      style={historyRowFrame(isOpen, {
+        hairline: palette.hairline,
+        lit: tint(0.26),
+        fill: card.fill,
+        radius: radius.card,
+      })}
     >
       <Pressable
         onPress={onPress}

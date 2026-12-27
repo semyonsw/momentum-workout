@@ -1,5 +1,5 @@
 /**
- * The user's Google AI key, in the phone's keystore — and nowhere else.
+ * The user's AI keys — one per provider — in the phone's keystore, and nowhere else.
  *
  * ── WHY NOT THE STORE ──────────────────────────────────────────────────────
  *
@@ -25,7 +25,26 @@
  * state until the test passes, and the chat reads it from here per request.
  */
 
-const KEY = 'ai.google.apiKey';
+import type { ProviderId } from './providers';
+
+/*
+ * One slot per provider, so switching between Gemini, OpenAI and Claude never
+ * overwrites a key: a user with two keys connects each once. `ai.google.apiKey`
+ * is the slot every Gemini-only build wrote, unchanged, so an existing Gemini
+ * user is still connected after the update without pasting anything. The
+ * provider is optional and defaults to Google for the same reason: every caller
+ * written for the Gemini-only app still reads the slot it always read.
+ */
+const SLOTS: Record<ProviderId, string> = {
+  google: 'ai.google.apiKey',
+  openai: 'ai.openai.apiKey',
+  anthropic: 'ai.anthropic.apiKey',
+};
+
+/** The keystore entry for a provider — a value from storage is narrowed first. */
+export function keySlot(provider: ProviderId = 'google'): string {
+  return SLOTS[provider] ?? SLOTS.google;
+}
 
 interface SecureStoreModule {
   getItemAsync: (key: string) => Promise<string | null>;
@@ -48,11 +67,11 @@ function moduleOrNull(): SecureStoreModule | null {
 }
 
 /** The stored key, or null when there is none or the keystore cannot be read. */
-export async function getKey(): Promise<string | null> {
+export async function getKey(provider: ProviderId = 'google'): Promise<string | null> {
   const store = moduleOrNull();
   if (!store) return null;
   try {
-    const value = await store.getItemAsync(KEY);
+    const value = await store.getItemAsync(keySlot(provider));
     return value && value.trim() !== '' ? value : null;
   } catch {
     return null;
@@ -60,22 +79,22 @@ export async function getKey(): Promise<string | null> {
 }
 
 /** True when the key is now on the phone. */
-export async function setKey(value: string): Promise<boolean> {
+export async function setKey(value: string, provider: ProviderId = 'google'): Promise<boolean> {
   const store = moduleOrNull();
   if (!store) return false;
   try {
-    await store.setItemAsync(KEY, value.trim());
+    await store.setItemAsync(keySlot(provider), value.trim());
     return true;
   } catch {
     return false;
   }
 }
 
-export async function clearKey(): Promise<void> {
+export async function clearKey(provider: ProviderId = 'google'): Promise<void> {
   const store = moduleOrNull();
   if (!store) return;
   try {
-    await store.deleteItemAsync(KEY);
+    await store.deleteItemAsync(keySlot(provider));
   } catch {
     // Nothing more to do here: `Disconnect` also sets the status to `off`, and
     // nothing sends a request while the status is anything but `ready`.

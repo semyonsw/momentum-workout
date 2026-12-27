@@ -41,6 +41,7 @@ import { persist } from 'zustand/middleware';
 import { persistedStorage } from './persistStorage';
 
 import { DEFAULT_MODEL } from '../lib/ai/gemini';
+import { PROVIDERS, PROVIDER_INFO, asProvider, type ProviderId } from '../lib/ai/providers';
 import { droppedEntries, removeById, restoreAt, type Removed } from '../lib/ai/chatArchive';
 import {
   AI_SECTIONS,
@@ -169,8 +170,33 @@ function toArchived(messages: readonly AiMessage[]): ArchivedChat | null {
   };
 }
 
+/**
+ * One provider's connection, as `connections` keeps it for the providers that
+ * are NOT active — see `setProvider`.
+ */
+export interface ProviderConnection {
+  model: string;
+  status: AiStatus;
+  lastError: string | null;
+  lastTestedAt: string | null;
+  latencyMs: number | null;
+}
+
 interface AiValue {
-  provider: 'google';
+  /**
+   * Which AI answers: Gemini (`google` — the default, and the value every
+   * Gemini-only build stored), OpenAI or Claude. The top-level `model`, `status`, `lastError`,
+   * `lastTestedAt` and `latencyMs` are always THIS provider's — every screen
+   * that reads them (the sparkle, the chat, the settings card) is unchanged.
+   */
+  provider: ProviderId;
+  /**
+   * Every provider's connection. The active one's entry is refreshed from the
+   * top-level fields whenever the provider changes or the store is saved, so the
+   * top level is the one source of truth for the active provider and nothing
+   * has to write both.
+   */
+  connections: Record<ProviderId, ProviderConnection>;
   model: string;
   status: AiStatus;
   lastError: string | null;
@@ -195,9 +221,23 @@ interface AiState extends AiValue {
   retrying: Record<AiSection, boolean>;
 
   setModel: (model: string) => void;
+  /**
+   * Switch the AI. The current provider's connection is filed in `connections`
+   * and the chosen one's is brought back to the top level — so a user who
+   * connected Gemini and Claude flips between them without testing again. The
+   * chats, past chats and suggestions are untouched: the conversation is the
+   * user's, not the provider's.
+   */
+  setProvider: (provider: ProviderId) => void;
   markTesting: () => void;
   markReady: (latencyMs: number, at?: Date) => void;
   markError: (message: string) => void;
+  /**
+   * A test that failed for a reason that is not the stored key's fault (a NEW
+   * key that was never stored, or no signal) puts a working connection back
+   * exactly as it was — the last verified test still stands.
+   */
+  markStillReady: () => void;
   /** The key is gone (see `aiActions.disconnect`); the chats stay. */
   markOff: () => void;
 
@@ -324,10 +364,46 @@ function prune(
   return Object.fromEntries(Object.entries(proposals).filter(([id]) => keep.has(id)));
 }
 
+/** A provider never connected: off, on its default model. */
+function freshConnection(provider: ProviderId): ProviderConnection {
+  return {
+    model: PROVIDER_INFO[provider].defaultModel,
+    status: 'off',
+    lastError: null,
+    lastTestedAt: null,
+    latencyMs: null,
+  };
+}
+
+function emptyConnections(): Record<ProviderId, ProviderConnection> {
+  return {
+    google: freshConnection('google'),
+    openai: freshConnection('openai'),
+    anthropic: freshConnection('anthropic'),
+  };
+}
+
+/** The active provider's connection, read off the top level. */
+function activeConnection(value: AiValue): ProviderConnection {
+  return {
+    model: value.model,
+    status: value.status === 'testing' ? 'off' : value.status,
+    lastError: value.lastError,
+    lastTestedAt: value.lastTestedAt,
+    latencyMs: value.latencyMs,
+  };
+}
+
+/** `connections` with the active provider's entry brought up to date. */
+function synced(value: AiValue): Record<ProviderId, ProviderConnection> {
+  return { ...value.connections, [value.provider]: activeConnection(value) };
+}
+
 export const useAi = create<AiState>()(
   persist(
     (set, get) => ({
       provider: 'google',
+      connections: emptyConnections(),
       model: DEFAULT_MODEL,
       status: 'off',
       lastError: null,
@@ -344,6 +420,13 @@ export const useAi = create<AiState>()(
         const trimmed = model.trim().replace(/^models\//, '');
         if (trimmed) set({ model: trimmed });
       },
+      setProvider: (provider) => {
+        const state = get();
+        const next = asProvider(provider);
+        if (next === state.provider) return;
+        const connections = { ...synced(state), [state.provider]: activeConnection(state) };
+        set({ provider: next, connections, ...connections[next] });
+      },
       markTesting: () => set({ status: 'testing', lastError: null }),
       markReady: (latencyMs, at = new Date()) =>
         set({
@@ -353,6 +436,7 @@ export const useAi = create<AiState>()(
           lastTestedAt: at.toISOString(),
         }),
       markError: (message) => set({ status: 'error', lastError: message }),
+      markStillReady: () => set({ status: 'ready', lastError: null }),
       markOff: () => set({ status: 'off', lastError: null, lastTestedAt: null, latencyMs: null }),
 
       appendMessage: (section, message) => {
@@ -532,6 +616,7 @@ export const useAi = create<AiState>()(
       storage: persistedStorage(),
       partialize: (state): AiValue => ({
         provider: state.provider,
+        connections: synced(state),
         model: state.model,
         status: state.status,
         lastError: state.lastError,
@@ -743,6 +828,19 @@ function sanitizeMessage(
 }
 
 /** A renderable AI state out of anything at all. */
+/** One stored connection, or a fresh one when it is missing or malformed. */
+function sanitizeConnection(provider: ProviderId, raw: unknown): ProviderConnection {
+  if (!isRec(raw)) return freshConnection(provider);
+  const status: AiStatus = raw.status === 'ready' || raw.status === 'error' ? raw.status : 'off';
+  return {
+    model: str(raw.model)?.trim() || PROVIDER_INFO[provider].defaultModel,
+    status,
+    lastError: status === 'error' ? str(raw.lastError) : null,
+    lastTestedAt: str(raw.lastTestedAt),
+    latencyMs: num(raw.latencyMs),
+  };
+}
+
 export function sanitizeAi(input: unknown): AiValue {
   const raw = isRec(input) ? input : {};
   const proposals: Record<string, StoredProposal> = {};
@@ -789,13 +887,28 @@ export function sanitizeAi(input: unknown): AiValue {
    * `off` sends the user back to the settings screen to test again.
    */
   const status: AiStatus = raw.status === 'ready' || raw.status === 'error' ? raw.status : 'off';
-  return {
-    provider: 'google',
-    model: str(raw.model)?.trim() || DEFAULT_MODEL,
+  /*
+   * A blob from a Gemini-only build has `provider: 'google'` and no
+   * `connections`: its top-level fields ARE Gemini's connection, so it comes
+   * back connected to Gemini exactly as it was, and the other two start off.
+   */
+  const provider = asProvider(raw.provider);
+  const active: ProviderConnection = {
+    model: str(raw.model)?.trim() || PROVIDER_INFO[provider].defaultModel,
     status,
     lastError: status === 'error' ? str(raw.lastError) : null,
     lastTestedAt: str(raw.lastTestedAt),
     latencyMs: num(raw.latencyMs),
+  };
+  const rawConnections = isRec(raw.connections) ? raw.connections : {};
+  const connections = {} as Record<ProviderId, ProviderConnection>;
+  for (const id of PROVIDERS) {
+    connections[id] = id === provider ? active : sanitizeConnection(id, rawConnections[id]);
+  }
+  return {
+    provider,
+    connections,
+    ...active,
     chats,
     archive,
     proposals: prune(proposals, chats, archive),

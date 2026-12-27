@@ -3,7 +3,7 @@
  *
  *   ┌──────────────────────────────────────────────┐
  *   │ (✦)  Ask about your training               › │
- *   │      Gemini · summaries, trends, suggestions │
+ *   │      AI coach · summaries, trends, suggestions │
  *   │ [Last 4 weeks] [Squat trend] [Suggest a …]   │
  *   └──────────────────────────────────────────────┘
  *
@@ -99,7 +99,7 @@ export function AiEntryCard({
   const title = t('Ask about your training');
   const line = ready
     ? t('AI coach · summaries, trends, suggestions')
-    : t('Connect a Google AI key to start');
+    : t('Connect an AI key to start');
   const press = usePressScale(0.97);
   const dismissed = useSettings((s) => s.aiCardsDismissed);
   const dismiss = useSettings((s) => s.dismissAiCard);
