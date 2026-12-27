@@ -218,7 +218,7 @@ function NowCard({ log, unitSystem }: { log: readonly BodyweightEntry[]; unitSys
     const span =
       points === recent
         ? t('in 12 weeks')
-        : t('since {date}', { date: formatRowDate(points[0].at) });
+        : t('since {date}', { date: formatRowDate(points[0].at, today) });
     change =
       delta === 0
         ? t('Level {span}', { span })

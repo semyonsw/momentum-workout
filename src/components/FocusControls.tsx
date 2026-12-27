@@ -78,11 +78,17 @@ export function FocusDone({
   onPress,
   label,
   delayMs = 0,
+  height = 176,
 }: {
   onPress: () => void;
   label: string;
   /** Log this long after the press, so the ripple is seen. 0 = at once. */
   delayMs?: number;
+  /**
+   * The pill's height. 176 everywhere but Lift, which gives DONE 120 so the set
+   * above it can be drawn twice as big — `lib/focusType.ts`' `liftLayout`.
+   */
+  height?: number;
 }) {
   const motionScale = useMotionScale();
   const press = usePressScale(0.92);
@@ -127,8 +133,8 @@ export function FocusDone({
   return (
     /* 4.1: a full-width 176 dp pill with its word in 40 px numerals — the
        circle it replaced was 176 dp too, but a third of the screen's width. */
-    <View className="h-focus-done items-center justify-center self-stretch">
-      {rippleKey != null ? <Ripple key={rippleKey} size={176} /> : null}
+    <View style={{ height }} className="items-center justify-center self-stretch">
+      {rippleKey != null ? <Ripple key={rippleKey} size={height} /> : null}
       <Pressable
         onPress={handlePress}
         onPressIn={press.onPressIn}
@@ -139,7 +145,7 @@ export function FocusDone({
       >
         <Animated.View
           style={{
-            height: 176,
+            height,
             borderRadius: 9999,
             transform: press.style.transform,
           }}

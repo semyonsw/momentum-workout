@@ -33,6 +33,7 @@ import {
   type ChangeContext,
   type CurrentValues,
 } from '../lib/ai/aiChanges';
+import { editChanges, removeLoopStep, type ChangeEdit } from '../lib/ai/aiChangeEdits';
 import { moveItem, newExercise, patchRoutineItems } from '../lib/ai/aiEdits';
 import { orderRoutineItems, sequenceSwaps, type OrderChange } from '../lib/ai/aiOrder';
 import { suggestionNote, systemPrompt, type SuggestionFate } from '../lib/ai/aiPrompts';
@@ -212,9 +213,19 @@ function fatesOf(messages: readonly AiMessage[]): SuggestionFate[] {
     if (message.role !== 'model') continue;
     for (const block of message.blocks) {
       if (block.type === 'sequence') {
-        fates.push({ what: 'loop', name: '', status: block.status });
+        fates.push({
+          what: 'loop',
+          name: '',
+          status: block.status,
+          ...(block.edited ? { edited: true } : {}),
+        });
       } else if (block.type === 'changes') {
-        fates.push({ what: 'settings', name: '', status: block.status });
+        fates.push({
+          what: 'settings',
+          name: '',
+          status: block.status,
+          ...(block.edited ? { edited: true } : {}),
+        });
       } else if (block.type === 'proposal') {
         const stored = proposals[block.proposalId];
         if (stored) {
@@ -1134,6 +1145,61 @@ export function reorderChange(
   order: readonly string[],
 ): void {
   useAi.getState().setChangeOrder(section, messageId, changeIndex, order);
+}
+
+export type { ChangeEdit };
+
+/** The pending changes card of one message, or undefined. */
+function pendingChanges(section: AiSection, messageId: string) {
+  const message = useAi.getState().chats[section].find((m) => m.id === messageId);
+  const block =
+    message?.role === 'model' ? message.blocks.find((b) => b.type === 'changes') : undefined;
+  return block?.type === 'changes' && block.status === 'pending' ? block : undefined;
+}
+
+/**
+ * One edit on a changes card in Edit mode — a change taken out, a number
+ * stepped, a name retyped, a choice flipped (`lib/ai/aiChangeEdits.ts`). Checked
+ * against the stores as they are NOW, and the rows redrawn from the same
+ * `describeChanges` the answer was drawn with, so the card still shows exactly
+ * what Apply will write. Nothing outside the chat is touched.
+ */
+export function editChange(
+  section: AiSection,
+  messageId: string,
+  at: number,
+  edit: ChangeEdit,
+): void {
+  const block = pendingChanges(section, messageId);
+  if (!block) return;
+  const changes = editChanges(block.changes, at, edit, changeContext());
+  if (changes === block.changes) return;
+  const rows = describeChanges(changes, currentValues(), lang());
+  useAi.getState().setChanges(section, messageId, changes, rows);
+}
+
+/** The pending loop card of one message, or undefined. */
+function pendingLoop(section: AiSection, messageId: string) {
+  const message = useAi.getState().chats[section].find((m) => m.id === messageId);
+  const block =
+    message?.role === 'model' ? message.blocks.find((b) => b.type === 'sequence') : undefined;
+  return block?.type === 'sequence' && block.status === 'pending' ? block : undefined;
+}
+
+/** The loop card's Edit mode: one step taken out (`removeLoopStep`). */
+export function removeSequenceStep(section: AiSection, messageId: string, index: number): void {
+  const block = pendingLoop(section, messageId);
+  if (!block) return;
+  const { routineIds, next } = removeLoopStep(block.routineIds, block.next, index);
+  if (routineIds.length === block.routineIds.length) return;
+  useAi.getState().setSequenceSteps(section, messageId, routineIds, next);
+}
+
+/** The loop card's Edit mode: the step up next, tapped. */
+export function setSequenceNext(section: AiSection, messageId: string, index: number): void {
+  const block = pendingLoop(section, messageId);
+  if (!block || index === block.next || index < 0 || index >= block.routineIds.length) return;
+  useAi.getState().setSequenceSteps(section, messageId, block.routineIds, index);
 }
 
 export function discardChanges(section: AiSection, messageId: string): void {

@@ -84,6 +84,7 @@ import { term } from '../lib/i18n';
 import { useSettings } from '../state/settingsStore';
 import { card, chartWash, palette, radius } from '../theme/tokens';
 import { useLanguage, useT } from '../hooks/useT';
+import { useToday } from '../hooks/useToday';
 import type { CountUnit, Exercise, ID, SetHistory, UnitSystem } from '../types/models';
 
 type ChartKind = 'e1rm' | 'weight';
@@ -113,6 +114,7 @@ export function ExerciseHistoryScreen({
 }: ExerciseHistoryScreenProps) {
   const t = useT();
   const lang = useLanguage();
+  const today = useToday();
   const insets = useSafeAreaInsets();
   /* Memoized: the chart replays its entrance for every new `series`, so a series
      rebuilt on each render of this screen redrew the line from nothing on every
@@ -213,7 +215,7 @@ export function ExerciseHistoryScreen({
               <Tile
                 label={t('Best set')}
                 value={describeBestSet(bestSet, exercise.countUnit, unitSystem, lang)}
-                note={formatRowDate(bestSet.at)}
+                note={formatRowDate(bestSet.at, today)}
               />
             ) : null}
             {estimates && topE1rm != null ? (
@@ -328,7 +330,7 @@ export function ExerciseHistoryScreen({
             {timeline.length > 0 ? (
               timeline.map((entry) => {
                 const label = recordLabel(entry.kind, entry.countUnit, lang);
-                const date = formatRowDate(entry.at);
+                const date = formatRowDate(entry.at, today);
                 const value = recordValue(entry, unitSystem, lang);
                 const theSet = recordSet(entry, unitSystem);
                 return (
@@ -358,12 +360,12 @@ export function ExerciseHistoryScreen({
             {rows.map((row) => (
               <OpenRow
                 key={row.sessionId}
-                title={formatRowDate(row.performedAt)}
+                title={formatRowDate(row.performedAt, today)}
                 badge={
                   recordSessions.has(row.sessionId) ? <RecordBadge label={t('PR')} /> : undefined
                 }
                 meta={`${row.lead}${row.drops ?? ''}`}
-                accessibilityLabel={`${formatRowDate(row.performedAt)}: ${row.lead}${row.drops ?? ''}`}
+                accessibilityLabel={`${formatRowDate(row.performedAt, today)}: ${row.lead}${row.drops ?? ''}`}
                 onPress={onOpenSession ? () => onOpenSession(row.sessionId) : undefined}
               />
             ))}

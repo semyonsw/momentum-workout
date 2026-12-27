@@ -291,7 +291,7 @@ const ex = (id: string, field: string, value: unknown): AiChange =>
 describe('what the card says', () => {
   it('rest: own → own, own → the setting, the setting → own', () => {
     expect(rows([ex('ex_bench', 'rest_seconds', 90)])).toEqual([
-      { subject: 'Bench press', label: 'Rest between sets', from: '2:00', to: '1:30' },
+      { subject: 'Bench press', label: 'Rest between sets', from: '2:00', to: '1:30', at: 0 },
     ]);
     expect(rows([ex('ex_bench', 'rest_seconds', null)])[0]).toMatchObject({
       from: '2:00',

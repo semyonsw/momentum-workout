@@ -348,7 +348,9 @@ const SETTING_ALIASES: Record<string, SettingField> = {
 };
 
 /** The numeric settings past the two rests, with the ranges their steppers keep. */
-const SETTING_NUMBERS: Partial<Record<SettingField, { min: number; max: number; step: number }>> = {
+export const SETTING_NUMBERS: Partial<
+  Record<SettingField, { min: number; max: number; step: number }>
+> = {
   timer_step: { min: 5, max: 60, step: 5 },
   get_ready: { min: 0, max: 60, step: 1 },
   beep_seconds: { min: 0, max: 30, step: 1 },
@@ -412,7 +414,7 @@ const KIND_ALIASES: Record<string, SetKind> = {
   normal: 'working',
 };
 
-function validateExerciseItem(item: Rec, exercise: Exercise): AiChange | null {
+export function validateExerciseItem(item: Rec, exercise: Exercise): AiChange | null {
   const field = EXERCISE_ALIASES[fieldKey(item.field)];
   if (!field) return null;
   const n = num(item.number);
@@ -526,7 +528,7 @@ function validateExerciseItem(item: Rec, exercise: Exercise): AiChange | null {
   }
 }
 
-function validateSettingItem(item: Rec): AiChange | null {
+export function validateSettingItem(item: Rec): AiChange | null {
   const field = SETTING_ALIASES[fieldKey(item.field)];
   if (!field) return null;
   const n = num(item.number);
@@ -573,7 +575,7 @@ function validateSettingItem(item: Rec): AiChange | null {
   return { target: 'setting', field, value: clampRest(snapped) };
 }
 
-function validateBodyweightItem(item: Rec): AiChange | null {
+export function validateBodyweightItem(item: Rec): AiChange | null {
   const n = num(item.number);
   if (n == null || n < BODYWEIGHT_LIMITS.min || n > BODYWEIGHT_LIMITS.max) return null;
   return { target: 'bodyweight', field: 'log', value: Math.round(n * 10) / 10 };
@@ -805,6 +807,12 @@ export interface ChangeRow {
    * `changes`, whose `order` the card draws as rows to drag instead of `from → to`.
    */
   reorder?: number;
+  /**
+   * The index of the change this row draws, in the card's `changes` — what the
+   * card's Edit mode edits (`aiChangeEdits.ts`). One row per change, but a
+   * change whose exercise has gone draws none, so the place is said, not assumed.
+   */
+  at?: number;
 }
 
 function onOff(value: boolean, lang: Language): string {
@@ -1044,8 +1052,10 @@ export function describeChanges(
   const tr = (key: string) => t(key, lang);
   const rows: ChangeRow[] = [];
   // A field change on an exercise this same card creates reads it from its stand-in.
+  const created = new Set<string>();
   for (const change of changes) {
     if (change.target !== 'exercise_create') continue;
+    created.add(change.ref);
     exercises.set(
       change.ref,
       newExercise({
@@ -1059,16 +1069,19 @@ export function describeChanges(
       }),
     );
   }
-  for (const [index, change] of changes.entries()) {
+  const describeOne = (change: AiChange, index: number): void => {
     if (change.target === 'exercise') {
       const exercise = exercises.get(change.id);
-      if (exercise)
-        rows.push(exerciseRow(change, exercise, lang, now.settings.restSecondsBetweenSets));
-      continue;
+      if (!exercise) return;
+      const row = exerciseRow(change, exercise, lang, now.settings.restSecondsBetweenSets);
+      // An exercise this card creates had no value before: its stand-in's
+      // defaults are not a `from`, and "Sets 4 → 4" read as no change at all.
+      rows.push(created.has(change.id) ? { ...row, from: '' } : row);
+      return;
     }
     if (change.target === 'setting') {
       rows.push(settingRow(change, now.settings, lang));
-      continue;
+      return;
     }
     const dayText = (day: string) => (now.formatDay ? now.formatDay(day) : day);
     if (change.target === 'bodyweight') {
@@ -1078,7 +1091,7 @@ export function describeChanges(
         from: now.bodyweightKg != null ? `${now.bodyweightKg} ${tr('kg')}` : '',
         to: `${change.value} ${tr('kg')}`,
       });
-      continue;
+      return;
     }
     if (change.target === 'workout_set' && change.field === 'kind') {
       const name = exercises.get(change.exerciseId)?.name ?? '';
@@ -1088,10 +1101,15 @@ export function describeChanges(
         from: kindName(change.from, lang),
         to: kindName(change.value, lang),
       });
-      continue;
+      return;
     }
     const row = describeEdit(change as EditChange, lang, dayText);
     rows.push(change.target === 'order' ? { ...row, reorder: index } : row);
+  };
+  for (const [index, change] of changes.entries()) {
+    const before = rows.length;
+    describeOne(change, index);
+    if (rows.length > before) rows[rows.length - 1] = { ...rows[rows.length - 1], at: index };
   }
   return rows;
 }

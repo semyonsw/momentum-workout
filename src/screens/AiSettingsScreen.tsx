@@ -34,6 +34,17 @@
  * key is a detour on the way to a question, not a destination. Reached from
  * Settings instead, the button opens the same chat.
  *
+ * ── THE SAVED KEY CAN BE COPIED BACK OUT (4.1.2) ──────────────────────────
+ *
+ * The connected card shows the key in use, masked, with a `Copy` beside it. The
+ * keystore is the only place the key lives once it passes, so without this the
+ * way to use the same key on a second phone was to go back to AI Studio and make
+ * another one. Copy reads the keystore at the moment of the tap (`copyStored`)
+ * rather than holding the key in this screen's state — the masked line is all
+ * the screen keeps — and an unreadable key or a refusing clipboard says so in
+ * words instead of copying nothing in silence. `Paste` on an empty clipboard
+ * says so too; it used to be a button that did nothing.
+ *
  * Only Google is live, so there is no provider row. It used to draw OpenAI and
  * Claude beside Gemini, disabled, marked `soon`: a control with one live option is
  * a label, and two greyed-out promises are clutter on the one screen a first-time
@@ -65,7 +76,7 @@ import { useLanguage, useT } from '../hooks/useT';
 import { DEFAULT_MODEL, checkKeyShape, maskKey } from '../lib/ai/gemini';
 import { getKey } from '../lib/ai/secureKey';
 import type { AiSection } from '../lib/ai/aiSchema';
-import { clipboardAvailable, readClipboard } from '../lib/clipboard';
+import { clipboardAvailable, copyStored, readClipboard, writeClipboard } from '../lib/clipboard';
 import { formatClockTime } from '../lib/days';
 import { tap } from '../lib/feedback';
 import { disconnect, listModels, testKey } from '../state/aiActions';
@@ -77,6 +88,8 @@ import { card, danger, field, glass, palette, radius, success } from '../theme/t
 const MIN_TEST_MS = 2500;
 /** The pause on the last ✓ before the ready screen replaces it. */
 const SETTLE_MS = 450;
+/** How long `Copied` stays on the button before it says `Copy` again. */
+const COPIED_MS = 1800;
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -115,15 +128,43 @@ export function AiSettingsScreen({ from, onBack, onOpenChat }: AiSettingsScreenP
   const [showingKey, setShowingKey] = useState(false);
   const canPaste = clipboardAvailable();
   const ctaClearance = usePinnedCtaClearance();
+  /** The key in use, MASKED, for the connected card — the key itself is never kept here. */
+  const [savedMasked, setSavedMasked] = useState<string | null>(null);
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'unreadable' | 'failed'>('idle');
+  const [pasteEmpty, setPasteEmpty] = useState(false);
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /* Set synchronously on the first tap: `phase` only changes after the keystore
+     read, so two quick taps on `Test again` used to start two tests. */
+  const running = useRef(false);
 
   /* The test outlives nothing: leaving mid-test must not set state on a dead screen. */
   const alive = useRef(true);
   useEffect(
     () => () => {
       alive.current = false;
+      if (copyTimer.current) clearTimeout(copyTimer.current);
     },
     [],
   );
+
+  /* Re-read whenever the connection changes: a new key passing replaces the
+     masked one, a disconnect clears it. */
+  useEffect(() => {
+    if (!ready) {
+      setSavedMasked(null);
+      setCopyState('idle');
+      return;
+    }
+    let current = true;
+    void getKey()
+      .catch(() => null)
+      .then((key) => {
+        if (current) setSavedMasked(key ? maskKey(key) : null);
+      });
+    return () => {
+      current = false;
+    };
+  }, [ready, lastTestedAt]);
 
   /* Which models this key can use, asked once the key works — the list is on the page now. */
   useEffect(() => {
@@ -137,9 +178,25 @@ export function AiSettingsScreen({ from, onBack, onOpenChat }: AiSettingsScreenP
   const canTest = typed !== '' || ready;
 
   async function runTest() {
-    if (phase !== 'form') return;
-    const key = typed !== '' ? typed : ready ? await getKey() : null;
-    if (!key) return;
+    if (phase !== 'form' || running.current) return;
+    running.current = true;
+    try {
+      await testOnce();
+    } finally {
+      running.current = false;
+    }
+  }
+
+  async function testOnce() {
+    const key = typed !== '' ? typed : ready ? await getKey().catch(() => null) : null;
+    if (!key) {
+      // `Test again` with a key the keystore will not give back: say so, rather
+      // than a button that does nothing.
+      if (typed === '' && ready && alive.current) {
+        setError(t('The saved key could not be read. Paste it again to reconnect.'));
+      }
+      return;
+    }
     // A key of the wrong shape never reaches Google, or the overlay.
     const shape = checkKeyShape(key, lang);
     if (shape) {
@@ -197,9 +254,28 @@ export function AiSettingsScreen({ from, onBack, onOpenChat }: AiSettingsScreenP
 
   async function paste() {
     const text = await readClipboard();
-    if (text && alive.current) {
+    if (!alive.current) return;
+    if (text) {
       setKeyInput(text);
       setError(null);
+      setPasteEmpty(false);
+    } else {
+      // An empty clipboard used to make `Paste` a button that did nothing.
+      setPasteEmpty(true);
+    }
+  }
+
+  async function copyKey() {
+    const outcome = await copyStored(getKey, writeClipboard);
+    if (!alive.current) return;
+    if (outcome === 'copied') tap();
+    setCopyState(outcome);
+    if (copyTimer.current) clearTimeout(copyTimer.current);
+    copyTimer.current = null;
+    if (outcome === 'copied') {
+      copyTimer.current = setTimeout(() => {
+        if (alive.current) setCopyState('idle');
+      }, COPIED_MS);
     }
   }
 
@@ -284,6 +360,60 @@ export function AiSettingsScreen({ from, onBack, onOpenChat }: AiSettingsScreenP
                 {testedLine}
               </Text>
             </View>
+            {savedMasked ? (
+              <View className="flex-row items-center" style={{ gap: 8 }}>
+                <Text
+                  numberOfLines={1}
+                  accessibilityLabel={t('Key in use: {key}', { key: savedMasked })}
+                  style={{ flex: 1, fontFamily: 'monospace', fontSize: 13, color: palette.ink }}
+                >
+                  {savedMasked}
+                </Text>
+                {canPaste ? (
+                  <BubblePressable
+                    onPress={() => void copyKey()}
+                    radius="pill"
+                    accessibilityRole="button"
+                    accessibilityLabel={t('Copy the key')}
+                    accessibilityValue={
+                      copyState === 'copied' ? { text: t('Copied to the clipboard') } : undefined
+                    }
+                    style={(state) => [
+                      pressedStyle(state),
+                      {
+                        minHeight: 46,
+                        minWidth: 92,
+                        paddingHorizontal: 16,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 4,
+                        borderRadius: radius.pill,
+                        borderWidth: 1,
+                        borderColor: success.border,
+                      },
+                    ]}
+                  >
+                    {copyState === 'copied' ? (
+                      <Icon name="check" size={14} color={palette.greenBright} />
+                    ) : null}
+                    <Text style={{ ...uiFont(600), fontSize: 14, color: palette.greenBright }}>
+                      {copyState === 'copied' ? t('Copied') : t('Copy')}
+                    </Text>
+                  </BubblePressable>
+                ) : null}
+              </View>
+            ) : null}
+            {copyState === 'unreadable' || copyState === 'failed' ? (
+              <Text
+                accessibilityLiveRegion="polite"
+                style={{ ...uiFont(400), fontSize: 13, lineHeight: 18, color: palette.ink }}
+              >
+                {copyState === 'unreadable'
+                  ? t('The saved key could not be read. Paste it again to reconnect.')
+                  : t('The clipboard did not accept the key. Try again.')}
+              </Text>
+            ) : null}
             {/* A chip, not coral, like every way into a destructive confirm
                 (U19); the coral is on the sheet it opens. */}
             <View style={{ alignSelf: 'flex-start' }}>
@@ -311,6 +441,7 @@ export function AiSettingsScreen({ from, onBack, onOpenChat }: AiSettingsScreenP
               onChangeText={(value) => {
                 setKeyInput(value);
                 setError(null);
+                setPasteEmpty(false);
               }}
               placeholder={ready ? t('A new key replaces the one in use') : 'AIza…'}
               placeholderTextColor={palette.inkFaint}
@@ -356,10 +487,20 @@ export function AiSettingsScreen({ from, onBack, onOpenChat }: AiSettingsScreenP
                   onPress={() => {
                     setKeyInput('');
                     setError(null);
+                    setPasteEmpty(false);
                   }}
                 />
               ) : null}
             </View>
+          ) : null}
+
+          {pasteEmpty && !error ? (
+            <Text
+              accessibilityLiveRegion="polite"
+              style={{ ...uiFont(400), fontSize: 13, lineHeight: 18, color: palette.ink }}
+            >
+              {t('The clipboard is empty. Copy the key in Google AI Studio first.')}
+            </Text>
           ) : null}
 
           {error ? (

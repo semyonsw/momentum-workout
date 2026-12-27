@@ -68,6 +68,8 @@ export interface SequenceChatBlock {
   next: number;
   why: string;
   status: ProposalStatus;
+  /** The user changed the steps on the card before deciding (`Edit`). */
+  edited?: boolean;
 }
 
 /**
@@ -83,6 +85,11 @@ export interface ChangesChatBlock {
   status: ProposalStatus;
   /** Items the model wrote that could not be applied — said under the card. */
   dropped?: number;
+  /**
+   * The user edited the card before deciding (`lib/ai/aiChangeEdits.ts`), so
+   * what was applied is not what the model wrote — the next turn is told.
+   */
+  edited?: boolean;
 }
 
 /** A block as the chat stores it: a proposal is a reference, not a copy. */
@@ -234,6 +241,25 @@ interface AiState extends AiValue {
     messageId: string,
     changeIndex: number,
     order: readonly string[],
+  ) => void;
+
+  /**
+   * The card's Edit mode: a pending changes card's `changes` and `rows` replaced
+   * by the edited ones (`aiActions.editChange` re-checks and redraws them). An
+   * edit that leaves nothing discards the card — there is nothing left to apply.
+   */
+  setChanges: (
+    section: AiSection,
+    messageId: string,
+    changes: readonly AiChange[],
+    rows: readonly ChangeRow[],
+  ) => void;
+  /** The loop card's Edit mode: a pending loop's steps and the step up next. */
+  setSequenceSteps: (
+    section: AiSection,
+    messageId: string,
+    routineIds: readonly ID[],
+    next: number,
   ) => void;
 
   markRoutineAi: (routineId: ID) => void;
@@ -434,6 +460,52 @@ export const useAi = create<AiState>()(
           });
           return changed ? { chats: { ...state.chats, [section]: messages } } : {};
         }),
+      setChanges: (section, messageId, changes, rows) =>
+        set((state) => {
+          let changed = false;
+          const messages = state.chats[section].map((message) => {
+            if (message.id !== messageId || message.role !== 'model') return message;
+            return {
+              ...message,
+              blocks: message.blocks.map((block): ChatBlock => {
+                if (block.type !== 'changes' || block.status !== 'pending') return block;
+                changed = true;
+                return {
+                  ...block,
+                  changes: [...changes],
+                  rows: [...rows],
+                  edited: true,
+                  ...(changes.length === 0 || rows.length === 0
+                    ? { status: 'discarded' as const }
+                    : {}),
+                };
+              }),
+            };
+          });
+          return changed ? { chats: { ...state.chats, [section]: messages } } : {};
+        }),
+      setSequenceSteps: (section, messageId, routineIds, next) =>
+        set((state) => {
+          if (routineIds.length === 0) return {};
+          let changed = false;
+          const messages = state.chats[section].map((message) => {
+            if (message.id !== messageId || message.role !== 'model') return message;
+            return {
+              ...message,
+              blocks: message.blocks.map((block): ChatBlock => {
+                if (block.type !== 'sequence' || block.status !== 'pending') return block;
+                changed = true;
+                return {
+                  ...block,
+                  routineIds: [...routineIds],
+                  next: Math.min(Math.max(0, Math.round(next)), routineIds.length - 1),
+                  edited: true,
+                };
+              }),
+            };
+          });
+          return changed ? { chats: { ...state.chats, [section]: messages } } : {};
+        }),
       importChats: (raw) => {
         const clean = sanitizeAi(raw);
         set({ chats: clean.chats, archive: clean.archive, proposals: clean.proposals });
@@ -586,6 +658,7 @@ function sanitizeChangesBlock(raw: Rec): ChangesChatBlock | null {
   const rows = (Array.isArray(raw.rows) ? raw.rows : []).flatMap((r): ChangeRow[] => {
     if (!isRec(r) || typeof r.label !== 'string' || typeof r.to !== 'string') return [];
     const reorder = typeof r.reorder === 'number' ? newIndex.get(r.reorder) : undefined;
+    const at = typeof r.at === 'number' ? newIndex.get(r.at) : undefined;
     return [
       {
         subject: str(r.subject) ?? '',
@@ -594,6 +667,7 @@ function sanitizeChangesBlock(raw: Rec): ChangesChatBlock | null {
         to: r.to,
         ...(r.destructive === true ? { destructive: true } : {}),
         ...(reorder != null && changes[reorder]?.target === 'order' ? { reorder } : {}),
+        ...(at != null ? { at } : {}),
       },
     ];
   });
@@ -609,6 +683,7 @@ function sanitizeChangesBlock(raw: Rec): ChangesChatBlock | null {
     why: str(raw.why) ?? '',
     status,
     ...(dropped != null && dropped > 0 ? { dropped: Math.round(dropped) } : {}),
+    ...(raw.edited === true ? { edited: true } : {}),
   };
 }
 
@@ -651,6 +726,7 @@ function sanitizeMessage(
         next: Math.min(Math.max(0, Math.round(next)), routineIds.length - 1),
         why,
         status,
+        ...(block.edited === true ? { edited: true } : {}),
       });
       continue;
     }

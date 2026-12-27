@@ -31,10 +31,22 @@
  * never stopped, on a mark that sits in EVERY section's top bar, so the app was
  * never at rest. 2.1.0 stopped all five: the colours are what make the orb
  * findable, and they do that just as well standing still.
+ *
+ * ── AND AS A BUTTON IT IS A PILL THAT SAYS `AI` (4.1.2) ─────────────────────
+ *
+ * `AiPill` is the face of the way into the chat (`AiChatButton`): the same
+ * fixed colours, but a 46 dp tall pill holding the sparkle AND the letters
+ * `AI`. "Make a new AI button" was the report — a sparkle in a circle reads as
+ * decoration or "new", not as "talk to the assistant here", and two letters are
+ * the most widely read name the thing has. The ring is a diagonal gradient
+ * through the same stops instead of the conic pie: a pie is a circle and this is
+ * not, and along a pill's long sides a sweep reads the same. The orb stays the
+ * mark everywhere else (the entry card, the chat).
  */
 
 import { memo } from 'react';
 import { Text, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
 
 import { ai, radius } from '../theme/tokens';
@@ -174,3 +186,78 @@ const ROUND = {
   bottom: 0,
   borderRadius: radius.pill,
 } as const;
+
+/** The pill's height: a thumb-sized target, level with a 46 dp row. */
+export const AI_PILL_HEIGHT = 46;
+
+/**
+ * The chat button's face: ring, dark inside, ✦ and the word. `lit` puts a dot
+ * in the `ready` pink on its top-right shoulder, in place of the gold star — a
+ * connected key is a fact worth one glance, not a different button.
+ */
+export const AiPill = memo(function AiPill({ word, lit = false }: { word: string; lit?: boolean }) {
+  return (
+    <View style={{ height: AI_PILL_HEIGHT, minWidth: AI_PILL_HEIGHT }}>
+      <LinearGradient
+        pointerEvents="none"
+        colors={ai.ring}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={ROUND}
+      />
+      <LinearGradient
+        colors={[ai.innerFrom, ai.innerTo]}
+        start={{ x: 0.3, y: 0 }}
+        end={{ x: 0.7, y: 1 }}
+        style={{
+          margin: RING,
+          height: AI_PILL_HEIGHT - RING * 2,
+          paddingLeft: 12,
+          paddingRight: 15,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          borderRadius: radius.pill,
+        }}
+      >
+        <Icon name="sparkle" size={19} color={ai.glyph} />
+        <Text
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.15}
+          style={{
+            marginLeft: 6,
+            fontSize: 16,
+            lineHeight: 20,
+            fontWeight: '700',
+            letterSpacing: 0.6,
+            color: ai.glyph,
+            includeFontPadding: false,
+          }}
+        >
+          {word}
+        </Text>
+      </LinearGradient>
+
+      {lit ? (
+        <View
+          pointerEvents="none"
+          testID="ai-pill-lit"
+          style={{
+            position: 'absolute',
+            top: -1,
+            right: 2,
+            width: 11,
+            height: 11,
+            borderRadius: radius.pill,
+            borderWidth: 2,
+            borderColor: ai.innerTo,
+            backgroundColor: ai.ready,
+          }}
+        />
+      ) : (
+        <Star glyphSize={11} color="#FDE68A" position={{ top: -4, right: 0 }} />
+      )}
+      <Star glyphSize={8} color="#A5F3FC" position={{ bottom: -3, left: -2 }} />
+    </View>
+  );
+});

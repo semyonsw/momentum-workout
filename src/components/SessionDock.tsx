@@ -5,15 +5,18 @@
  *   │ 1:28   Rest            Next: set 3 · 80 × 6│  ← the docked timer, when one runs
  *   │ ( −15 s )( +15 s )( Pause )(▓ Skip ▓)      │     (`RestTimerPill` / `SetTimerPill`)
  *   ╰────────────────────────────────────────────╯
+ *   ╭─────── Focus mode · one set, big buttons ───╮  ← the door to focus mode,
+ *   ╰────────────────────────────────────────────╯     outlined, while a set is left
  *   ╭▓▓▓▓▓▓▓▓▓▓▓▓▓ ✓ Finish workout ▓▓▓▓▓▓▓▓▓▓▓▓▓╮  ← the one primary, pinned
  *   ╰────────────────────────────────────────────╯
  *
  * It replaced the 2.9 split dock — `Focus` and `Finish` as two equal halves of
  * a glass bar — with the family rule: ONE primary action per screen, a full-width
  * 60 dp gradient pill pinned 24 dp above the safe area, the same place on every
- * pushed screen. `Focus mode` moved into the list as its own labelled button,
- * where it no longer shares a slot with the button that ends the workout; the
- * muscle-memory guard the split dock kept by colour is now kept by distance.
+ * pushed screen. `Focus mode` is its own labelled, outlined pill above it, so
+ * it no longer shares a slot with the button that ends the workout; the
+ * muscle-memory guard the split dock kept by colour is now kept by shape. (It
+ * spent 4.1 in the list instead, and scrolled away — `lib/sessionDock.ts`.)
  *
  * THE TIMER DOCKS HERE TOO. The rest countdown used to sit at the top of the list,
  * where it was read; at the bottom it is read AND pressed, by the thumb that has
@@ -43,15 +46,24 @@ export interface DockPrimary {
   label: string;
   icon?: IconName;
   onPress: () => void;
+  /** The quieter words after the label — `· one set, big buttons`. */
+  caption?: string;
+  hint?: string;
 }
+
+/** The focus pill's height: past the 48 a mid-workout target needs, under the primary's 60. */
+const FOCUS_HEIGHT = 56;
 
 export function SessionDock({
   primary,
+  focus = null,
   children,
   onHeight,
 }: {
   /** The one primary action. Null hides the pill (mid-move, under a sheet). */
   primary: DockPrimary | null;
+  /** The door into focus mode, above the primary. Null hides it. */
+  focus?: DockPrimary | null;
   /** The docked timer, when one runs. */
   children?: ReactNode;
   /** The dock's full height, so the list can clear it. */
@@ -71,6 +83,27 @@ export function SessionDock({
       }}
     >
       {children}
+      {focus ? (
+        <SessionButton
+          label={focus.label}
+          icon={focus.icon}
+          tone="float"
+          height={FOCUS_HEIGHT}
+          radius={20}
+          accessibilityHint={focus.hint}
+          onPress={focus.onPress}
+        >
+          {focus.caption ? (
+            <Text
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.3}
+              style={{ ...uiFont(400), fontSize: 14, color: palette.inkSecondary, flexShrink: 1 }}
+            >
+              {`· ${focus.caption}`}
+            </Text>
+          ) : null}
+        </SessionButton>
+      ) : null}
       {primary ? (
         <SessionButton
           label={primary.label}
@@ -85,7 +118,8 @@ export function SessionDock({
   );
 }
 
-export type SessionButtonTone = 'chip' | 'gradient' | 'ink' | 'success' | 'danger' | 'outline';
+export type SessionButtonTone =
+  'chip' | 'gradient' | 'ink' | 'success' | 'danger' | 'outline' | 'float';
 
 /**
  * One labelled session button. `tone`:
@@ -94,7 +128,9 @@ export type SessionButtonTone = 'chip' | 'gradient' | 'ink' | 'success' | 'dange
  *   ink       a light fill, dark text — the one emphasised non-commit (`Start now`)
  *   success   the done tint — `Done ✓` on a logged row
  *   danger    coral on coral — `Remove`, `Stop rounds`
- *   outline   a 1.5 dp c2 edge — `Focus mode`
+ *   outline   a 1.5 dp c2 edge
+ *   float     the outline on an opaque surface — `Focus mode`, which floats over
+ *             the list and must not let a row's text show through it
  */
 export function SessionButton({
   label,
@@ -165,7 +201,9 @@ export function SessionButton({
         maxFontSizeMultiplier={1.3}
         className={tone === 'danger' ? 'text-danger' : undefined}
         style={{
-          ...(numeric ? numFont(700) : uiFont(tone === 'chip' || tone === 'outline' ? 600 : 700)),
+          ...(numeric
+            ? numFont(700)
+            : uiFont(tone === 'chip' || tone === 'outline' || tone === 'float' ? 600 : 700)),
           fontSize,
           ...(ink ? { color: ink } : null),
         }}
@@ -204,6 +242,8 @@ function buttonSurface(tone: SessionButtonTone): ViewStyle {
       return { backgroundColor: dangerTint.fill };
     case 'outline':
       return { borderWidth: 1.5, borderColor: palette.green };
+    case 'float':
+      return { borderWidth: 1.5, borderColor: palette.green, backgroundColor: palette.surfaceAlt };
     default:
       return { backgroundColor: chip };
   }

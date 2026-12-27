@@ -325,6 +325,31 @@ export function HistoryScreen({
   const weekOffsets = useRef<Record<string, number>>({});
   const rowOffsets = useRef<Record<ID, { week: string; y: number }>>({});
   /**
+   * The focused workout, until it has been scrolled to. One frame after opening
+   * was all the scroll ever got, and a row mounted by that same render — a
+   * calendar day's `Open ›` on a week past the first page, or the Log built fresh
+   * by the switch from Calendar — has not reported its layout by then: the row
+   * opened somewhere below the fold and the screen stayed at the top. So the
+   * request waits here, and whichever comes last — the frame, the week's layout,
+   * the row's — makes the scroll. For a moment only (`FOCUS_SCROLL_MS`): a
+   * layout long after the tap is the reader's own scrolling, not to be yanked.
+   */
+  const pendingScroll = useRef<{ id: ID; until: number } | null>(null);
+  const scrollToPending = () => {
+    const pending = pendingScroll.current;
+    if (pending == null) return;
+    if (Date.now() > pending.until) {
+      pendingScroll.current = null;
+      return;
+    }
+    const row = rowOffsets.current[pending.id];
+    const week = row ? weekOffsets.current[row.week] : undefined;
+    if (row == null || week == null) return;
+    pendingScroll.current = null;
+    // −8 so the row is not flush against the header.
+    scrollRef.current?.scrollTo({ y: Math.max(0, week + row.y - 8), animated: true });
+  };
+  /**
    * The group-count window. Four weeks by default: long enough that one missed
    * session does not swing it, short enough that it is about now.
    */
@@ -506,13 +531,9 @@ export function HistoryScreen({
     const index = weeks.findIndex((w) => w.items.some((item) => item.id === focusWorkoutId));
     if (index >= 0) setRowBudget((budget) => Math.max(budget, rowsIn(weekSizes, index + 1)));
 
+    pendingScroll.current = { id: focusWorkoutId, until: Date.now() + FOCUS_SCROLL_MS };
     const frame = requestAnimationFrame(() => {
-      const row = rowOffsets.current[focusWorkoutId];
-      if (row != null) {
-        const y = (weekOffsets.current[row.week] ?? 0) + row.y;
-        // −8 so the row is not flush against the header.
-        scrollRef.current?.scrollTo({ y: Math.max(0, y - 8), animated: true });
-      }
+      scrollToPending();
       onFocusHandled?.();
     });
     return () => cancelAnimationFrame(frame);
@@ -609,6 +630,7 @@ export function HistoryScreen({
                   key={group.from}
                   onLayout={(e) => {
                     weekOffsets.current[group.from] = e.nativeEvent.layout.y;
+                    scrollToPending();
                   }}
                 >
                   <WeekHead group={group} today={today} />
@@ -620,6 +642,7 @@ export function HistoryScreen({
                           week: group.from,
                           y: e.nativeEvent.layout.y,
                         };
+                        scrollToPending();
                       }}
                     >
                       <HistoryRow
@@ -838,6 +861,9 @@ function GroupRow({
 
 /** A logged set's weight and count wells: room for "102.5 KG" on a 360 dp phone. */
 const WELL_WIDTH = 92;
+
+/** How long a focused workout may wait for its layout before the scroll is dropped. */
+const FOCUS_SCROLL_MS = 1500;
 
 /** How long the Undo after a removal stays up — the session screen's number. */
 const UNDO_TOAST_MS = 4500;

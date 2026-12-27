@@ -124,3 +124,28 @@ describe('the routine suggestions', () => {
     expect(prompt).toContain('keeps the reps CONTEXT shows');
   });
 });
+
+describe('the editable cards', () => {
+  it('the prompt says every card can be edited, and how a standalone exercise is made', () => {
+    const prompt = systemPrompt('en');
+    expect(prompt).toContain('The user can EDIT every card before Apply');
+    expect(prompt).toContain('A NEW EXERCISE ON ITS OWN');
+    expect(prompt).toContain('Add it to a routine only when the user asks.');
+    expect(prompt).toContain('Only include one when the user asked for it.');
+  });
+
+  it('the note says when a card was edited before it was applied — not when it was discarded', () => {
+    const note = suggestionNote([
+      { what: 'settings', name: '', status: 'accepted', edited: true },
+      { what: 'loop', name: '', status: 'pending', edited: true },
+      { what: 'settings', name: '', status: 'discarded', edited: true },
+      { what: 'settings', name: '', status: 'accepted' },
+    ]);
+    const lines = note.split('\n');
+    expect(lines[1]).toContain('APPLIED by the user');
+    expect(lines[1]).toContain('EDITED the card first');
+    expect(lines[2]).toContain('EDITED the card first');
+    expect(lines[3]).not.toContain('EDITED');
+    expect(lines[4]).not.toContain('EDITED');
+  });
+});

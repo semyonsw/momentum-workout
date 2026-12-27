@@ -31,7 +31,8 @@
  * Every decision is elsewhere: what is sent and what the answer means is
  * `state/aiActions.ts` over `lib/ai/`, and how a block is drawn is
  * `components/AiBlocks.tsx`. This file lays them out, keeps the list scrolled to
- * the newest message, and owns one piece of state — the draft in the composer.
+ * the newest message (see FOLLOWING THE NEWEST MESSAGE — not while a card is
+ * being edited), and owns one piece of state — the draft in the composer.
  *
  * A proposal's `Add to routines` goes to the shell rather than straight to the
  * store, because the toast that says what happened — with its Undo — has to be
@@ -78,8 +79,12 @@ import {
   discardChanges,
   discardProposal,
   discardSequence,
+  editChange,
+  removeSequenceStep,
   reorderChange,
   sendMessage,
+  setSequenceNext,
+  type ChangeEdit,
 } from '../state/aiActions';
 import { useAi, type AiMessage } from '../state/aiStore';
 import { uiFont, PAGE_TITLE } from '../lib/fonts';
@@ -98,7 +103,7 @@ const META = {
   heading: 'Ask the AI coach',
   line: 'Reads your training log on this phone',
   title: 'Ask about your training',
-  body: 'Answers come from your own log on this phone. It can also log your weight, fix a set that was really a warm-up, or show where anything is in the app. Nothing changes until you tap Apply. To talk instead of type, tap the mic on your keyboard.',
+  body: 'Answers come from your own log on this phone. It can also create, edit, rename, duplicate or delete exercises and routines, log your weight, fix a set that was really a warm-up, or show where anything is in the app. Every suggestion is a card you can edit first; nothing changes until you tap Apply. To talk instead of type, tap the mic on your keyboard.',
   label: 'Message the AI coach',
   placeholder: 'Ask, or say what to change',
 };
@@ -204,9 +209,29 @@ export function AiChatScreen({
   const composerFoot = liftedBottom(overlap, insets.bottom, COMPOSER_GAP);
   const lift = useFollow(restingFoot - composerFoot);
 
-  /* The keyboard opening is the moment the newest answer must be in view. */
+  /*
+   * FOLLOWING THE NEWEST MESSAGE. The thread used to scroll to its end on every
+   * content-size change, and a card being edited changes size: Edit, a ✕, a
+   * stepped value on a card above the last one threw the user to the bottom
+   * mid-edit. Now it follows only from a new turn — a message added, an answer
+   * started or finished — until a finger lands on the thread. Every edit starts
+   * with that touch, so a card resizing under it never moves the list, while a
+   * new answer's late layout (its text measured a frame after it mounts) still
+   * lands in view. Rejected: consuming the follow on the first size change,
+   * which stops short when a reply lays out in more than one pass.
+   */
+  const following = useRef(true);
   useEffect(() => {
-    if (overlap > 0) scrollRef.current?.scrollToEnd({ animated: true });
+    following.current = true;
+    scrollRef.current?.scrollToEnd({ animated: true });
+  }, [messages.length, pending]);
+
+  /* The keyboard opening FOR THE COMPOSER is the moment the newest answer must
+     be in view. Not for a card's rename sheet, whose field also raises it: the
+     chat jumping to its end under that sheet lost the card being edited. */
+  const composerFocused = useRef(false);
+  useEffect(() => {
+    if (overlap > 0 && composerFocused.current) scrollRef.current?.scrollToEnd({ animated: true });
   }, [overlap]);
 
   return (
@@ -257,9 +282,14 @@ export function AiChatScreen({
           scrollEnabled={!dragging}
           onScroll={dragScroll.onScroll}
           scrollEventThrottle={16}
+          onTouchStart={() => {
+            following.current = false;
+          }}
           onContentSizeChange={(width, height) => {
             dragScroll.onContentSizeChange(width, height);
-            if (!draggingRef.current) scrollRef.current?.scrollToEnd({ animated: true });
+            if (following.current && !draggingRef.current) {
+              scrollRef.current?.scrollToEnd({ animated: true });
+            }
           }}
           accessibilityLabel={t(meta.kicker)}
           contentContainerStyle={{
@@ -300,6 +330,9 @@ export function AiChatScreen({
                 onReorder={(changeIndex, order) =>
                   reorderChange(section, message.id, changeIndex, order)
                 }
+                onEditChange={(at, edit) => editChange(section, message.id, at, edit)}
+                onRemoveStep={(at) => removeSequenceStep(section, message.id, at)}
+                onSetNextStep={(at) => setSequenceNext(section, message.id, at)}
                 onDragging={setDragging}
                 autoScroll={dragScroll.autoScroll}
               />
@@ -375,6 +408,7 @@ export function AiChatScreen({
           pending={pending}
           onAsk={ask}
           clearRef={clearDraft}
+          focusedRef={composerFocused}
         />
       </Animated.View>
 
@@ -446,6 +480,9 @@ function Message({
   onApplyChanges,
   onDiscardChanges,
   onReorder,
+  onEditChange,
+  onRemoveStep,
+  onSetNextStep,
   onDragging,
   autoScroll,
 }: {
@@ -459,6 +496,9 @@ function Message({
   onApplyChanges: () => void;
   onDiscardChanges: () => void;
   onReorder: (changeIndex: number, order: string[]) => void;
+  onEditChange: (at: number, edit: ChangeEdit) => void;
+  onRemoveStep: (at: number) => void;
+  onSetNextStep: (at: number) => void;
   onDragging: (dragging: boolean) => void;
   autoScroll: DragAutoScroll;
 }) {
@@ -483,6 +523,8 @@ function Message({
               block={block}
               onApply={onApplySequence}
               onDiscard={onDiscardSequence}
+              onRemoveStep={onRemoveStep}
+              onSetNext={onSetNextStep}
             />
           );
         }
@@ -494,6 +536,7 @@ function Message({
               onApply={onApplyChanges}
               onDiscard={onDiscardChanges}
               onReorder={onReorder}
+              onEdit={onEditChange}
               onDragging={onDragging}
               autoScroll={autoScroll}
             />
@@ -583,12 +626,15 @@ function Composer({
   pending,
   onAsk,
   clearRef,
+  focusedRef,
 }: {
   label: string;
   placeholder: string;
   pending: boolean;
   onAsk: (text: string) => void;
   clearRef: MutableRefObject<() => void>;
+  /** Whether the field has focus — so the screen knows whose keyboard opened. */
+  focusedRef: MutableRefObject<boolean>;
 }) {
   const t = useT();
   const [draft, setDraft] = useState('');
@@ -614,6 +660,12 @@ function Composer({
           placeholderTextColor={palette.inkFaint}
           multiline
           scrollEnabled
+          onFocus={() => {
+            focusedRef.current = true;
+          }}
+          onBlur={() => {
+            focusedRef.current = false;
+          }}
           accessibilityLabel={label}
           style={{
             flex: 1,

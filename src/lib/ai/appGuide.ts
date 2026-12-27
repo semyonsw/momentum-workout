@@ -42,16 +42,16 @@ const NAVIGATION = `## 1. Navigation
 - Hidden on pushed screens, during a workout and while a sheet is open. Android Back (or the "Back" button top-left) on a pushed screen goes back one screen; Back on "History" goes to "Workout"; Back on "Workout" asks for a second press, then leaves the app.
 
 ### Workout screen header
-- Labelled buttons: "Routines" (the routine list and the exercise library) and "Settings" (every setting, the backup and the AI coach). Both open as pushed screens with "Back".
-- The AI coach lives in Settings: "Ask the AI coach", "Weekly review" and "AI coach settings".`;
+- Labelled buttons: the "AI" pill (opens the AI chat; lit once a key is connected), "Routines" (the routine list and the exercise library) and "Settings" (every setting, the backup and the AI coach). Each opens as a pushed screen with "Back".
+- The AI coach is also in Settings: "Ask the AI coach", "Weekly review" and "AI coach settings".`;
 
 const WORKOUT_MAP = `## 2. Workout
 
 ### Workout screen (nav: "Workout")
-- Header: "Routines" and "Settings".
+- Header: the "AI" pill, "Routines" and "Settings".
 - While a workout runs: an "In progress" card at the top — tap it to go back to the workout.
 - Otherwise "Next up": the routine the routine order (or the last workout) points to, its exercises with your last top set, and one big "Start" button. "Or pick another": each other routine with its own "Start"; tap a routine's name to open it without starting.
-- "This week", "Recent" workouts (tap one → History with it open), and "Progress" ("Graphs", "Muscle map", "Body").
+- "This week" (the days of this week, trained ones marked) — tap it to open the "Calendar" of every month, scrolling back through the months with each trained day marked. "Recent" workouts (tap one → History with it open), and "Progress" ("Graphs", "Muscle map", "Body").
 - Empty state (no routines): "Create a routine", "Set up a routine order", "Start an empty workout".
 
 ### Starting a workout
@@ -64,10 +64,10 @@ const WORKOUT_MAP = `## 2. Workout
 - Timed sets: "Start now" skips the get-ready count; "Stop" logs what the clock read; "Done" logs the target; "Cancel" / "Cancel set" throws the set away. Rounds: "End round" and "Stop rounds".
 - Exercise cards: tap one to open it ("Open ›"). Each set row shows the set number, last time's numbers, weight and reps, and a "Log" button — pre-filled from last session, so an unchanged set is one tap; tap again to undo. Tap a weight or reps to change it first.
 - Tap a set number for "Move up", "Move down" and "Remove" on that set. Each card also has "Move up" / "Move down" / "Remove exercise", "Add warm-up" / "Remove warm-up", and "Rest, targets and cue" (the exercise's settings).
-- "Focus mode" (one set at a time, with big buttons) sits in the list; "Finish workout" is pinned at the bottom.
+- "Focus mode" ("one set, big buttons") floats at the bottom above "Finish workout", so it stays in reach however far the list is scrolled.
 
 ### Focus mode ("Focus mode")
-- One set at a time, huge numbers ("Tap a number to type it"); "Done" logs the set and starts the rest. While resting: "Pause" / "Resume", "Skip rest", and "Change" to adjust the next set. "Exit focus" (or swipe down, or Back) returns to the list.
+- One set at a time, with the weight and reps in huge numbers readable from across the room. Under each number, big buttons step it (minus / plus one weight step, minus / plus one rep); "Done" logs the set and starts the rest. While resting: "Pause" / "Resume", "Skip rest", and "Change" to adjust the next set's weight and reps. "Exit focus" (or swipe down, or Back) returns to the list.
 
 ### Finish ("Finish workout")
 - "Time", "Sets", "Volume"; "How did that go": "Easy" / "Right" / "Brutal".
@@ -115,7 +115,7 @@ const SETTINGS = `## 3. Settings ("Settings" in the Workout screen's header) —
 
 const ASSISTANT = `## 4. AI coach
 ### Opening
-- Settings → "Ask the AI coach" (or "Weekly review"). Without a working key it opens AI coach settings first; after "Test & connect" succeeds, "Try it on your workouts" opens the chat.
+- The "AI" pill in the Workout screen's header, or Settings → "Ask the AI coach" (or "Weekly review"). Without a working key it opens AI coach settings first; after "Test & connect" succeeds, "Try it on your workouts" opens the chat.
 ### AI coach settings (Settings → "AI coach settings")
 - Google Gemini (the only provider). "Google AI API key" field (masked; "Show" / "Hide"), "Paste", "Clear key"; "Model" list (the chosen one is marked "Selected"); "What the AI coach can see"; the pinned "Test & connect" (or "Test again"); "Disconnect" (asks).
 ### AI chat ("Ask the AI coach")
@@ -123,6 +123,7 @@ const ASSISTANT = `## 4. AI coach
 - "Try asking" chips, including "App guide". Type in "Message the AI coach" and tap "Send"; to talk instead of type, tap the mic on your phone's keyboard. In "Past chats", each chat has "Delete" (with "Undo").
 - It can do almost anything you can do by hand, through a card you must Apply: create, rename, duplicate or delete routines and exercises; add, remove, move, reorder and re-plan a routine's exercises; edit or reorder the training loop; change any exercise or workout setting (a timed exercise's timer and set length too), including the weigh-in reminder's switch, days and time; set an exercise's rep ladder to find (or retest) its max in the next workout; log today's body weight; correct a past workout (its sets' weight and reps, warm-up marks, add or remove sets and exercises, name, day, start time, length, number, or delete it); and, during a workout, add or remove exercises and sets, add or take off an exercise's warm-up set, reorder the exercises, change weights and reps, and log or un-log a set. Removals are shown in red. A new order is shown as a list on the card with "Move up" / "Move down" on each row to fix it before Apply. It cannot start, finish or discard a workout, run timers, or export, import, back up or reset.
 - Answer cards: "Suggested routine" or "Suggested edit" → "Not now", "Edit numbers", and "Add to routines" / "Apply changes"; "Suggested changes" → "Not now" / "Apply changes"; "Suggested training loop" → "Not now" / "Apply loop". Nothing changes until Apply; applying shows an Undo toast.
+- Every card can be corrected before Apply. "Suggested changes" and "Suggested training loop" have "Edit" in their corner: on the changes card each row gets a cross to take that change out, minus / plus on a number, and a tap on a name (retyped in a sheet, then "Save") or a choice to switch it; on the loop card, tap a step to train it next, or its cross to take it out. "Done" closes editing; Apply writes exactly what the card shows.
 ### AI review (from "Edit numbers")
 - "Routine name", "Why", "What stood out"; each exercise shows "Was" and "New" with "Skip" (then "Keep" to bring it back) and "Edit numbers" (worded steppers for "Sets", "Reps", "Weight"; tap a number to type it); "Add an exercise"; "Discard suggestion"; the pinned "Apply all suggestions" (or "Add to routines" for a new routine).`;
 

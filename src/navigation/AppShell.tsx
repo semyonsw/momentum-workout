@@ -102,6 +102,7 @@ import { PushHost } from './PushHost';
 import { mayLeave } from './leaveGuard';
 import { BodyScreen } from '../screens/BodyScreen';
 import { MuscleMapScreen } from '../screens/MuscleMapScreen';
+import { TrainingCalendarScreen } from '../screens/TrainingCalendarScreen';
 import { AiChatScreen } from '../screens/AiChatScreen';
 import { AiReviewScreen } from '../screens/AiReviewScreen';
 import { AiSettingsScreen } from '../screens/AiSettingsScreen';
@@ -196,6 +197,8 @@ type Route =
   | { name: 'body'; fromReminder?: boolean }
   /* W3: this week's sets on a body, from the sets-per-cluster card. */
   | { name: 'muscles' }
+  /* 4.1.2: every month trained, one scroll — Home's week strip. */
+  | { name: 'calendar' }
   /* The assistant. Settings is reached from the sparkle when no key is
      connected, and carries the question along so that passing the test lands
      on the chat that was asked for. */
@@ -1538,6 +1541,14 @@ export function AppShell() {
       );
     }
 
+    if (top?.name === 'calendar') {
+      // A day opens its workout the way Home's Recent rows do: History's log,
+      // stack cleared (`openWorkout` says why Back does not return here).
+      return (
+        <TrainingCalendarScreen workouts={workouts} onBack={pop} onOpenWorkout={openWorkout} />
+      );
+    }
+
     if (top?.name === 'muscles') {
       return <MuscleMapScreen workouts={workouts} exercisesById={exercisesById} onBack={pop} />;
     }
@@ -1627,6 +1638,7 @@ export function AppShell() {
           onOpenMuscles={() => push({ name: 'muscles' })}
           onOpenBody={() => push({ name: 'body' })}
           onStartEmpty={handleStartEmpty}
+          onOpenCalendar={() => push({ name: 'calendar' })}
           onOpenRoutines={openRoutines}
           onOpenSettings={openSettings}
           aiReady={aiReady}

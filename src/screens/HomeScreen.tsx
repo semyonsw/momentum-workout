@@ -64,6 +64,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 
+import { AiChatButton } from '../components/AiChatButton';
 import { AiEntryCard } from '../components/AiEntryCard';
 import { Icon } from '../components/Icon';
 import { HeaderPill } from '../components/ScreenHeader';
@@ -180,6 +181,8 @@ interface HomeScreenProps {
    * routine behind it, filled from the picker. See `lib/workoutHome.ts`.
    */
   onStartEmpty: () => void;
+  /** The week strip: every month trained, one scroll (4.1.2: a pushed screen). */
+  onOpenCalendar?: () => void;
   /** The header's `Routines` pill (4.1: a pushed screen). */
   onOpenRoutines?: () => void;
   /** The header's `Settings` pill (4.1: a pushed screen). */
@@ -213,6 +216,7 @@ export function HomeScreen({
   onOpenMuscles,
   onOpenBody,
   onStartEmpty,
+  onOpenCalendar,
   onOpenRoutines,
   onOpenSettings,
   aiReady,
@@ -329,7 +333,11 @@ export function HomeScreen({
         <Skeleton />
       ) : (
         <View style={{ gap: 18 }}>
-          <WeekStripView days={week.days} workouts={week.workouts} />
+          <WeekStripView
+            days={week.days}
+            workouts={week.workouts}
+            onOpenCalendar={onOpenCalendar}
+          />
 
           {inProgress ? (
             <Animated.View style={heroRecede}>
@@ -436,6 +444,7 @@ export function HomeScreen({
       onOpen,
       onOpenAi,
       onOpenBody,
+      onOpenCalendar,
       onOpenGraphs,
       onOpenMuscles,
       onOpenSequence,
@@ -470,7 +479,12 @@ export function HomeScreen({
         }}
         showsVerticalScrollIndicator={false}
       >
-        <HomeHeader onOpenRoutines={onOpenRoutines} onOpenSettings={onOpenSettings} />
+        <HomeHeader
+          onOpenRoutines={onOpenRoutines}
+          onOpenSettings={onOpenSettings}
+          onOpenAi={() => onOpenAi()}
+          aiReady={aiReady}
+        />
         {list}
       </ScrollView>
 
@@ -513,18 +527,36 @@ function PageGlow() {
 }
 
 /**
- * `Workout` and the two places it leads: Routines and Settings, each a labelled
- * 40 dp pill (`HeaderPill`). A pill is left out only while the shell has not
- * wired it, so a pill never does nothing.
+ * `Workout` and the three places it leads: the AI chat, Routines and Settings.
+ * A pill is left out only while the shell has not wired it, so a pill never
+ * does nothing.
+ *
+ * 4.1.2: the chat gets its own pill (`AiChatButton`). 4.1 left the `AI coach`
+ * card as the only way in, and that card hides itself for good after the first
+ * chat — from then on the chat was two screens deep in Settings. Three labelled
+ * pills do not fit beside a 30 px title on a 360 dp phone, so Settings becomes
+ * the gear alone (still spoken as "Settings"), and below `LABELLED_ROUTINES_MIN`
+ * Routines does too — the arithmetic: 320 dp of row, AI ≈ 76, a labelled
+ * Routines ≈ 110, the gear 40, gaps 24, leaves ~62 dp for a ~120 dp title. With
+ * both glyphs alone the title keeps ~140. It may still shrink to 75% (a large
+ * system font) before it would ever truncate.
  */
+const LABELLED_ROUTINES_MIN = 412;
+
 function HomeHeader({
   onOpenRoutines,
   onOpenSettings,
+  onOpenAi,
+  aiReady = false,
 }: {
   onOpenRoutines?: () => void;
   onOpenSettings?: () => void;
+  onOpenAi?: () => void;
+  aiReady?: boolean;
 }) {
   const t = useT();
+  const { width } = useWindowDimensions();
+  const roomy = width >= LABELLED_ROUTINES_MIN;
   return (
     <View
       style={{
@@ -538,16 +570,26 @@ function HomeHeader({
       <Text
         accessibilityRole="header"
         numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.75}
         maxFontSizeMultiplier={1.3}
         style={{ ...PAGE_TITLE, color: palette.ink, flexShrink: 1 }}
       >
         {t('Workout')}
       </Text>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        {onOpenAi ? <AiChatButton onPress={onOpenAi} lit={aiReady} /> : null}
         {onOpenRoutines ? (
-          <HeaderPill label={t('Routines')} icon="routines" onPress={onOpenRoutines} />
+          <HeaderPill
+            label={t('Routines')}
+            icon="routines"
+            iconOnly={!roomy}
+            onPress={onOpenRoutines}
+          />
         ) : null}
-        {onOpenSettings ? <HeaderPill label={t('Settings')} onPress={onOpenSettings} /> : null}
+        {onOpenSettings ? (
+          <HeaderPill label={t('Settings')} icon="settings" iconOnly onPress={onOpenSettings} />
+        ) : null}
       </View>
     </View>
   );
@@ -587,17 +629,26 @@ function SectionTitle({ children, right }: { children: ReactNode; right?: string
  * THIS WEEK — Monday to Sunday, a ✓ on every day trained, a ring on today.
  * Trained is said by a fill AND a ✓, today by a ring AND a bold label, so
  * neither is colour alone. See `lib/homeNextUp.weekStrip`.
+ *
+ * 4.1.2: the whole strip is a button that opens the calendar — every month,
+ * one scroll (`screens/TrainingCalendarScreen.tsx`). The whole strip rather
+ * than a day, because a 36 dp disc per day is seven small targets for one
+ * destination; and it says so in words (`Calendar ›` beside the count), since
+ * a row of ticks does not look like something you can press.
  */
 function WeekStripView({
   days,
   workouts,
+  onOpenCalendar,
 }: {
   days: readonly { day: string; label: string; trained: boolean; isToday: boolean }[];
   workouts: number;
+  onOpenCalendar?: () => void;
 }) {
   const t = useT();
   const count = workouts === 1 ? t('1 workout') : t('{count} workouts', { count: workouts });
-  return (
+  const trainedOn = days.filter((d) => d.trained).map((d) => d.label);
+  const strip = (
     <View style={{ gap: 8 }}>
       <View
         style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}
@@ -608,12 +659,25 @@ function WeekStripView({
         >
           {t('This week')}
         </Text>
-        <Text
-          maxFontSizeMultiplier={1.3}
-          style={{ ...uiFont(400), fontSize: 13, color: palette.inkMuted }}
-        >
-          {count}
-        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Text
+            maxFontSizeMultiplier={1.3}
+            style={{ ...uiFont(400), fontSize: 13, color: palette.inkMuted }}
+          >
+            {count}
+          </Text>
+          {onOpenCalendar ? (
+            <>
+              <Text
+                maxFontSizeMultiplier={1.3}
+                style={{ ...uiFont(600), fontSize: 13, color: palette.acc }}
+              >
+                {t('Calendar')}
+              </Text>
+              <Icon name="chevron-right" size={14} color={palette.acc} />
+            </>
+          ) : null}
+        </View>
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         {days.map((d) => (
@@ -661,6 +725,25 @@ function WeekStripView({
         ))}
       </View>
     </View>
+  );
+  if (!onOpenCalendar) return strip;
+  return (
+    <BubblePressable
+      testID="home-week-strip"
+      onPress={onOpenCalendar}
+      accessibilityRole="button"
+      accessibilityLabel={[
+        t('This week'),
+        count,
+        trainedOn.length > 0 ? t('trained {days}', { days: trainedOn.join(', ') }) : null,
+      ]
+        .filter(Boolean)
+        .join(', ')}
+      accessibilityHint={t('Opens the calendar of every month')}
+      style={pressedStyle}
+    >
+      {strip}
+    </BubblePressable>
   );
 }
 

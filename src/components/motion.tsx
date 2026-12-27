@@ -73,18 +73,50 @@ function nudge(dp: number): number {
   return Math.sign(dp) * Math.min(RISE_DP, Math.abs(dp));
 }
 
+/**
+ * An entrance at rest: what `useEnter` hands back once it is over. Plain numbers
+ * rather than the Animated value, so no later commit can carry a stale 0.
+ */
+const AT_REST: ViewStyle = { opacity: 1, transform: [{ translateY: 0 }] };
+/** `Pop`'s rest. */
+const POP_AT_REST: ViewStyle = { opacity: 1, transform: [{ scale: 1 }] };
+
 function useEnter(duration: number, riseFrom: number) {
   const scale = useMotionScale();
   const arrived = useArrived();
   const enter = useRef(new Animated.Value(scale === 0 ? 1 : 0)).current;
+  /*
+   * THE ENTRANCE HAS A DEADLINE, as `GrowIn`'s does (`lib/growIn.ts`). It is a
+   * native-driven fade from opacity 0, and nothing but the native animation ever
+   * moved it off 0 — no end callback, no settled state. When that animation did
+   * not run to the end (stopped short in a section's slide, a commit re-sending
+   * the 0 React still held), the content stayed laid out at full height and drawn
+   * at opacity 0: History's open workout as a lit, empty card the length of the
+   * session — "can't see the exact finished workout in the history". So past the
+   * deadline the entrance is over whatever the animation did, and the style is
+   * swapped for plain numbers. Counted from ARRIVAL, not mount: a section built
+   * ahead is invisible anyway, and its entrance has not started.
+   */
+  const [settled, setSettled] = useState(scale === 0);
   useEffect(() => {
-    if (!arrived) return;
+    if (!arrived || settled) return undefined;
     Animated.timing(enter, {
       toValue: 1,
       duration: brief(duration) * scale,
       easing: EASING,
       useNativeDriver: true,
-    }).start();
+    }).start(({ finished }) => {
+      if (finished) setSettled(true);
+    });
+    const timer = setTimeout(
+      () => {
+        enter.stopAnimation();
+        enter.setValue(1);
+        setSettled(true);
+      },
+      growInDeadline(brief(duration), scale),
+    );
+    return () => clearTimeout(timer);
     // Mount only — see the file header on why an entrance never replays — or,
     // in a section built ahead (`hooks/useArrived.ts`), arrival only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -93,7 +125,7 @@ function useEnter(duration: number, riseFrom: number) {
   /* Memoized, like every interpolation below: a fresh `interpolate()` is a fresh
      native node, and the Animated props built on it detach and re-attach on every
      render of a host that re-renders four times a second while a rest runs. */
-  return useMemo(
+  const moving = useMemo(
     () => ({
       opacity: enter,
       transform: [
@@ -104,6 +136,7 @@ function useEnter(duration: number, riseFrom: number) {
     }),
     [enter, riseFrom],
   );
+  return settled ? AT_REST : moving;
 }
 
 export function Reveal({ children }: { children: ReactNode }) {
@@ -139,13 +172,28 @@ export function Pop({
 }) {
   const scale = useMotionScale();
   const v = useRef(new Animated.Value(scale === 0 ? 1 : 0)).current;
+  /* The same deadline as `useEnter`'s: a ✓ or a Done pill whose fade never
+     reported back must not be left drawn at opacity 0. */
+  const [settled, setSettled] = useState(scale === 0);
   useEffect(() => {
+    if (settled) return undefined;
     Animated.timing(v, {
       toValue: 1,
       duration: brief(duration) * scale,
       easing: EASING,
       useNativeDriver: true,
-    }).start();
+    }).start(({ finished }) => {
+      if (finished) setSettled(true);
+    });
+    const timer = setTimeout(
+      () => {
+        v.stopAnimation();
+        v.setValue(1);
+        setSettled(true);
+      },
+      growInDeadline(brief(duration), scale),
+    );
+    return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v]);
   const settle = useMemo(
@@ -155,7 +203,7 @@ export function Pop({
     }),
     [v],
   );
-  return <Animated.View style={[style, settle]}>{children}</Animated.View>;
+  return <Animated.View style={[style, settled ? POP_AT_REST : settle]}>{children}</Animated.View>;
 }
 
 /**

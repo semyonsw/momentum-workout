@@ -135,8 +135,14 @@ describe('the card rows for logged things', () => {
       },
     ];
     expect(describeChanges(changes, now, 'en')).toEqual([
-      { subject: 'Body weight', label: 'Today', from: '82 kg', to: '81.5 kg' },
-      { subject: 'Bench press · 27 Oct', label: 'Set 1', from: 'Working set', to: 'Warm-up' },
+      { subject: 'Body weight', label: 'Today', from: '82 kg', to: '81.5 kg', at: 0 },
+      {
+        subject: 'Bench press · 27 Oct',
+        label: 'Set 1',
+        from: 'Working set',
+        to: 'Warm-up',
+        at: 1,
+      },
     ]);
   });
 });

@@ -397,3 +397,70 @@ describe('a settings-changes card', () => {
     expect(imported.proposals).toEqual({});
   });
 });
+
+describe('an edited card, as stored', () => {
+  const stored = (block: Record<string, unknown>) =>
+    sanitizeAi({
+      chats: {
+        Workout: [
+          { id: 'm1', role: 'model', raw: '', at: '2026-10-27T10:00:00Z', blocks: [block] },
+        ],
+      },
+    }).chats.Workout[0];
+
+  it('re-points each row at its change when a change in front of it is unreadable', () => {
+    const message = stored({
+      type: 'changes',
+      changes: [
+        { target: 'from_a_later_build', field: 'x' },
+        { target: 'exercise', id: 'ex_dips', field: 'sets', value: 4 },
+      ],
+      rows: [
+        { subject: '?', label: '?', from: '', to: '?', at: 0 },
+        { subject: 'Dips', label: 'Sets', from: '3', to: '4', at: 1 },
+      ],
+      why: '',
+      status: 'pending',
+      edited: true,
+    });
+    if (message?.role !== 'model' || message.blocks[0].type !== 'changes') throw new Error();
+    const block = message.blocks[0];
+    expect(block.edited).toBe(true);
+    expect(block.rows.map((r) => r.at)).toEqual([undefined, 0]);
+  });
+
+  it('keeps a loop card edited mark', () => {
+    const message = stored({
+      type: 'sequence',
+      routineIds: ['a', 'b'],
+      next: 1,
+      why: '',
+      status: 'pending',
+      edited: true,
+    });
+    expect(message?.role === 'model' && message.blocks[0]).toMatchObject({ edited: true });
+  });
+
+  it('setChanges and setSequenceSteps leave a decided card alone', () => {
+    useAi.setState({
+      chats: {
+        Workout: [
+          {
+            id: 'm1',
+            role: 'model',
+            raw: '',
+            at: '2026-10-27T10:00:00Z',
+            blocks: [
+              { type: 'changes', changes: [], rows: [], why: '', status: 'accepted' },
+              { type: 'sequence', routineIds: ['a', 'b'], next: 0, why: '', status: 'discarded' },
+            ],
+          },
+        ],
+      },
+    });
+    const before = useAi.getState().chats;
+    useAi.getState().setChanges('Workout', 'm1', [], []);
+    useAi.getState().setSequenceSteps('Workout', 'm1', ['a'], 0);
+    expect(useAi.getState().chats).toBe(before);
+  });
+});

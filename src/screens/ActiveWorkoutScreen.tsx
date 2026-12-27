@@ -6,7 +6,6 @@
  *   │ Push day A                                   │   ← `SessionSummary`, scrolls
  *   │ Workout 92 · Wednesday 16 December           │
  *   │ ╭ Time 42:10 · Volume 6,240 kg · Sets 7 of 18╮│   ← 30 px Manrope numerals
- *   │ ( Focus mode · one set, big buttons )        │   ← the labelled door to focus
  *   │ ╭ Bench press ─────────────────────────────╮ │   ← expanded (`ExerciseCard`)
  *   │ │ SET  LAST     KG   REPS   LOG            │ │
  *   │ │ [3]  80 × 6   80     6   ▓ Log ▓         │ │
@@ -15,6 +14,7 @@
  *   │ ( + Add an exercise )                        │
  *   │ ╭ 1:28  Rest      Next: set 3 · 80 kg × 6 ─╮ │   ← the docked timer
  *   │ │ ( −15 s )( +15 s )( Pause )( Skip )       │ │
+ *   │ ( Focus mode · one set, big buttons )        │   ← the door to focus, pinned
  *   │ (▓▓▓▓▓▓▓▓▓▓▓ ✓ Finish workout ▓▓▓▓▓▓▓▓▓▓▓▓)  │   ← the one primary, pinned
  *   └──────────────────────────────────────────────┘
  *
@@ -171,11 +171,11 @@ import { useSettings } from '../state/settingsStore';
 import { finishOpensSheet, planOffer } from '../lib/finishSheet';
 import { PrimaryButton, Separator, SwitchRow, TextButton } from '../components/primitives';
 import { SessionButton, SessionDock } from '../components/SessionDock';
+import { sessionDockPlan } from '../lib/sessionDock';
 import { historyByExerciseId } from '../lib/completedWorkout';
 import { entryMoves } from '../lib/sessionRow';
 import { useWorkoutHistory } from '../state/workoutHistoryStore';
-import { ctaSlot, palette } from '../theme/tokens';
-import { uiFont } from '../lib/fonts';
+import { ctaSlot } from '../theme/tokens';
 import { Sheet } from '../components/Sheet';
 import { Lamps, Toast, type ToastAction } from '../components/glass';
 import { sessionVolume } from '../lib/draft';
@@ -872,7 +872,13 @@ export function ActiveWorkoutScreen({
   };
 
   const dimmed = confirming != null;
-  const allLogged = progress.total > 0 && progress.done === progress.total;
+  const dock = sessionDockPlan({
+    isStarted,
+    unloggedSets: progress.total - progress.done,
+    focusOpen,
+    dimmed,
+    lifted: lifted != null,
+  });
   const volumeKg = sessionVolume(session, bodyweightKg ?? null).kg;
 
   return (
@@ -940,31 +946,6 @@ export function ActiveWorkoutScreen({
               volumeKg={volumeKg}
               unitSystem={unitSystem}
             />
-
-            {/* FOCUS MODE'S DOOR — its own labelled button, not half of the dock
-                it used to share with Finish. Only while there is a set to do. */}
-            {isStarted && !allLogged && !lifted ? (
-              <View className="mx-lg mt-md">
-                <SessionButton
-                  label={t('Focus mode')}
-                  tone="outline"
-                  radius={20}
-                  accessibilityHint={t('One set at a time, with big buttons')}
-                  onPress={() => {
-                    tap();
-                    setFocusOpen(true);
-                  }}
-                >
-                  <Text
-                    numberOfLines={1}
-                    maxFontSizeMultiplier={1.3}
-                    style={{ ...uiFont(400), fontSize: 14, color: palette.inkSecondary }}
-                  >
-                    {`· ${t('one set, big buttons')}`}
-                  </Text>
-                </SessionButton>
-              </View>
-            ) : null}
 
             {/* The drag surface. Claims a touch only while something is lifted.
                 `listRef` is what keeps the lifted card under the finger while
@@ -1065,8 +1046,10 @@ export function ActiveWorkoutScreen({
       </View>
 
       {/*
-        THE DOCK — the docked timer, then the one primary pill, pinned. Before the
-        start the pill starts the workout; after it, it finishes it.
+        THE DOCK — the docked timer, the door into focus mode, then the one
+        primary pill, pinned. Before the start the pill starts the workout; after
+        it, it finishes it. `Focus mode` is here, not in the list, so scrolling
+        can never take it away — `lib/sessionDock.ts`.
 
         It stays mounted under a sheet (only its pill goes) because the timer card
         inside it is the live rest/set timer, and its beeps and keep-awake belong
@@ -1076,12 +1059,25 @@ export function ActiveWorkoutScreen({
       {focusOpen ? null : (
         <SessionDock
           onHeight={setDockHeight}
+          focus={
+            dock.focus
+              ? {
+                  label: t('Focus mode'),
+                  caption: t('one set, big buttons'),
+                  hint: t('One set at a time, with big buttons'),
+                  onPress: () => {
+                    tap();
+                    setFocusOpen(true);
+                  },
+                }
+              : null
+          }
           primary={
-            dimmed || lifted
-              ? null
-              : isStarted
-                ? { label: t('Finish workout'), icon: 'check', onPress: handleFinish }
-                : { label: t('Start workout'), icon: 'play', onPress: handleStart }
+            dock.primary === 'finish'
+              ? { label: t('Finish workout'), icon: 'check', onPress: handleFinish }
+              : dock.primary === 'start'
+                ? { label: t('Start workout'), icon: 'play', onPress: handleStart }
+                : null
           }
         >
           {/* A set timer outranks rest — you cannot be holding and resting, and

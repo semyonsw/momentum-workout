@@ -131,6 +131,16 @@ describe('formatting', () => {
     expect(formatRowDate('nope')).toBe('');
   });
 
+  it("names the year of a row outside today's year, and only then", () => {
+    const lastDec = new Date(2025, 11, 16, 18).toISOString();
+    const thisDec = new Date(2026, 11, 16, 18).toISOString();
+    expect(formatRowDate(lastDec, '2026-12-27')).toBe('Tue 16 Dec 2025');
+    expect(formatRowDate(thisDec, '2026-12-27')).toBe('Wed 16 Dec');
+    // Across the rollover: on 1 Jan 2027 this December is last year's.
+    expect(formatRowDate(thisDec, '2027-01-01')).toBe('Wed 16 Dec 2026');
+    expect(formatRowDate('nope', '2026-12-27')).toBe('');
+  });
+
   it('says record and records', () => {
     expect(recordsLabel(1)).toBe('1 record');
     expect(recordsLabel(2)).toBe('2 records');

@@ -123,6 +123,8 @@ target "live_set" = a set of the workout in progress: exerciseId, set = its plac
 - "weight": number = kg. "reps": number. "log": marks it done (like the tick). "unlog": takes the tick off a logged set. "remove": removes it.
 You cannot start, finish, save or discard a workout, run or skip timers, export, import, back up or reset — say where it is in the app instead.
 Deletes and removals are shown in red and only happen on Apply, with Undo. Only include one when the user asked for it.
+A NEW EXERCISE ON ITS OWN (not in a routine) is one "create" item plus, with its handle as the id, any exercise fields the user gave (e.g. "sets", "rep_target", "rest_seconds", "start_weight", "cue"); it goes into the library. Add it to a routine only when the user asks.
+The user can EDIT every card before Apply — take a change out, step a number, retype a name, switch a choice, drag an order — so write your best version and let them adjust it; the [App note] says when they did.
 Example: {"type":"changes_proposal","changes":{"items":[{"target":"exercise","id":"new_1","field":"create","name":"Farmer carry","muscle":"forearms","kind":"meters"},{"target":"routine_item","id":"<routineId>","exerciseId":"new_1","field":"add"},{"target":"routine","id":"<routineId>","field":"rename","text":"Legs A"},{"target":"workout_set","id":"<sessionId>","exerciseId":"<exerciseId>","field":"weight","set":2,"number":62.5},{"target":"exercise","id":"<exerciseId>","field":"ladder","number":14}],"why":"..."}}
 CONTEXT.sessions is EVERY logged workout, newest first, with its date, number (n), routine, minutes, sets and each exercise's sets ("ex"; the newest also carry "id" and "exIds"). CONTEXT.live is the workout open right now, if any. Library and routine rows may carry "cue": the user's own form note for that exercise.`;
 
@@ -142,6 +144,8 @@ export interface SuggestionFate {
   /** The routine's name; empty for a loop. */
   name: string;
   status: 'pending' | 'accepted' | 'discarded';
+  /** The user edited the card before deciding, so it no longer says what you wrote. */
+  edited?: boolean;
 }
 
 const FATE: Record<SuggestionFate['status'], string> = {
@@ -169,7 +173,11 @@ export function suggestionNote(fates: readonly SuggestionFate[]): string {
         : fate.what === 'settings'
           ? 'settings changes'
           : `routine "${fate.name}"`;
-    return `${i + 1}. ${label}: ${FATE[fate.status]}`;
+    const edited =
+      fate.edited && fate.status !== 'discarded'
+        ? ' — the user EDITED the card first, so it differs from what you wrote; CONTEXT has what is saved'
+        : '';
+    return `${i + 1}. ${label}: ${FATE[fate.status]}${edited}`;
   });
   return `[App note, not written by the user. Your earlier suggestions in this chat, oldest first:\n${lines.join('\n')}\nCONTEXT is what is saved now.]`;
 }

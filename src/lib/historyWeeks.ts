@@ -177,11 +177,23 @@ export function formatTrainedTime(minutes: number): string {
 
 const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-/** "Wed 16 Dec" — the weekday matters inside a week, so the row says it. */
-export function formatRowDate(iso: string): string {
+/**
+ * "Wed 16 Dec" — the weekday matters inside a week, so the row says it.
+ *
+ * With `today`, a date outside today's year carries it — "Tue 16 Dec 2025" —
+ * the rule `formatWeekRange` already follows. The Log's rows sit under a week
+ * heading that names the year; a list that is NOT grouped by week (an
+ * exercise's past sessions, the records) has nothing else to say it, and there
+ * a session from last December read exactly like this one.
+ */
+export function formatRowDate(iso: string, today?: string): string {
   const date = new Date(iso);
   if (!Number.isFinite(date.getTime())) return '';
-  return `${WEEKDAY_SHORT[date.getDay()]} ${formatShortDate(iso)}`;
+  const row = `${WEEKDAY_SHORT[date.getDay()]} ${formatShortDate(iso)}`;
+  const year = today ? Number(today.slice(0, 4)) : NaN;
+  return Number.isFinite(year) && date.getFullYear() !== year
+    ? `${row} ${date.getFullYear()}`
+    : row;
 }
 
 /** "1 record" / "3 records". */

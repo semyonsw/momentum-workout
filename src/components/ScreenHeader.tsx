@@ -290,6 +290,7 @@ export function HeaderPill({
   onLongPress,
   tone = 'chip',
   active,
+  iconOnly = false,
 }: {
   label: string;
   accessibilityLabel?: string;
@@ -298,8 +299,11 @@ export function HeaderPill({
   onLongPress?: () => void;
   tone?: 'chip' | 'gradient';
   active?: boolean;
+  /** A 40 dp circle with the glyph alone; `label` is still what is spoken. */
+  iconOnly?: boolean;
 }) {
   const gradient = tone === 'gradient';
+  const bare = iconOnly && icon != null;
   const textColour = gradient ? onFill : palette.ink;
   return (
     <BubblePressable
@@ -319,8 +323,10 @@ export function HeaderPill({
           backgroundColor: gradient ? undefined : chip,
           borderWidth: active ? 1.5 : 0,
           borderColor: palette.green,
-          paddingLeft: icon ? 12 : 16,
-          paddingRight: 16,
+          width: bare ? PILL : undefined,
+          justifyContent: bare ? 'center' : undefined,
+          paddingLeft: bare ? 0 : icon ? 12 : 16,
+          paddingRight: bare ? 0 : 16,
           flexDirection: 'row',
           alignItems: 'center',
           gap: 6,
@@ -335,13 +341,20 @@ export function HeaderPill({
           color={gradient ? onFill : palette.inkSecondary}
         />
       ) : null}
-      <Text
-        numberOfLines={1}
-        maxFontSizeMultiplier={1.3}
-        style={{ ...uiFont(gradient ? 600 : 500), fontSize: 14, lineHeight: 18, color: textColour }}
-      >
-        {label}
-      </Text>
+      {bare ? null : (
+        <Text
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.3}
+          style={{
+            ...uiFont(gradient ? 600 : 500),
+            fontSize: 14,
+            lineHeight: 18,
+            color: textColour,
+          }}
+        >
+          {label}
+        </Text>
+      )}
     </BubblePressable>
   );
 }

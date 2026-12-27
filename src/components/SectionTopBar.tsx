@@ -2,7 +2,7 @@
  * SectionTopBar — the strip at the top of a section root.
  *
  *   ┌──────────────────────────────────────────────┐
- *   │ WORKOUT                       ( ✦ AI coach ) │
+ *   │ WORKOUT                             ( ✦ AI ) │
  *   │ SETTINGS                                     │
  *   └──────────────────────────────────────────────┘
  *
@@ -15,13 +15,17 @@
  * looks for places, so the ⟲ prop and the library glyph are gone and the corner
  * holds what is left: the assistant.
  *
- * ── THE ASSISTANT IS A LABELLED PILL ──────────────────────────────────────
+ * ── THE ASSISTANT IS A PILL THAT SAYS `AI` ────────────────────────────────
  *
- * With the corner to itself there is room to say what it is in words BESIDE
- * the orb — `✦ AI coach` in one pill, one target — instead of a 12.5 px caption
- * under a circle. An orb nobody can name is an orb nobody taps; a pill that
- * reads `AI coach` is a button. Plain (non-AI) actions keep the 46 dp circle
- * with a caption under it, for a caller that ever needs one.
+ * An orb nobody can name is an orb nobody taps. 4.1.0 put `AI coach` in words
+ * beside a 36 dp orb on ghost glass; 4.1.2 makes the whole pill the assistant's
+ * — ring, dark inside, `✦ AI` — as `AiChatButton`, the one component every way
+ * into the chat now shares, so the corner and the home header look the same.
+ * Still 46 dp tall, so the row's centre line stays level; its width is the
+ * word's. A key that has passed its test is a pink dot on its shoulder (`lit`)
+ * and "Connected" to the screen reader. The action's `caption` is no longer
+ * drawn on it — the pill's word is the caption. Plain (non-AI) actions keep the
+ * 46 dp circle with a caption under it, for a caller that ever needs one.
  *
  * ── THE CORNER HOLDS DESTINATIONS ONLY ─────────────────────────────────────
  *
@@ -44,8 +48,8 @@
  *
  * ── THE ONE BUTTON THAT IS NOT GHOST GLASS ────────────────────────────────
  *
- * The assistant's pill carries the `AiOrb` — its own conic ring and sparkle,
- * in fixed colours that no theme uses — instead of a theme glyph. It is the one destination in the corner that is a conversation rather
+ * The assistant's pill wears the `AiOrb`'s fixed colours — ones no theme
+ * uses — instead of ghost glass and a theme glyph. It is the one destination in the corner that is a conversation rather
  * than a place, so it has to stand apart from the app's own colours. An
  * action is the assistant's when it says `ai: true`, or, for the callers written
  * before that flag, when its glyph is the `sparkle` — nothing else uses it.
@@ -63,12 +67,12 @@ import type { ReactNode } from 'react';
 import { Animated, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AiOrb } from './AiOrb';
+import { AiChatButton } from './AiChatButton';
 import { Icon, type IconName } from './Icon';
 import { BubblePressable } from './bubbles';
 import { GlassBar, SpecularEdge } from './glass';
 import { usePressScale } from './motion';
-import { ai, glass, palette, radius, tint } from '../theme/tokens';
+import { glass, palette, radius, tint } from '../theme/tokens';
 
 /** The v3 top buttons: 46 dp circles, 23 dp glyphs, 8 apart. */
 const BUTTON = 46;
@@ -251,56 +255,9 @@ function TopBarButton({ action }: { action: TopBarAction }) {
 }
 
 /**
- * The assistant's button: the `AiOrb` and its caption side by side in one
- * 46 dp ghost pill, so the corner says `AI coach` in words at body size. `lit`
- * is not shown — the orb is always alive, whether a key is connected or not,
- * because the card under the hero is where "not connected yet" is said.
+ * The assistant's button: `AiChatButton`, the same `✦ AI` pill every screen
+ * that has a way into the chat uses. See the file header.
  */
 function AiButton({ action }: { action: TopBarAction }) {
-  const press = usePressScale(0.96);
-  return (
-    <BubblePressable
-      onPress={action.onPress}
-      onPressIn={press.onPressIn}
-      onPressOut={press.onPressOut}
-      hitSlop={4}
-      radius="pill"
-      bubbleColor={ai.glyph}
-      accessibilityRole="button"
-      accessibilityLabel={action.label}
-      style={{ height: BUTTON, borderRadius: radius.pill }}
-    >
-      <Animated.View
-        style={[
-          {
-            height: BUTTON,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 8,
-            paddingLeft: 5,
-            paddingRight: action.caption ? 16 : 5,
-            borderRadius: radius.pill,
-            borderWidth: 1,
-            borderColor: 'rgba(236,241,238,0.07)',
-            backgroundColor: 'rgba(236,241,238,0.055)',
-          },
-          press.style,
-        ]}
-      >
-        <AiOrb size={36} glyph={18} />
-        {action.caption ? (
-          <Text
-            numberOfLines={1}
-            maxFontSizeMultiplier={1.2}
-            importantForAccessibility="no"
-            accessibilityElementsHidden
-            style={{ fontSize: 15, lineHeight: 20, fontWeight: '600' }}
-            className="text-ink"
-          >
-            {action.caption}
-          </Text>
-        ) : null}
-      </Animated.View>
-    </BubblePressable>
-  );
+  return <AiChatButton onPress={action.onPress} lit={action.lit} label={action.label} />;
 }

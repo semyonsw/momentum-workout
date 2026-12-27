@@ -49,7 +49,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Animated, Text, View } from 'react-native';
+import { Animated, ScrollView, Text, View } from 'react-native';
 import Reanimated, {
   cancelAnimation,
   Easing,
@@ -123,6 +123,28 @@ export function FocusRest({
    */
   const t = useT();
   const [nudgeOpen, setNudgeOpen] = useState(false);
+  /*
+   * THE REST SCREEN SCROLLS. Ring, controls, the up-next card and — once the
+   * card is opened — BOTH ± pills (weight, then count) are taller than a 6.5"
+   * phone: the count pill landed under the screen's bottom edge, so only the
+   * weight of the next set could be changed. Opening the panel scrolls it into
+   * view once its height has arrived; after that the scroll is the user's.
+   */
+  const scroll = useRef<ScrollView>(null);
+  const revealPanel = useRef(false);
+  /*
+   * The request to reveal lapses on its own. When the opened panel still fits
+   * (a tall phone), the content never changes size — the screen grows to fill
+   * the view — so the flag would sit armed and yank the screen to the bottom on
+   * the next unrelated size change, long after the tap.
+   */
+  useEffect(() => {
+    if (!revealPanel.current) return;
+    const lapse = setTimeout(() => {
+      revealPanel.current = false;
+    }, REVEAL_WINDOW_MS);
+    return () => clearTimeout(lapse);
+  }, [nudgeOpen]);
   const motionScale = useMotionScale();
   const {
     remaining,
@@ -165,7 +187,7 @@ export function FocusRest({
      clock under it. */
   const arriveStyle = useMemo(
     () => ({
-      marginTop: 28,
+      marginTop: 16,
       alignItems: 'center' as const,
       opacity: arrive,
       transform: [{ translateY: arrive.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }],
@@ -178,7 +200,17 @@ export function FocusRest({
   );
 
   return (
-    <>
+    <ScrollView
+      ref={scroll}
+      style={{ flex: 1 }}
+      contentContainerStyle={{ flexGrow: 1 }}
+      showsVerticalScrollIndicator={false}
+      onContentSizeChange={() => {
+        if (!revealPanel.current) return;
+        revealPanel.current = false;
+        scroll.current?.scrollToEnd({ animated: motionScale > 0 });
+      }}
+    >
       <Animated.View style={arriveStyle}>
         <SecondPulse active={finalTen && isRunning}>
           <RestRing
@@ -268,7 +300,7 @@ export function FocusRest({
       <View className="flex-1" />
 
       {plan.current ? (
-        <Stagger delay={120} duration={480} rise={24} style={{ marginBottom: 28 }}>
+        <Stagger delay={120} duration={480} rise={24} style={{ marginTop: 16, marginBottom: 20 }}>
           <UpNextCard
             target={plan.current}
             unitSystem={unitSystem}
@@ -278,6 +310,7 @@ export function FocusRest({
               onPatch
                 ? () => {
                     tap();
+                    revealPanel.current = !nudgeOpen;
                     setNudgeOpen((open) => !open);
                   }
                 : undefined
@@ -318,11 +351,14 @@ export function FocusRest({
           </Text>
         </View>
       )}
-    </>
+    </ScrollView>
   );
 }
 
 const AnimatedCircle = Reanimated.createAnimatedComponent(Circle);
+/** How long a tap on the card may wait for the panel's height to arrive. */
+const REVEAL_WINDOW_MS = 500;
+
 const RING = 280;
 const RING_STROKE = 10;
 const RING_R = (RING - RING_STROKE) / 2 - 3;
@@ -503,7 +539,8 @@ function RestControl({
  * `UP NEXT · NEW MACHINE` when the next set is in a different exercise — derived
  * from the two sets themselves (`focusPlan.isNewExercise`), so it is true
  * whenever it is on screen. The name RUNS; the numbers are one line, `60 kg × 8
- * reps`, because on this screen they are a statement and not the instruction.
+ * reps`, at 44 dp — still a statement rather than the instruction, but one you
+ * can read from the bench.
  * Tapping it opens the same ± the work view has, on the set it describes.
  */
 function UpNextCard({
@@ -580,11 +617,16 @@ function UpNextCard({
         style={{ fontSize: 20, lineHeight: 26 }}
         className="font-medium text-ink"
       />
+      {/* 44 dp, not the 28 it was: this is the set you are about to load, read
+          across the room while the clock runs. One line always — a long
+          `102.5 kg × 1000 reps` shrinks rather than wrapping under the card. */}
       <Text
         numberOfLines={1}
-        maxFontSizeMultiplier={1.3}
-        style={{ fontSize: 28, lineHeight: 34 }}
-        className="mt-xs font-semibold tabular-nums text-ink"
+        adjustsFontSizeToFit
+        minimumFontScale={0.5}
+        maxFontSizeMultiplier={1.2}
+        style={{ ...numFont(800), fontSize: 44, lineHeight: 52, letterSpacing: -1 }}
+        className="mt-xs tabular-nums text-ink"
       >
         {numbers}
       </Text>

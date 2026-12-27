@@ -173,6 +173,7 @@ describe('a routine', () => {
         from: '',
         to: 'Dips, Bench press, Cable row',
         reorder: 0,
+        at: 0,
       },
     ]);
     expect(library()).toEqual(before);

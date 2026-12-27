@@ -2,40 +2,37 @@
  * FocusMode — the session screen with everything but the work taken away.
  *
  *   ┌──────────────────────────────────────────────┐
- *   │ (⌄)             SET 2 OF 4                   │  ← the way out, and where you are
+ *   │ (⌄ Exit focus)                   Set 2 of 4  │  ← the way out, and where you are
  *   │           Weighted 90° pull-ups              │
- *   │            last: +32 kg · 5 4                │
- *   │                                              │
- *   │   (−2)      +32 KG       (+2)                │  ← 84 dp, green, glowing
- *   │   (−1)     × 5 REPS      (+1)                │     with the ± beside them
- *   │                                              │
- *   │                undo last set                 │
- *   │                  ╭─────╮                     │
- *   │                  │  ✓  │                     │  ← 176 dp, and a ripple
- *   │                  │DONE │                     │
- *   │                  ╰─────╯                     │
+ *   │          Last time: +32 kg · 5 4             │
+ *   │                 +32 KG                       │  ← up to 180 dp, green, glowing
+ *   │     ( − 2.5 kg )        ( + 2.5 kg )         │     the ± UNDER its number
+ *   │                  5 REPS                      │
+ *   │     (  − 1 rep )        (  + 1 rep )         │
+ *   │               ( Undo last set )              │
+ *   │         Logs +32 kg × 5, then rests 2:00     │
+ *   │   ╭──────────────── ✓ DONE ───────────────╮  │  ← 120 dp, full width, a ripple
  *   └──────────────────────────────────────────────┘
  *
- * ── THE MOTION PASS MOVED THE ± NEXT TO THE NUMBER IT CHANGES ─────────────
+ * ── THE ± SITS UNDER THE NUMBER IT CHANGES, AND THAT IS THE ONLY ± ────────
  *
- * The nudge used to sit behind a `±` you had to open first; the common edit —
- * one plate, one rep — is now a 48 dp circle either side of the number it moves,
- * in the app's own steps (`lib/setNudge.ts`: the coarse weight step, the fine
- * count step). Tapping the numbers still opens the full ± panel for the half-kilo.
- * The digits ROLL when they change, the sheet arrives sliding up over 420 ms, and
- * DONE sends out a ripple before the rest ring takes its place.
+ * The common edit — one plate, one rep — is a row of two wide steppers under
+ * the number it moves, in the app's own steps. Tapping the numbers used to open
+ * a second, finer ± panel as well; it overlapped `Undo last set` on a real phone
+ * and is gone (see `Lift`). The digits ROLL when they change, the sheet arrives
+ * sliding up over 420 ms, and DONE sends out a ripple before the rest ring
+ * takes its place.
  *
  * ── THE ONE RULE ────────────────────────────────────────────────────────────
  *
  * The two facts you need mid-workout are WHAT AM I DOING and HOW LONG UNTIL I DO
  * IT, and each of them owns the screen while it is the answer. In LIFT that is the
- * working numbers, in REST the countdown, and both are drawn at the same 120 dp:
- * the clock is replaced by the set at the size the clock was, so the answer
- * changes without the screen moving. The other fact never disappears — it demotes
+ * working numbers, as big as the phone allows, and in REST the countdown in its
+ * ring. The other fact never disappears — it demotes
  * to a block under the hairline, its numbers still far bigger than any list's.
  *
  * The numbers are STACKED and their size is measured rather than fixed — see
- * `components/FocusNumbers.tsx` and `lib/focusType.ts`. One line of
+ * `components/FocusNumbers.tsx` and `lib/focusType.ts`' `liftLayout`. One line of
  * `+120 kg × 12 reps` was what held them to 56.
  *
  * ── WHY THIS EXISTS AT ALL, WHEN NOTHING IN IT IS NEW ───────────────────────
@@ -48,7 +45,7 @@
  *
  * ── SIX STATES, ONE SCREEN ──────────────────────────────────────────────────
  *
- *   A  LIFT          nothing running: the set, the ± nudge, DONE
+ *   A  LIFT          nothing running: the set, its ± rows, DONE
  *   B  REST          the countdown, and the set it is counting for   `FocusRest`
  *   C  REST, final   the slab. A colour change and nothing else      `FocusRest`
  *   D  HOLD          a timed set, in all four of its phases          `FocusHold`
@@ -83,13 +80,14 @@
  * either component.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import {
   Animated,
   BackHandler,
   Easing,
   PanResponder,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -102,7 +100,13 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { describeSetPosition, focusPlan, focusTarget, type FocusTarget } from '../lib/focusPlan';
 import { tap } from '../lib/feedback';
 import { isTimed as isTimedExercise } from '../lib/setTimer';
-import { workNumeralSize } from '../lib/focusType';
+import {
+  LIFT_DONE,
+  LIFT_LINE_GAP,
+  LIFT_STEPPER,
+  liftLayout,
+  type LiftLayout,
+} from '../lib/focusType';
 import { maxLabel, showsMaxLabel } from '../lib/maxReps';
 import { holdDoneEnding } from '../lib/focusPress';
 import { findDraftSet, nudgeSet, resolvePatch, type SetPatch } from '../lib/setNudge';
@@ -110,7 +114,6 @@ import { numFont, uiFont } from '../lib/fonts';
 import { resolveRest } from '../lib/rest';
 import { countStepUnit, stepLabel } from '../lib/sessionCopy';
 import { setNumbers } from '../lib/sessionLast';
-import { countHeader } from '../lib/sessionRow';
 import { stepperStep } from '../lib/setRowLayout';
 import { countUnitLabel, formatClock, formatCount, formatWeight, unitLabel } from '../lib/units';
 import { useRestTimer } from '../hooks/useRestTimer';
@@ -128,7 +131,6 @@ import { RollingNumber } from './RollingNumber';
 import { RunningText } from './RunningText';
 import { workLines } from './FocusNumbers';
 import { FocusHold } from './FocusHold';
-import { FocusNudge } from './FocusNudge';
 import { FocusRest } from './FocusRest';
 import type { UnitSystem } from '../types/models';
 
@@ -202,9 +204,7 @@ export function FocusMode({ unitSystem, elapsedMinutes, onClose, onFinish }: Foc
 
   const plan = useMemo(() => focusPlan(session), [session]);
 
-  /* --- screen-local view state --------------------------------------- */
-  /** The ± panel under the numbers, opened by tapping them. */
-  const [nudgeOpen, setNudgeOpen] = useState(false);
+  const lang = useLanguage();
   const motionScale = useMotionScale();
 
   /* --- the slide and the flash ---------------------------------------- */
@@ -324,7 +324,6 @@ export function FocusMode({ unitSystem, elapsedMinutes, onClose, onFinish }: Foc
   const logSet = useCallback(
     (target: FocusTarget) => {
       flashNow();
-      setNudgeOpen(false);
       // Logs it, advances the cursor and starts the rest — all of that already
       // lives in `completeSet`, including starting a session that was only
       // being read.
@@ -371,7 +370,6 @@ export function FocusMode({ unitSystem, elapsedMinutes, onClose, onFinish }: Foc
     const target = plan.lastLogged;
     if (!target) return null;
     return () => {
-      setNudgeOpen(false);
       uncompleteSet(target.entryId, target.setId);
     };
   }, [plan.lastLogged, uncompleteSet]);
@@ -381,6 +379,12 @@ export function FocusMode({ unitSystem, elapsedMinutes, onClose, onFinish }: Foc
   /* --- the router. See the file header. ------------------------------- */
   const holdTarget = timer.timer ? focusTarget(session, timer.timer) : null;
   const current = plan.current;
+  /* LIFT's `Set 2 of 4` rides in the top band beside `Exit focus` rather than on
+     a line of its own: the 32 dp it saved went to the numbers (`liftLayout`). */
+  const liftKicker =
+    !holdTarget && !rest.isActive && current && !isTimedExercise(current.entry.exercise)
+      ? capitalize(describeSetPosition(current, lang))
+      : null;
   const body = holdTarget ? (
     /* A clock is running: it is the subject, wherever the cursor is. */
     <FocusHold
@@ -420,11 +424,6 @@ export function FocusMode({ unitSystem, elapsedMinutes, onClose, onFinish }: Foc
     <Lift
       target={current}
       unitSystem={unitSystem}
-      nudgeOpen={nudgeOpen}
-      onToggleNudge={() => {
-        tap();
-        setNudgeOpen((open) => !open);
-      }}
       onPatch={(patch) => patchLive(current.entryId, current.setId, patch)}
       onDone={() => logSet(current)}
       onUndo={handleUndo}
@@ -446,7 +445,15 @@ export function FocusMode({ unitSystem, elapsedMinutes, onClose, onFinish }: Foc
       accessibilityViewIsModal
       style={[
         StyleSheet.absoluteFill,
-        { backgroundColor: palette.bg, transform: [{ translateY: slide }] },
+        /* The bottom inset is the sheet's, once, for every state. The app draws
+           edge to edge, and without it DONE, `Finish workout` and the rest
+           screen's last row sat under Android's gesture bar — while `Lift`'s
+           height budget had already subtracted an inset nothing applied. */
+        {
+          backgroundColor: palette.bg,
+          paddingBottom: insets.bottom,
+          transform: [{ translateY: slide }],
+        },
       ]}
     >
       {/* One lamp, behind the numbers. Focus mode is the one screen with a
@@ -470,6 +477,21 @@ export function FocusMode({ unitSystem, elapsedMinutes, onClose, onFinish }: Foc
           hint={t('Or swipe down')}
         />
         <View className="flex-1" />
+        {liftKicker ? (
+          <Text
+            numberOfLines={1}
+            maxFontSizeMultiplier={1.3}
+            style={{
+              ...uiFont(600),
+              fontSize: 17,
+              color: palette.acc,
+              marginLeft: 12,
+              flexShrink: 1,
+            }}
+          >
+            {liftKicker}
+          </Text>
+        ) : null}
       </View>
 
       {body}
@@ -491,29 +513,37 @@ export function FocusMode({ unitSystem, elapsedMinutes, onClose, onFinish }: Foc
 /**
  * The set you are about to do, and the one control that says you did it.
  *
- * The weight at 84 dp in green with the app's focus glow, the count at 84 dp in
- * ink under it, and a 48 dp ± either side of each — the coarse weight step and
- * the fine count step, in the user's own units (`lib/setNudge.ts`), so the
- * common edit is one tap on the number's own row. Tapping the NUMBERS opens the
- * full panel, which is where the half-kilo lives.
+ * The weight in green with the app's focus glow and the count in ink under it,
+ * each across the full width and as big as the phone allows — up to 180 dp, so
+ * the set reads from the far side of a bench. `lib/focusType.ts`' `liftLayout`
+ * owns the arithmetic, the long values included: `102.5 KG` and `1000 REPS`
+ * come down in size instead of wrapping or running off the edge. Under each
+ * number, two wide ± in the user's own steps (`lib/setRowLayout.ts`'
+ * `stepperStep`), labelled with their unit so `− 2.5 kg` cannot be read as reps.
  *
- * Both lines share one size: the largest that fits the narrower of the two
- * beside its circles (`workNumeralSize`), capped at 84 — so `+120 KG` comes down
- * on its own rather than pushing a circle off the phone.
+ * ── THE NUMBERS ARE NOT A BUTTON ANY MORE ─────────────────────────────────
+ *
+ * Tapping them used to open a second, smaller ± panel (`FocusNudge`: −2 −0.5
+ * +0.5 +2) under them. It duplicated the ± already on screen, and on a real
+ * phone it landed on top of `Undo last set` and the `Logs …` caption — its
+ * height came out of a budget the numbers had already spent. The half-kilo it
+ * offered is one tap away on the session screen's row editor, which is where an
+ * edit that fine belongs; focus mode keeps the edit a thumb that is not aiming
+ * makes. (`FocusNudge` still serves the rest screen's `Change`, where nothing
+ * sits under it.)
+ *
+ * The numbers SCROLL on a phone too short for even the floor size, rather than
+ * pushing DONE off the bottom: undo and DONE are pinned under the scroll.
  */
 function Lift({
   target,
   unitSystem,
-  nudgeOpen,
-  onToggleNudge,
   onPatch,
   onDone,
   onUndo,
 }: {
   target: FocusTarget;
   unitSystem: UnitSystem;
-  nudgeOpen: boolean;
-  onToggleNudge: () => void;
   onPatch: (patch: SetPatch) => void;
   onDone: () => void;
   onUndo: (() => void) | null;
@@ -526,27 +556,14 @@ function Lift({
   const lines = workLines(target, unitSystem, lang);
   const restSetting = useSettings((st) => st.restSecondsBetweenSets);
   const countsMax = showsMaxLabel(exercise, target.set, target.isMaxTest);
+  const weightLine = exercise.requiresWeight ? lines[0] : null;
+  const countLine = lines[lines.length - 1];
 
-  /* The width a number has: the gutters and, on the count line, the `×`. The
-     4.1 steppers sit UNDER their number, so the numeral has the full width. */
-  const sizes = lines.map((line, index) =>
-    workNumeralSize(
-      [line],
-      width - 48 - (index === lines.length - 1 && lines.length > 1 ? 24 : 0),
-      NUMERAL,
-    ),
-  );
-  /* And the height: every field's label and stepper row, the name, Done and
-     undo must fit a short phone — the screen does not scroll. */
-  const sheet = screen - insets.top - insets.bottom;
-  /* The open number panel takes its height out of the same budget. */
-  const panel = nudgeOpen ? nudgePanelHeight(exercise.requiresWeight) : 0;
-  const perField = FIELD_LABEL + STEPPER + 8;
-  const byHeight = Math.floor(
-    (sheet - LIFT_FURNITURE - panel - lines.length * perField) / (lines.length * 1.1),
-  );
-  const numeral = Math.max(40, Math.min(NUMERAL, byHeight, ...sizes));
-  const lineHeight = Math.round(numeral * 1.1);
+  const size = liftLayout({
+    lines,
+    width: width - 2 * GUTTER,
+    sheetHeight: screen - insets.top - insets.bottom,
+  });
 
   /* The user's weight step (the exercise's increment, else the app's) and one
      rep / fifteen seconds — `lib/setRowLayout.ts`' `stepperStep`. */
@@ -559,24 +576,7 @@ function Lift({
     onPatch((live) => nudgeSet(live, field, delta, unitSystem));
   };
 
-  /* The whole number block, read as one sentence and opened as one control. */
-  const spoken = [
-    exercise.requiresWeight
-      ? t('{weight} {unit} by', {
-          weight: formatWeight(target.set.weightKg, unitSystem, exercise.loadMode),
-          unit: weightUnit,
-        })
-      : '',
-    countsMax
-      ? `${maxLabel(lang)}.`
-      : `${formatCount(target.set.count, exercise.countUnit)} ${countUnitLabel(exercise.countUnit, lang)}.`,
-    t('Type a number.'),
-  ]
-    .filter(Boolean)
-    .join(' ');
   const rest = resolveRest(exercise, restSetting).seconds;
-  const position = describeSetPosition(target, lang);
-  const kicker = position.charAt(0).toUpperCase() + position.slice(1);
   const numbers = setNumbers(target.set, exercise, unitSystem);
   const logs =
     rest > 0
@@ -585,13 +585,12 @@ function Lift({
 
   return (
     <>
-      <View className="flex-1 items-center px-[24px]">
-        <Text
-          maxFontSizeMultiplier={1.3}
-          style={{ ...uiFont(600), fontSize: 15, color: palette.acc, marginTop: 12 }}
-        >
-          {kicker}
-        </Text>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ flexGrow: 1, alignItems: 'center', paddingHorizontal: GUTTER }}
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+      >
         <View className="mt-xs items-center self-stretch">
           <RunningText
             text={exercise.name}
@@ -612,123 +611,65 @@ function Lift({
             : t('First time on this one')}
         </Text>
 
-        {exercise.requiresWeight ? (
-          <View className="mt-md items-center self-stretch">
-            <FieldLabel text={t('Load')} />
-            <Pressable
-              onPress={onToggleNudge}
-              accessibilityRole="button"
-              accessibilityState={{ expanded: nudgeOpen }}
-              accessibilityLabel={spoken}
-              className="flex-row items-end"
-            >
-              <RollingNumber
-                value={lines[0].value}
-                lineHeight={lineHeight}
-                duration={450}
-                style={[
-                  {
-                    ...numFont(800),
-                    fontSize: numeral,
-                    letterSpacing: -3,
-                    color: palette.greenBright,
-                  },
-                  focusGlow,
-                ]}
+        <View className="self-stretch" style={{ marginTop: 12 }}>
+          {weightLine ? (
+            <>
+              <WorkNumber
+                value={weightLine.value}
+                unit={weightLine.unit}
+                size={size}
+                color={palette.greenBright}
+                unitColor={palette.acc}
+                glow
+                accessibilityLabel={t('{weight} {unit} by', {
+                  weight: formatWeight(target.set.weightKg, unitSystem, exercise.loadMode),
+                  unit: weightUnit,
+                })}
               />
-              <Text
-                allowFontScaling={false}
-                style={{
-                  ...uiFont(600),
-                  fontSize: UNIT,
-                  lineHeight: UNIT_LINE,
-                  marginLeft: 6,
-                  marginBottom: unitDrop(numeral, lineHeight),
-                  color: palette.acc,
-                }}
-              >
-                {lines[0].unit}
-              </Text>
-            </Pressable>
-            <View className="flex-row self-stretch" style={{ gap: 12 }}>
-              <StepButton
-                label={stepLabel(-weightStep, weightUnit)}
-                onPress={() => nudge('weight', -weightStep)}
+              <StepRow
+                minus={stepLabel(-weightStep, weightUnit)}
+                plus={stepLabel(weightStep, weightUnit)}
+                onMinus={() => nudge('weight', -weightStep)}
+                onPlus={() => nudge('weight', weightStep)}
               />
-              <StepButton
-                label={stepLabel(weightStep, weightUnit)}
-                onPress={() => nudge('weight', weightStep)}
-              />
-            </View>
-          </View>
-        ) : null}
+            </>
+          ) : null}
 
-        <View className="mt-md items-center self-stretch">
-          <FieldLabel text={t(countHeader(exercise.countUnit) === 'REPS' ? 'Reps' : 'Count')} />
-          <Pressable
-            onPress={onToggleNudge}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: nudgeOpen }}
-            accessibilityLabel={spoken}
-            className="flex-row items-end"
-          >
-            <RollingNumber
-              value={lines[lines.length - 1].value}
-              lineHeight={lineHeight}
-              duration={450}
-              style={{ ...numFont(800), fontSize: numeral, letterSpacing: -3, color: palette.ink }}
+          <View style={weightLine ? { marginTop: LIFT_LINE_GAP } : undefined}>
+            <WorkNumber
+              value={countLine.value}
+              unit={countLine.unit}
+              size={size}
+              color={palette.ink}
+              unitColor={palette.inkSecondary}
+              accessibilityLabel={
+                countsMax
+                  ? `${maxLabel(lang)}.`
+                  : `${formatCount(target.set.count, exercise.countUnit)} ${countUnitLabel(exercise.countUnit, lang)}.`
+              }
             />
-            {lines[lines.length - 1].unit ? (
-              <Text
-                allowFontScaling={false}
-                style={{
-                  ...uiFont(600),
-                  fontSize: UNIT,
-                  lineHeight: UNIT_LINE,
-                  marginLeft: 6,
-                  marginBottom: unitDrop(numeral, lineHeight),
-                  color: palette.inkSecondary,
-                }}
-              >
-                {lines[lines.length - 1].unit}
-              </Text>
-            ) : null}
-          </Pressable>
-          <View className="flex-row self-stretch" style={{ gap: 12 }}>
-            <StepButton
-              label={stepLabel(-countStep, countUnit)}
-              onPress={() => nudge('count', -countStep)}
-            />
-            <StepButton
-              label={stepLabel(countStep, countUnit)}
-              onPress={() => nudge('count', countStep)}
+            <StepRow
+              minus={stepLabel(-countStep, countUnit)}
+              plus={stepLabel(countStep, countUnit)}
+              onMinus={() => nudge('count', -countStep)}
+              onPlus={() => nudge('count', countStep)}
             />
           </View>
         </View>
-
-        {nudgeOpen ? (
-          <FocusNudge
-            set={target.set}
-            exercise={exercise}
-            unitSystem={unitSystem}
-            onChange={onPatch}
-          />
-        ) : (
-          <Text
-            maxFontSizeMultiplier={1.3}
-            style={{ ...uiFont(400), fontSize: 14, color: palette.inkMuted, marginTop: 10 }}
-          >
-            {t('Tap a number to type it')}
-          </Text>
-        )}
-      </View>
+        {/* The free space, and the floor `liftLayout` keeps for it. */}
+        <View style={{ flexGrow: 1, minHeight: 8 }} />
+      </ScrollView>
 
       <FocusBottom onUndo={onUndo}>
         <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.8}
           maxFontSizeMultiplier={1.3}
           style={{
             ...uiFont(400),
             fontSize: 14,
+            lineHeight: 20,
             color: palette.inkSecondary,
             textAlign: 'center',
             marginBottom: 8,
@@ -736,46 +677,89 @@ function Lift({
         >
           {logs}
         </Text>
-        <FocusDone onPress={onDone} label={t('Done')} delayMs={DONE_DELAY_MS} />
+        <FocusDone onPress={onDone} label={t('Done')} delayMs={DONE_DELAY_MS} height={LIFT_DONE} />
       </FocusBottom>
     </>
   );
 }
 
-/** `Load`, `Reps` — what each big number is. */
-function FieldLabel({ text }: { text: string }) {
+/** Lift's side gutters. `liftLayout` is given the width between them. */
+const GUTTER = 24;
+
+/**
+ * One of Lift's two numbers: the numeral rolling, its unit small beside it on
+ * the same baseline. Read as one phrase — `40 kg by`, `12 reps.` — and NOT a
+ * button (see `Lift`). One line, always: the size it is given already fits.
+ */
+function WorkNumber({
+  value,
+  unit,
+  size,
+  color,
+  unitColor,
+  glow = false,
+  accessibilityLabel,
+}: {
+  value: string;
+  unit: string;
+  size: LiftLayout;
+  color: string;
+  unitColor: string;
+  glow?: boolean;
+  accessibilityLabel: string;
+}) {
   return (
-    <Text
-      maxFontSizeMultiplier={1.3}
-      style={{ ...uiFont(600), fontSize: 15, lineHeight: FIELD_LABEL, color: palette.inkSecondary }}
+    <View
+      accessible
+      accessibilityLabel={accessibilityLabel}
+      className="flex-row items-end justify-center"
     >
-      {text}
-    </Text>
+      <RollingNumber
+        value={value}
+        lineHeight={size.lineHeight}
+        duration={450}
+        style={[
+          { ...numFont(800), fontSize: size.numeral, letterSpacing: -3, color },
+          glow ? focusGlow : null,
+        ]}
+      />
+      {unit ? (
+        <Text
+          allowFontScaling={false}
+          style={{
+            ...uiFont(600),
+            fontSize: size.unit,
+            lineHeight: size.unitLine,
+            marginLeft: 8,
+            marginBottom: unitDrop(size.numeral, size.lineHeight, size.unit, size.unitLine),
+            color: unitColor,
+          }}
+        >
+          {unit}
+        </Text>
+      ) : null}
+    </View>
   );
 }
 
-/** The work view's numerals, at most: reps at the design's 120. */
-const NUMERAL = 120;
-/** Their units: `kg`. */
-const UNIT = 20;
-const UNIT_LINE = 24;
-/** A field label's line, and a stepper's height — the in-session 64. */
-const FIELD_LABEL = 20;
-const STEPPER = 64;
-/**
- * What the work view spends on things that are not the numbers or the fields:
- * the top band, the set line, name and `Last time`, the hint, the logs line,
- * the undo row and the 176 dp Done with its padding.
- */
-const LIFT_FURNITURE = 72 + 20 + 34 + 22 + 28 + 26 + 56 + 8 + 176 + 24 + 24;
-
-/**
- * The ± panel `FocusNudge` draws under the numbers: its `mt-md`, the count pill,
- * and — when there is a weight — the weight pill and the `mt-sm` between them.
- */
-function nudgePanelHeight(requiresWeight: boolean): number {
-  const PILL = 56;
-  return 12 + PILL + (requiresWeight ? 8 + PILL : 0);
+/** The two ± under a number: minus left, plus right, the order every ± in the app uses. */
+function StepRow({
+  minus,
+  plus,
+  onMinus,
+  onPlus,
+}: {
+  minus: string;
+  plus: string;
+  onMinus: () => void;
+  onPlus: () => void;
+}) {
+  return (
+    <View className="flex-row self-stretch" style={{ gap: 12, marginTop: 4 }}>
+      <StepButton label={minus} onPress={onMinus} />
+      <StepButton label={plus} onPress={onPlus} />
+    </View>
+  );
 }
 
 /**
@@ -784,7 +768,7 @@ function nudgePanelHeight(requiresWeight: boolean): number {
  * than `alignItems: 'baseline'`, because a rolling numeral is a column of views
  * and has no baseline of its own to align to.
  */
-function unitDrop(size: number, line: number, unit = UNIT, unitLine = UNIT_LINE): number {
+function unitDrop(size: number, line: number, unit: number, unitLine: number): number {
   const DESCENT = 0.21;
   const numeralBase = (line - size) / 2 + size * DESCENT;
   const unitBase = (unitLine - unit) / 2 + unit * DESCENT;
@@ -792,7 +776,7 @@ function unitDrop(size: number, line: number, unit = UNIT, unitLine = UNIT_LINE)
 }
 
 /**
- * One labelled stepper: `− 2.5 kg`, `+ 1 rep`. Half the row, 64 tall, the word
+ * One labelled stepper: `− 2.5 kg`, `+ 1 rep`. Half the row, 56 tall, the word
  * on it and the same words spoken. Sinks to 0.9 under the thumb.
  */
 function StepButton({ label, onPress }: { label: string; onPress: () => void }) {
@@ -809,7 +793,7 @@ function StepButton({ label, onPress }: { label: string; onPress: () => void }) 
     >
       <Animated.View
         style={{
-          height: STEPPER,
+          height: LIFT_STEPPER,
           borderRadius: 20,
           alignItems: 'center',
           justifyContent: 'center',
@@ -827,6 +811,11 @@ function StepButton({ label, onPress }: { label: string; onPress: () => void }) 
       </Animated.View>
     </StylePressable>
   );
+}
+
+/** `set 2 of 4` → `Set 2 of 4`, for the top band. */
+function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /**

@@ -373,7 +373,7 @@ export function ProgressScreen({
               const meta = [
                 recordLabel(entry.kind, entry.countUnit, lang),
                 recordSet(entry, unitSystem),
-                formatRowDate(entry.at),
+                formatRowDate(entry.at, today),
               ].join(' · ');
               return (
                 <OpenRow
